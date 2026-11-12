@@ -3,6 +3,22 @@ import { requireServerUser, getSupabaseAdmin } from '@/lib/supabase/server';
 import { getUserCreditBalance } from '@/lib/db';
 import { profilePatchSchema, sanitizeSettings } from '@/lib/validations/profile';
 
+
+/**
+ * Tài khoản tạo trước khi có trigger handle_new_user sẽ không có dòng trong profiles.
+ * Tự tạo dòng còn thiếu thay vì trả 404.
+ */
+async function ensureProfile(userId: string, email: string) {
+  const admin = getSupabaseAdmin();
+  const { data, error } = await admin
+    .from('profiles')
+    .upsert({ id: userId, email }, { onConflict: 'id', ignoreDuplicates: true })
+    .select('id')
+    .maybeSingle();
+  if (error) console.error('[api/profile] ensureProfile:', error.message);
+  return data;
+}
+
 /** Hồ sơ, thống kê tác vụ, số dư và cài đặt của người đang đăng nhập. */
 export async function GET(req: NextRequest) {
   try {
@@ -10,6 +26,8 @@ export async function GET(req: NextRequest) {
     if ('response' in auth) return auth.response;
     const { user } = auth;
     const admin = getSupabaseAdmin();
+
+    await ensureProfile(user.id, user.email);
 
     const { data: profile, error } = await admin
       .from('profiles')
@@ -86,6 +104,7 @@ export async function PATCH(req: NextRequest) {
     }
 
     const admin = getSupabaseAdmin();
+    await ensureProfile(user.id, user.email);
     const update: Record<string, unknown> = { updated_at: new Date().toISOString() };
 
     if (parsed.data.display_name !== undefined) {
