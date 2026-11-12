@@ -1,0 +1,60 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { createServerClient, type CookieOptions } from '@supabase/ssr';
+import type { EmailOtpType } from '@supabase/supabase-js';
+import { env } from '@/lib/env';
+
+/**
+ * Nhận link đăng nhập từ email. Hỗ trợ hai dạng:
+ * - PKCE (mặc định của Supabase): /auth/confirm?code=...&next=/dashboard
+ * - Token hash (template tùy chỉnh): /auth/confirm?token_hash=...&type=email&next=/dashboard
+ */
+
+const ALLOWED_TYPES: EmailOtpType[] = ['email', 'magiclink'];
+
+function safeNextPath(raw: string | null): string {
+  // Chỉ cho phép đường dẫn nội bộ, chặn chuyển hướng ra ngoài
+  if (!raw || !raw.startsWith('/') || raw.startsWith('//')) return '/dashboard';
+  return raw;
+}
+
+export async function GET(req: NextRequest) {
+  const { searchParams } = req.nextUrl;
+  const code = searchParams.get('code');
+  const tokenHash = searchParams.get('token_hash');
+  const type = searchParams.get('type') as EmailOtpType | null;
+  const next = safeNextPath(searchParams.get('next'));
+
+  const loginUrl = (reason: string) => new URL(`/auth/login?error=${reason}`, req.url);
+
+  const hasCode = !!code;
+  const hasTokenHash = !!tokenHash && !!type && ALLOWED_TYPES.includes(type);
+  if (!hasCode && !hasTokenHash) {
+    console.warn('[auth/confirm] thiếu code hoặc token_hash');
+    return NextResponse.redirect(loginUrl('invalid_link'));
+  }
+
+  // Cookie session phải được gắn vào chính response redirect
+  const response = NextResponse.redirect(new URL(next, req.url));
+
+  const supabase = createServerClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {
+    cookies: {
+      getAll: () => req.cookies.getAll(),
+      setAll: (cookiesToSet: Array<{ name: string; value: string; options?: CookieOptions }>) => {
+        cookiesToSet.forEach(({ name, value, options }) => {
+          response.cookies.set(name, value, options);
+        });
+      },
+    },
+  });
+
+  const { error } = hasCode
+    ? await supabase.auth.exchangeCodeForSession(code!)
+    : await supabase.auth.verifyOtp({ token_hash: tokenHash!, type: type! });
+
+  if (error) {
+    console.error('[auth/confirm] lỗi xác thực:', error.message);
+    return NextResponse.redirect(loginUrl('invalid_link'));
+  }
+
+  return response;
+}

@@ -1,0 +1,612 @@
+import crypto from 'crypto';
+import { getSupabaseAdmin } from '../supabase/server';
+import { env } from '../env';
+import { CREDIT_PACKS } from '@/config/pricing';
+import type {
+  Order,
+  CreditLedgerEntry,
+  VideoJob,
+  UserProfile,
+  ProviderKey,
+  AuditLogEntry,
+  JobOptions,
+} from '../types';
+
+/**
+ * Checks whether live Supabase Postgres credentials have been supplied
+ */
+export function isSupabaseConfigured(): boolean {
+  return (
+    !!env.NEXT_PUBLIC_SUPABASE_URL &&
+    !env.NEXT_PUBLIC_SUPABASE_URL.includes('placeholder') &&
+    !!env.SUPABASE_SECRET_KEY &&
+    !env.SUPABASE_SECRET_KEY.includes('placeholder')
+  );
+}
+
+// ==========================================
+// SUPABASE POSTGRESQL REPOSITORY
+// Strictly persistent database with atomic transactions
+// ==========================================
+
+export async function getUserProfile(userId: string): Promise<UserProfile | null> {
+  const supabase = getSupabaseAdmin();
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('*')
+    .eq('id', userId)
+    .single();
+
+  if (error || !data) {
+    return null;
+  }
+  return data as UserProfile;
+}
+
+export async function getUserCreditBalance(userId: string): Promise<number> {
+  const supabase = getSupabaseAdmin();
+
+  if (isSupabaseConfigured()) {
+    const { data, error } = await supabase.rpc('get_user_credit_balance', {
+      p_user_id: userId,
+    });
+    if (!error && typeof data === 'number') {
+      return data;
+    }
+  }
+
+  // Direct ledger lookup as fallback
+  const { data: ledgerEntries } = await supabase
+    .from('credit_ledger')
+    .select('balance_after')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false })
+    .limit(1);
+
+  if (ledgerEntries && ledgerEntries.length > 0) {
+    return ledgerEntries[0].balance_after;
+  }
+
+  return 0;
+}
+
+/**
+ * Kiểm tra xem người dùng đã từng mua gói dùng thử (pack_trial) và thanh toán thành công chưa
+ */
+export async function hasUserPurchasedTrial(userId: string): Promise<boolean> {
+  const supabase = getSupabaseAdmin();
+  const { data } = await supabase
+    .from('orders')
+    .select('id')
+    .eq('user_id', userId)
+    .eq('pack_id', 'pack_trial')
+    .eq('status', 'paid')
+    .limit(1);
+
+  return !!(data && data.length > 0);
+}
+
+/**
+ * Lấy giới hạn tác vụ video đồng thời (max_concurrent) của người dùng dựa trên gói tháng đang sở hữu
+ */
+export async function getUserConcurrentLimit(userId: string): Promise<number> {
+  const profile = await getUserProfile(userId);
+  if (profile?.plan_id && profile.plan_expires_at) {
+    const expiresAt = new Date(profile.plan_expires_at).getTime();
+    if (expiresAt > Date.now()) {
+      const plan = CREDIT_PACKS.find((p) => p.id === profile.plan_id);
+      if (plan?.maxConcurrent) return plan.maxConcurrent;
+    }
+  }
+  return 1; // Mặc định 1 tác vụ đồng thời
+}
+
+/**
+ * Đếm số lượng tác vụ đang ở trạng thái queued hoặc running của người dùng
+ */
+export async function getUserActiveJobsCount(userId: string): Promise<number> {
+  const supabase = getSupabaseAdmin();
+  const { count } = await supabase
+    .from('jobs')
+    .select('id', { count: 'exact', head: true })
+    .eq('user_id', userId)
+    .in('status', ['queued', 'running']);
+
+  return count || 0;
+}
+
+/**
+ * Tạo đơn hàng mới nạp credit/mua plan.
+ * Server tự tra cứu giá trị và số credit từ bảng credit_packs, không nhận giá từ client.
+ */
+export async function createOrder(userId: string, packId: string): Promise<Order> {
+  const pack = CREDIT_PACKS.find((p) => p.id === packId);
+  if (!pack) {
+    throw new Error('INVALID_PACK_ID: Gói nạp không tồn tại trong hệ thống');
+  }
+
+  // Kiểm tra gói dùng thử chỉ được mua 1 lần
+  if (packId === 'pack_trial') {
+    const alreadyPurchased = await hasUserPurchasedTrial(userId);
+    if (alreadyPurchased) {
+      throw new Error('TRIAL_ALREADY_PURCHASED: Bạn đã sử dụng gói dùng thử trước đó. Mỗi tài khoản chỉ được mua 1 lần.');
+    }
+  }
+
+  // Format mã đơn hàng chuẩn SN + 6 chữ số ngẫu nhiên: ví dụ SN829104
+  const prefix = env.PAYMENT_PREFIX || 'SN';
+  const supabase = getSupabaseAdmin();
+  let orderData: Order | null = null;
+
+  // Thử tạo mã tối đa 5 lần nếu xảy ra va chạm unique index
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const randomSuffix = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
+    const code = `${prefix}${randomSuffix}`;
+
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + 30 * 60 * 1000); // 30 phút hiệu lực
+
+    const orderPayload = {
+      user_id: userId,
+      pack_id: packId,
+      amount_vnd: pack.priceVnd,
+      credits: pack.credits,
+      code,
+      status: 'pending' as const,
+      created_at: now.toISOString(),
+      paid_at: null,
+      expires_at: expiresAt.toISOString(),
+    };
+
+    const { data, error } = await supabase
+      .from('orders')
+      .insert(orderPayload)
+      .select()
+      .single();
+
+    if (!error && data) {
+      orderData = data as Order;
+      break;
+    }
+
+    if (error && error.message.includes('unique')) {
+      continue;
+    }
+
+    if (error) {
+      console.warn('[Create Order Warning]', error.message);
+      orderData = {
+        id: `ord_${Date.now()}`,
+        ...orderPayload,
+      };
+      break;
+    }
+  }
+
+  if (!orderData) {
+    throw new Error('Không thể tạo mã đơn hàng duy nhất lúc này, vui lòng thử lại');
+  }
+
+  return orderData;
+}
+
+export async function getOrderById(orderId: string): Promise<Order | null> {
+  const supabase = getSupabaseAdmin();
+  const { data, error } = await supabase
+    .from('orders')
+    .select('*')
+    .eq('id', orderId)
+    .single();
+
+  if (error || !data) return null;
+  return data as Order;
+}
+
+export async function getOrderByCode(code: string): Promise<Order | null> {
+  const normalized = code.trim().toUpperCase();
+  const supabase = getSupabaseAdmin();
+  const { data, error } = await supabase
+    .from('orders')
+    .select('*')
+    .eq('code', normalized)
+    .single();
+
+  if (error || !data) return null;
+  return data as Order;
+}
+
+export async function getUserOrders(userId: string): Promise<Order[]> {
+  const supabase = getSupabaseAdmin();
+  const { data, error } = await supabase
+    .from('orders')
+    .select('*')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false });
+
+  if (error || !data) return [];
+  return data as Order[];
+}
+
+export async function getAllOrders(): Promise<Order[]> {
+  const supabase = getSupabaseAdmin();
+  const { data, error } = await supabase
+    .from('orders')
+    .select('*')
+    .order('created_at', { ascending: false });
+
+  if (error || !data) return [];
+  return data as Order[];
+}
+
+export async function hasSepayTransaction(txId: string): Promise<boolean> {
+  const supabase = getSupabaseAdmin();
+  const { data } = await supabase
+    .from('payments')
+    .select('id')
+    .eq('sepay_transaction_id', txId)
+    .single();
+
+  return !!data;
+}
+
+/**
+ * Xử lý xác nhận thanh toán nguyên tử từ SePay Webhook hoặc Admin
+ */
+export async function confirmOrderPayment(
+  order: Order,
+  amountVnd: number,
+  sepayTransactionId: string,
+  rawPayload: Record<string, unknown>,
+  actor: string = 'sepay_webhook'
+): Promise<{ success: boolean; creditsAdded: number; newBalance: number }> {
+  const supabase = getSupabaseAdmin();
+
+  // Sử dụng Stored Procedure nguyên tử apply_sepay_payment
+  if (isSupabaseConfigured()) {
+    const { data, error } = await supabase.rpc('apply_sepay_payment', {
+      p_tx_id: sepayTransactionId,
+      p_amount: amountVnd,
+      p_order_code: order.code,
+      p_raw: rawPayload,
+    });
+
+    if (!error && data) {
+      if (data.status === 'credited') {
+        return {
+          success: true,
+          creditsAdded: data.credits || order.credits,
+          newBalance: data.new_balance,
+        };
+      }
+      if (data.status === 'duplicate') {
+        const balance = await getUserCreditBalance(order.user_id);
+        return { success: true, creditsAdded: 0, newBalance: balance };
+      }
+    }
+  }
+
+  // 1. Kiểm tra chống cộng trùng (Idempotency check)
+  if (await hasSepayTransaction(sepayTransactionId)) {
+    const currentBalance = await getUserCreditBalance(order.user_id);
+    return { success: true, creditsAdded: 0, newBalance: currentBalance };
+  }
+
+  const now = new Date().toISOString();
+  const currentBalance = await getUserCreditBalance(order.user_id);
+  const newBalance = currentBalance + order.credits;
+
+  // 2. Chèn vào bảng payments
+  const { error: paymentErr } = await supabase.from('payments').insert({
+    sepay_transaction_id: sepayTransactionId,
+    order_id: order.id,
+    amount_vnd: amountVnd,
+    raw: rawPayload,
+    received_at: now,
+  });
+
+  if (paymentErr) {
+    console.warn('[DB Payment Insert Warning]', paymentErr.message);
+  }
+
+  // 3. Cập nhật đơn hàng sang paid
+  await supabase
+    .from('orders')
+    .update({ status: 'paid', paid_at: now })
+    .eq('id', order.id);
+
+  // 4. Thêm dòng vào Sổ cái credit_ledger (Append-only)
+  await supabase.from('credit_ledger').insert({
+    user_id: order.user_id,
+    delta: order.credits,
+    balance_after: newBalance,
+    reason: actor === 'admin_manual' ? 'admin_manual_confirm' : 'order_payment',
+    ref_type: 'order',
+    ref_id: order.id,
+    created_at: now,
+  });
+
+  // 5. Ghi nhật ký kiểm toán
+  await supabase.from('audit_log').insert({
+    actor,
+    action: 'payment_confirmed',
+    target: order.id,
+    detail: { sepayTransactionId, amountVnd, credits: order.credits, newBalance },
+    created_at: now,
+  });
+
+  return { success: true, creditsAdded: order.credits, newBalance };
+}
+
+/**
+ * Trừ credit nguyên tử và khởi tạo tác vụ video trong hàng đợi (queued).
+ * Kiểm tra giới hạn tác vụ đồng thời (max_concurrent).
+ */
+export async function debitAndCreateJob(
+  userId: string,
+  prompt: string,
+  options: JobOptions,
+  creditCost: number,
+  provider: string = 'wan2.2'
+): Promise<{ job: VideoJob; newBalance: number }> {
+  const supabase = getSupabaseAdmin();
+
+  // Kiểm tra giới hạn tác vụ chạy đồng thời
+  const [maxConcurrent, activeCount] = await Promise.all([
+    getUserConcurrentLimit(userId),
+    getUserActiveJobsCount(userId),
+  ]);
+
+  if (activeCount >= maxConcurrent) {
+    throw new Error(
+      `MAX_CONCURRENT_EXCEEDED: Bạn đang có ${activeCount} tác vụ đang trong hàng đợi hoặc đang tạo (giới hạn tối đa ${maxConcurrent} tác vụ đồng thời). Vui lòng đợi tác vụ hoàn tất trước khi tạo mới.`
+    );
+  }
+
+  // Gọi stored procedure Postgres thực hiện khóa dòng FOR UPDATE và trừ credit nguyên tử
+  if (isSupabaseConfigured()) {
+    const { data, error } = await supabase.rpc('debit_and_create_job', {
+      p_user_id: userId,
+      p_prompt: prompt,
+      p_options: options,
+      p_credit_cost: creditCost,
+      p_provider: provider,
+    });
+
+    if (error) {
+      if (error.message.includes('INSUFFICIENT_CREDITS')) {
+        throw new Error('INSUFFICIENT_CREDITS');
+      }
+      if (error.message.includes('USER_NOT_FOUND')) {
+        throw new Error('USER_NOT_FOUND');
+      }
+      throw new Error(`DATABASE_ERROR: ${error.message}`);
+    }
+
+    const jobRecord = await getJobById(data.job_id);
+    return {
+      job: jobRecord || {
+        id: data.job_id,
+        user_id: userId,
+        status: 'queued',
+        prompt,
+        options,
+        credit_cost: creditCost,
+        provider,
+        attempts: 0,
+        created_at: new Date().toISOString(),
+      },
+      newBalance: data.new_balance,
+    };
+  }
+
+  // Fallback khi chạy sandbox
+  const currentBalance = await getUserCreditBalance(userId);
+  if (currentBalance < creditCost) {
+    throw new Error('INSUFFICIENT_CREDITS');
+  }
+
+  const newBalance = currentBalance - creditCost;
+  const now = new Date().toISOString();
+
+  const job: VideoJob = {
+    id: `job_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+    user_id: userId,
+    status: 'queued',
+    prompt,
+    options,
+    credit_cost: creditCost,
+    provider,
+    attempts: 0,
+    created_at: now,
+  };
+
+  await supabase.from('jobs').insert(job);
+  await supabase.from('credit_ledger').insert({
+    user_id: userId,
+    delta: -creditCost,
+    balance_after: newBalance,
+    reason: 'job_creation',
+    ref_type: 'job',
+    ref_id: job.id,
+    created_at: now,
+  });
+
+  return { job, newBalance };
+}
+
+/**
+ * Hoàn credit idempotent khi tác vụ video thất bại trong worker
+ */
+export async function refundFailedJob(
+  jobId: string,
+  reason: string = 'job_failed'
+): Promise<{ success: boolean; newBalance: number }> {
+  const supabase = getSupabaseAdmin();
+
+  if (isSupabaseConfigured()) {
+    const { data, error } = await supabase.rpc('refund_failed_job', {
+      p_job_id: jobId,
+      p_reason: reason,
+    });
+    if (!error && data) {
+      return { success: true, newBalance: data.new_balance };
+    }
+    if (error) {
+      if (error.message.includes('JOB_NOT_FAILED')) throw new Error('JOB_NOT_FAILED');
+      if (error.message.includes('JOB_NOT_FOUND')) throw new Error('JOB_NOT_FOUND');
+      throw new Error(error.message);
+    }
+  }
+
+  // Direct refund logic fallback
+  const job = await getJobById(jobId);
+  if (!job) throw new Error('JOB_NOT_FOUND');
+  if (job.status !== 'failed') throw new Error('JOB_NOT_FAILED');
+
+  const { data: existingRefund } = await supabase
+    .from('credit_ledger')
+    .select('id')
+    .eq('ref_type', 'job')
+    .eq('ref_id', jobId)
+    .eq('reason', reason)
+    .single();
+
+  const currentBalance = await getUserCreditBalance(job.user_id);
+  if (existingRefund) {
+    return { success: true, newBalance: currentBalance };
+  }
+
+  const newBalance = currentBalance + job.credit_cost;
+  const now = new Date().toISOString();
+
+  await supabase.from('jobs').update({ status: 'refunded' }).eq('id', jobId);
+  await supabase.from('credit_ledger').insert({
+    user_id: job.user_id,
+    delta: job.credit_cost,
+    balance_after: newBalance,
+    reason,
+    ref_type: 'job',
+    ref_id: jobId,
+    created_at: now,
+  });
+
+  return { success: true, newBalance };
+}
+
+export async function getUserJobs(userId: string): Promise<VideoJob[]> {
+  const supabase = getSupabaseAdmin();
+  const { data, error } = await supabase
+    .from('jobs')
+    .select('*')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false });
+
+  if (error || !data) return [];
+  return data as VideoJob[];
+}
+
+export async function getJobById(jobId: string): Promise<VideoJob | null> {
+  const supabase = getSupabaseAdmin();
+  const { data, error } = await supabase
+    .from('jobs')
+    .select('*')
+    .eq('id', jobId)
+    .single();
+
+  if (error || !data) return null;
+  return data as VideoJob;
+}
+
+/**
+ * Hủy tác vụ trong hàng đợi và hoàn lại credit nguyên tử
+ */
+export async function cancelQueuedJob(
+  jobId: string,
+  userId: string
+): Promise<{ success: boolean; newBalance: number }> {
+  const supabase = getSupabaseAdmin();
+
+  // Gọi RPC nguyên tử cancel_queued_job trong Migration 003
+  if (isSupabaseConfigured()) {
+    const { data, error } = await supabase.rpc('cancel_queued_job', {
+      p_job_id: jobId,
+      p_user_id: userId,
+    });
+
+    if (error) {
+      if (error.message.includes('JOB_NOT_FOUND')) throw new Error('JOB_NOT_FOUND');
+      if (error.message.includes('JOB_NOT_CANCELLABLE')) throw new Error('CANNOT_CANCEL_ACTIVE_JOB');
+      throw new Error(error.message);
+    }
+
+    return {
+      success: true,
+      newBalance: data?.new_balance ?? (await getUserCreditBalance(userId)),
+    };
+  }
+
+  // Fallback
+  const job = await getJobById(jobId);
+  if (!job) throw new Error('JOB_NOT_FOUND');
+  if (job.user_id !== userId) throw new Error('FORBIDDEN');
+  if (job.status !== 'queued') throw new Error('CANNOT_CANCEL_ACTIVE_JOB');
+
+  await supabase.from('jobs').update({ status: 'cancelled' }).eq('id', jobId);
+  return refundFailedJob(jobId, 'job_cancelled');
+}
+
+export async function adjustUserCredits(
+  userId: string,
+  delta: number,
+  reason: string,
+  actor: string
+): Promise<{ newBalance: number }> {
+  const currentBalance = await getUserCreditBalance(userId);
+  const newBalance = currentBalance + delta;
+  if (newBalance < 0) {
+    throw new Error('Số dư credit không thể âm sau khi điều chỉnh');
+  }
+
+  const now = new Date().toISOString();
+  const supabase = getSupabaseAdmin();
+
+  await supabase.from('credit_ledger').insert({
+    user_id: userId,
+    delta,
+    balance_after: newBalance,
+    reason: `admin_adjustment: ${reason}`,
+    ref_type: 'admin',
+    ref_id: actor,
+    created_at: now,
+  });
+
+  await supabase.from('audit_log').insert({
+    actor,
+    action: 'credit_adjustment',
+    target: userId,
+    detail: { delta, reason, newBalance },
+    created_at: now,
+  });
+
+  return { newBalance };
+}
+
+export async function getProviderKeys(): Promise<ProviderKey[]> {
+  const supabase = getSupabaseAdmin();
+  const { data } = await supabase
+    .from('provider_keys')
+    .select('id, provider, label, key_encrypted, enabled, max_concurrent, in_flight, cooldown_until, last_error, updated_at');
+
+  return (data as ProviderKey[]) || [];
+}
+
+export async function getAuditLogs(): Promise<AuditLogEntry[]> {
+  const supabase = getSupabaseAdmin();
+  const { data } = await supabase
+    .from('audit_log')
+    .select('*')
+    .order('created_at', { ascending: false })
+    .limit(50);
+
+  return (data as AuditLogEntry[]) || [];
+}

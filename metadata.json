@@ -1,0 +1,6 @@
+{
+  "name": "SONNESTRA - Nền tảng Tạo Video AI Chuyên nghiệp",
+  "description": "Nền tảng tạo video AI chuyên nghiệp dành cho nhà sáng tạo nội dung, doanh nghiệp thương mại điện tử và agency marketing Việt Nam.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

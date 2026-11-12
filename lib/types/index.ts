@@ -1,0 +1,94 @@
+export type UserRole = 'customer' | 'admin';
+
+export interface UserProfile {
+  id: string;
+  email: string;
+  role: UserRole;
+  plan_id?: string | null;
+  plan_expires_at?: string | null;
+  created_at: string;
+}
+
+export type OrderStatus = 'pending' | 'paid' | 'expired' | 'cancelled' | 'refunded';
+
+export interface Order {
+  id: string;
+  user_id: string;
+  pack_id: string;
+  amount_vnd: number;
+  credits: number;
+  code: string;
+  status: OrderStatus;
+  created_at: string;
+  paid_at?: string | null;
+  expires_at: string;
+}
+
+export interface Payment {
+  id: string;
+  sepay_transaction_id: string;
+  order_id?: string | null;
+  amount_vnd: number;
+  raw: Record<string, unknown>;
+  received_at: string;
+}
+
+export interface CreditLedgerEntry {
+  id: string;
+  user_id: string;
+  delta: number;
+  balance_after: number;
+  reason: string;
+  ref_type?: string | null;
+  ref_id?: string | null;
+  created_at: string;
+}
+
+export type JobStatus = 'queued' | 'running' | 'done' | 'failed' | 'cancelled' | 'refunded';
+
+export interface JobOptions {
+  duration: '5s' | '10s' | '15s';
+  aspectRatio: '16:9' | '9:16' | '1:1';
+  resolution: '720p' | '1080p';
+  style: string;
+  pipeline?: string;
+  referenceImages?: string[];
+}
+
+export interface VideoJob {
+  id: string;
+  user_id: string;
+  status: JobStatus;
+  prompt: string;
+  options: JobOptions;
+  credit_cost: number;
+  provider: string;
+  attempts: number;
+  error?: string | null;
+  output_key?: string | null;
+  created_at: string;
+  started_at?: string | null;
+  finished_at?: string | null;
+}
+
+export interface ProviderKey {
+  id: string;
+  provider: string;
+  label: string;
+  key_encrypted: string;
+  enabled: boolean;
+  max_concurrent: number;
+  in_flight: number;
+  cooldown_until?: string | null;
+  last_error?: string | null;
+  updated_at: string;
+}
+
+export interface AuditLogEntry {
+  id: string;
+  actor: string;
+  action: string;
+  target: string;
+  detail: Record<string, unknown>;
+  created_at: string;
+}
