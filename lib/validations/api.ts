@@ -28,6 +28,18 @@ export const REFERENCE_BUCKET = 'reference-images';
 /** <user_id>/<uuid>.<png|jpg|webp> — khớp với quy ước của worker */
 export const REFERENCE_PATH_RE = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(png|jpg|webp)$/;
 
+export const lookbookSchema = z.object({
+  outfits: z
+    .array(z.string().trim().min(3, 'Mỗi bộ đồ tối thiểu 3 ký tự').max(200, 'Mỗi bộ đồ tối đa 200 ký tự'))
+    .min(1, 'Cần ít nhất 1 bộ đồ')
+    .max(12, 'Tối đa 12 bộ đồ mỗi lookbook'),
+  faces: z
+    .array(z.string().regex(REFERENCE_PATH_RE, 'Đường dẫn ảnh khuôn mặt không hợp lệ'))
+    .min(1, 'Cần ít nhất 1 ảnh khuôn mặt')
+    .max(3, 'Tối đa 3 ảnh khuôn mặt'),
+  aspectRatio: z.enum(['16:9', '9:16', '1:1']).default('9:16'),
+});
+
 export const createJobSchema = z.object({
   kind: z.enum(['video', 'image', 'prompt', 'script']).default('video'),
   imageService: z.enum(['flux', 'qwen']).default('flux'),
@@ -72,6 +84,7 @@ export const createJobSchema = z.object({
     .array(z.string().regex(REFERENCE_PATH_RE, 'Đường dẫn ảnh tham chiếu không hợp lệ'))
     .max(3, 'Tối đa 3 ảnh tham chiếu')
     .default([]),
+  lookbook: lookbookSchema.optional(),
 });
 
 export const adjustCreditsSchema = z.object({

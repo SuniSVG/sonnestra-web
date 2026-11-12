@@ -16,6 +16,7 @@ const PROTECTED_PREFIXES = [
   '/settings',
   '/dashboard',
   '/jobs',
+  '/lookbook',
 ];
 
 export async function middleware(request: NextRequest) {

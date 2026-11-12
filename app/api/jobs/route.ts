@@ -9,6 +9,7 @@ import {
   promptProviderLabel,
   scriptCreditCost,
   scriptProviderLabel,
+  lookbookCreditCost,
   providerLabel,
   videoCreditCost,
 } from '@/config/pricing';
@@ -56,7 +57,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { kind, prompt, duration, aspectRatio, resolution, style, pipeline, referenceImages, service, voiceover, promptOptions, imageService, scriptOptions } = parseResult.data;
+    const { kind, prompt, duration, aspectRatio, resolution, style, pipeline, referenceImages, service, voiceover, promptOptions, imageService, scriptOptions, lookbook } = parseResult.data;
+
+    if (lookbook && kind !== 'image') {
+      return NextResponse.json({ error: { code: 'INVALID_INPUT', message: 'Lookbook phải dùng kind image.' } }, { status: 400 });
+    }
 
     if (kind === 'script' && (referenceImages.length > 0 || voiceover)) {
       return NextResponse.json(
@@ -102,7 +107,7 @@ export async function POST(req: NextRequest) {
     // 4. Chi phí tính ở phía server theo dịch vụ. Pika luôn 768p nên được tính như 720p,
     //    người dùng không thể chọn 1080p cho Pika để trả giá cao hơn hoặc thấp hơn thực tế.
     const effectiveResolution = billingResolution(service, resolution);
-    const creditCost = kind === 'script' ? scriptCreditCost() : kind === 'prompt' ? promptCreditCost() : kind === 'image' ? imageCreditCost() : videoCreditCost(service, duration, resolution);
+    const creditCost = lookbook ? lookbookCreditCost(lookbook.outfits.length) : kind === 'script' ? scriptCreditCost() : kind === 'prompt' ? promptCreditCost() : kind === 'image' ? imageCreditCost() : videoCreditCost(service, duration, resolution);
 
     // 5. Kiểm tra số dư credit trước khi thực hiện
     const currentBalance = await getUserCreditBalance(user.id);
@@ -122,7 +127,9 @@ export async function POST(req: NextRequest) {
     const { job, newBalance } = await debitAndCreateJob(
       user.id,
       prompt,
-      kind === 'script'
+      lookbook
+        ? { duration: '5s', aspectRatio: lookbook.aspectRatio, resolution: '720p', style, pipeline: 'text_to_video', referenceImages: [], imageService: 'flux', lookbook }
+        : kind === 'script'
         ? { duration: '5s', aspectRatio, resolution: '720p', style, pipeline: 'text_to_video', referenceImages: [], scriptOptions: scriptOptions ?? { parts: 3, aspect: aspectRatio, lang: 'vi', secondsPerPart: 10 } }
         : kind === 'prompt'
         ? { duration: '5s', aspectRatio, resolution: '720p', style, pipeline: 'text_to_video', referenceImages: [], promptOptions: promptOptions ?? { target: 'video', lang: 'en' } }
@@ -139,7 +146,7 @@ export async function POST(req: NextRequest) {
             ...(voiceover ? { voiceover } : {}),
           },
       creditCost,
-      kind === 'script' ? scriptProviderLabel() : kind === 'prompt' ? promptProviderLabel() : kind === 'image' ? (imageService === 'qwen' ? 'qwen-image-2.1' : imageProviderLabel()) : providerLabel(service),
+      lookbook ? imageProviderLabel() : kind === 'script' ? scriptProviderLabel() : kind === 'prompt' ? promptProviderLabel() : kind === 'image' ? (imageService === 'qwen' ? 'qwen-image-2.1' : imageProviderLabel()) : providerLabel(service),
       kind
     );
 

@@ -254,6 +254,10 @@ export function videoCreditCost(
  * Chỉnh tại đây; server và giao diện đều đọc từ hàm này.
  */
 export const IMAGE_CREDIT_COST = 2;
+/** Lookbook: 1 bảng nhân vật + mỗi bộ đồ 1 ảnh. */
+export function lookbookCreditCost(looks: number): number {
+  return (looks + 1) * IMAGE_CREDIT_COST;
+}
 export function imageCreditCost(): number {
   return IMAGE_CREDIT_COST;
 }

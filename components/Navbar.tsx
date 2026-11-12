@@ -13,6 +13,7 @@ const NAV_LINKS = [
   { href: '/', label: 'Trang chủ' },
   { href: '/products', label: 'Sản phẩm' },
   { href: '/create', label: 'Tạo video' },
+  { href: '/lookbook', label: 'Lookbook' },
   { href: '/create/free', label: 'Miễn phí' },
   { href: '/pricing', label: 'Bảng giá' },
   { href: '/updates', label: 'Cập nhật' },

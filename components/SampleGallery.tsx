@@ -9,7 +9,7 @@ export default function SampleGallery() {
   const [activeCategory, setActiveCategory] = useState<string>('Tất cả');
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  const categories = ['Tất cả', 'Thương mại điện tử', 'Thời trang & Lifestyle', 'Ẩm thực F&B', 'Quảng cáo Thể thao', 'Bất động sản & Du lịch'];
+  const categories = ['Tất cả', ...Array.from(new Set(GALLERY_SAMPLES.map((s) => s.category)))];
 
   const filteredSamples = activeCategory === 'Tất cả'
     ? GALLERY_SAMPLES
@@ -33,7 +33,7 @@ export default function SampleGallery() {
               Chất lượng video AI chân thực & chuẩn điện ảnh
             </h2>
             <p className="text-[#94A3B8] text-sm sm:text-base mt-2">
-              Khám phá các video ngắn được kết xuất trực tiếp từ các câu lệnh mô tả thực tế. Rê chuột để xem chuyển động.
+              Khám phá các tác phẩm được tạo trực tiếp từ câu lệnh mô tả. Bấm "Sao chép Prompt" để dùng lại ý tưởng của bạn.
             </p>
           </div>
           <Link
@@ -120,18 +120,27 @@ function SampleVideoCard({
     >
       {/* Video Container */}
       <div className={`relative bg-black w-full overflow-hidden ${aspectClass}`}>
-        <video
-          ref={videoRef}
-          src={sample.videoPreviewUrl}
-          poster={sample.thumbnailUrl}
-          muted
-          loop
-          playsInline
-          className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-        />
+        {sample.videoPreviewUrl ? (
+          <video
+            ref={videoRef}
+            src={sample.videoPreviewUrl}
+            poster={sample.thumbnailUrl}
+            muted
+            loop
+            playsInline
+            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+          />
+        ) : (
+          <img
+            src={sample.thumbnailUrl}
+            alt={sample.title}
+            loading="lazy"
+            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+          />
+        )}
 
-        {/* Hover overlay hint */}
-        {!isHovered && (
+        {/* Hover overlay hint: chỉ hiện với mẫu có video */}
+        {sample.videoPreviewUrl && !isHovered && (
           <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/30 flex items-center justify-center pointer-events-none">
             <div className="w-12 h-12 rounded-full bg-black/60 border border-white/20 flex items-center justify-center text-white backdrop-blur-sm shadow-md">
               <Play className="w-5 h-5 ml-1 fill-current" />
@@ -144,9 +153,11 @@ function SampleVideoCard({
           <span className="bg-black/70 backdrop-blur-md text-[11px] font-semibold text-[#FF9F1C] px-2.5 py-0.5 rounded-full border border-white/10">
             {sample.aspectRatio}
           </span>
-          <span className="bg-black/70 backdrop-blur-md text-[11px] font-medium text-[#F8FAFC] px-2.5 py-0.5 rounded-full border border-white/10">
-            {sample.duration}
-          </span>
+          {sample.duration && (
+            <span className="bg-black/70 backdrop-blur-md text-[11px] font-medium text-[#F8FAFC] px-2.5 py-0.5 rounded-full border border-white/10">
+              {sample.duration}
+            </span>
+          )}
         </div>
 
         <div className="absolute top-3 right-3">
