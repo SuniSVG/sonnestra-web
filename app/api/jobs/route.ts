@@ -199,8 +199,10 @@ export async function GET(req: NextRequest) {
     });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Lỗi khi tải danh sách tác vụ';
+    // Ghi lỗi thật vào log máy chủ (Netlify > Functions) để tìm nguyên nhân; không trả chi tiết này cho trình duyệt
+    console.error('[api/jobs GET] lỗi:', message);
     return NextResponse.json(
-      { error: { code: 'FETCH_JOBS_FAILED', message } },
+      { error: { code: 'FETCH_JOBS_FAILED', message: 'Không tải được danh sách tác vụ. Xem log máy chủ để biết chi tiết.' } },
       { status: 500 }
     );
   }

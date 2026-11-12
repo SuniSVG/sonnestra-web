@@ -1,0 +1,134 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { requireServerUser, getSupabaseAdmin } from '@/lib/supabase/server';
+import { getUserCreditBalance } from '@/lib/db';
+import { profilePatchSchema, sanitizeSettings } from '@/lib/validations/profile';
+
+/** Hồ sơ, thống kê tác vụ, số dư và cài đặt của người đang đăng nhập. */
+export async function GET(req: NextRequest) {
+  try {
+    const auth = await requireServerUser(req);
+    if ('response' in auth) return auth.response;
+    const { user } = auth;
+    const admin = getSupabaseAdmin();
+
+    const { data: profile, error } = await admin
+      .from('profiles')
+      .select('id, email, role, display_name, settings, created_at')
+      .eq('id', user.id)
+      .single();
+
+    if (error || !profile) {
+      return NextResponse.json(
+        { error: { code: 'PROFILE_NOT_FOUND', message: 'Không tìm thấy hồ sơ. Vui lòng đăng xuất rồi đăng nhập lại.' } },
+        { status: 404 }
+      );
+    }
+
+    const { data: jobRows, error: jobsError } = await admin
+      .from('jobs')
+      .select('status')
+      .eq('user_id', user.id)
+      .limit(5000);
+    if (jobsError) console.error('[api/profile GET] jobs:', jobsError.message);
+
+    const stats = { total: 0, done: 0, active: 0, failed: 0 };
+    for (const row of jobRows ?? []) {
+      stats.total += 1;
+      if (row.status === 'done') stats.done += 1;
+      else if (row.status === 'queued' || row.status === 'running') stats.active += 1;
+      else if (row.status === 'failed') stats.failed += 1;
+    }
+
+    const balance = await getUserCreditBalance(user.id);
+
+    return NextResponse.json({
+      profile: {
+        id: profile.id,
+        email: profile.email,
+        role: profile.role,
+        display_name: profile.display_name ?? null,
+        created_at: profile.created_at,
+      },
+      settings: sanitizeSettings(profile.settings),
+      stats,
+      balance,
+    });
+  } catch (err: unknown) {
+    console.error('[api/profile GET]', err);
+    return NextResponse.json(
+      { error: { code: 'PROFILE_FETCH_FAILED', message: 'Không tải được hồ sơ. Vui lòng thử lại.' } },
+      { status: 500 }
+    );
+  }
+}
+
+/** Cập nhật tên hiển thị và/hoặc cài đặt (gộp với cài đặt cũ, không ghi đè toàn bộ). */
+export async function PATCH(req: NextRequest) {
+  try {
+    const auth = await requireServerUser(req);
+    if ('response' in auth) return auth.response;
+    const { user } = auth;
+
+    let body: unknown;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json(
+        { error: { code: 'INVALID_INPUT', message: 'Dữ liệu gửi lên không đúng định dạng.' } },
+        { status: 400 }
+      );
+    }
+
+    const parsed = profilePatchSchema.safeParse(body);
+    if (!parsed.success) {
+      const message = parsed.error.issues[0]?.message || 'Dữ liệu không hợp lệ.';
+      return NextResponse.json({ error: { code: 'INVALID_INPUT', message } }, { status: 400 });
+    }
+
+    const admin = getSupabaseAdmin();
+    const update: Record<string, unknown> = { updated_at: new Date().toISOString() };
+
+    if (parsed.data.display_name !== undefined) {
+      update.display_name = parsed.data.display_name;
+    }
+
+    if (parsed.data.settings) {
+      const { data: current } = await admin
+        .from('profiles')
+        .select('settings')
+        .eq('id', user.id)
+        .single();
+      update.settings = {
+        ...sanitizeSettings(current?.settings),
+        ...parsed.data.settings,
+      };
+    }
+
+    const { data, error } = await admin
+      .from('profiles')
+      .update(update)
+      .eq('id', user.id)
+      .select('display_name, settings')
+      .single();
+
+    if (error || !data) {
+      console.error('[api/profile PATCH]', error?.message);
+      return NextResponse.json(
+        { error: { code: 'PROFILE_UPDATE_FAILED', message: 'Không lưu được thay đổi. Vui lòng thử lại.' } },
+        { status: 500 }
+      );
+    }
+
+    return NextResponse.json({
+      success: true,
+      display_name: data.display_name ?? null,
+      settings: sanitizeSettings(data.settings),
+    });
+  } catch (err: unknown) {
+    console.error('[api/profile PATCH]', err);
+    return NextResponse.json(
+      { error: { code: 'PROFILE_UPDATE_FAILED', message: 'Không lưu được thay đổi. Vui lòng thử lại.' } },
+      { status: 500 }
+    );
+  }
+}

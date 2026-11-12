@@ -83,3 +83,10 @@ Luồng: nhập email → Supabase gửi email → bấm link → `/auth/confirm
 ## Ảnh tham chiếu (migration 006)
 Chạy `supabase/migrations/006_reference_images.sql` trong Supabase SQL Editor.
 Bucket `reference-images` riêng tư, tối đa 10MB, chỉ PNG/JPEG/WebP. Người dùng tải ảnh thẳng lên bằng signed URL do `/api/uploads/reference` cấp. Worker tải ảnh bằng service role và kiểm tra chữ ký định dạng.
+
+## v5.2: đăng nhập, hồ sơ, cài đặt, sản phẩm
+- Chạy migration `supabase/migrations/010_profile_settings.sql` trước khi deploy. Migration thêm `display_name`, `settings` vào `profiles` và cập nhật trigger để lưu họ tên khi đăng ký.
+- `middleware.ts` chuyển khách chưa đăng nhập từ `/create`, `/profile`, `/settings`, `/dashboard`, `/jobs` sang trang đăng nhập. API vẫn trả 401 như trước.
+- Trang mới: `/profile`, `/settings`, `/products`, `/updates`. `/auth/register` chuyển sang chế độ đăng ký của `/auth/login`.
+- Nội dung trang Cập nhật nằm trong `config/updates.ts`. Thêm bản mới vào đầu mảng khi phát hành.
+- Không cần đổi gì trên VPS.

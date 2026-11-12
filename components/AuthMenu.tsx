@@ -1,96 +1,167 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { LogIn, LogOut } from 'lucide-react';
+import { LogIn, LogOut, User, Settings, LayoutDashboard, ChevronDown } from 'lucide-react';
 import { createSupabaseBrowserClient } from '@/lib/supabase/browser';
+import { useSession, displayNameOf, initialsOf } from '@/hooks/use-session';
 
 interface AuthMenuProps {
   variant?: 'desktop' | 'mobile';
   onNavigate?: () => void;
 }
 
-/** Hiện "Đăng nhập / Đăng ký" khi chưa đăng nhập, email và "Đăng xuất" khi đã đăng nhập. */
+/** Desktop: nút đăng nhập, hoặc avatar mở menu tài khoản. Mobile: danh sách trong ngăn menu. */
 export default function AuthMenu({ variant = 'desktop', onNavigate }: AuthMenuProps) {
   const router = useRouter();
-  const [email, setEmail] = useState<string | null>(null);
-  const [ready, setReady] = useState(false);
+  const { user, loading } = useSession();
+  const [open, setOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    // Nếu thiếu cấu hình Supabase, chỉ ẩn phần đăng nhập, KHÔNG làm sập cả trang
-    let unsubscribe: (() => void) | undefined;
-    try {
-      const supabase = createSupabaseBrowserClient();
-      supabase.auth.getUser().then(({ data }) => {
-        setEmail(data.user?.email ?? null);
-        setReady(true);
-      });
-      const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-        setEmail(session?.user?.email ?? null);
-      });
-      unsubscribe = () => sub.subscription.unsubscribe();
-    } catch (err) {
-      console.error('[AuthMenu]', err);
-      setReady(false);
-    }
-    return () => unsubscribe?.();
-  }, []);
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
 
   const signOut = async () => {
-    await createSupabaseBrowserClient().auth.signOut();
-    setEmail(null);
-    onNavigate?.();
-    router.push('/');
-    router.refresh();
+    try {
+      await createSupabaseBrowserClient().auth.signOut();
+    } finally {
+      setOpen(false);
+      onNavigate?.();
+      router.push('/');
+      router.refresh();
+    }
   };
 
-  if (!ready) return null;
+  if (loading) return null;
+
+  const name = displayNameOf(user);
 
   if (variant === 'mobile') {
-    return email ? (
+    return user ? (
       <div className="px-3 py-2 space-y-2">
-        <div className="text-xs text-[#94A3B8] truncate">{email}</div>
-        <button
-          onClick={signOut}
-          className="w-full flex items-center justify-center gap-2 border border-[#26324D] text-[#F8FAFC] py-2 rounded-full text-sm"
-        >
-          <LogOut className="w-4 h-4" />
-          <span>Đăng xuất</span>
+        <div className="flex items-center gap-3">
+          <Avatar name={name} size="md" />
+          <div className="min-w-0">
+            <div className="text-sm font-semibold truncate">{name}</div>
+            <div className="text-xs text-[#94A3B8] truncate">{user.email}</div>
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-2 pt-1">
+          <Link href="/profile" onClick={onNavigate} className="btn-secondary btn-sm">
+            <User className="w-4 h-4" /> Hồ sơ
+          </Link>
+          <Link href="/settings" onClick={onNavigate} className="btn-secondary btn-sm">
+            <Settings className="w-4 h-4" /> Cài đặt
+          </Link>
+        </div>
+        <button onClick={signOut} className="w-full btn-secondary btn-sm">
+          <LogOut className="w-4 h-4" /> Đăng xuất
         </button>
       </div>
     ) : (
-      <Link
-        href="/auth/login"
-        onClick={onNavigate}
-        className="flex items-center justify-center gap-2 border border-[#26324D] text-[#F8FAFC] py-2 rounded-full text-sm"
-      >
+      <Link href="/auth/login" onClick={onNavigate} className="btn-primary w-full">
         <LogIn className="w-4 h-4" />
         <span>Đăng nhập / Đăng ký</span>
       </Link>
     );
   }
 
-  return email ? (
-    <div className="flex items-center gap-2">
-      <span className="hidden lg:inline max-w-[160px] truncate text-xs text-[#94A3B8]" title={email}>
-        {email}
-      </span>
+  if (!user) {
+    return (
+      <Link href="/auth/login" className="btn-secondary btn-sm">
+        <LogIn className="w-3.5 h-3.5" />
+        <span>Đăng nhập</span>
+      </Link>
+    );
+  }
+
+  return (
+    <div ref={menuRef} className="relative">
       <button
-        onClick={signOut}
-        className="flex items-center gap-1.5 bg-[#121B2E] hover:bg-[#1A2540] border border-[#26324D] px-3 py-1.5 rounded-full text-xs text-[#F8FAFC] transition-colors"
+        onClick={() => setOpen((v) => !v)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        className="flex items-center gap-2 rounded-full border border-[#26324D] bg-[#121B2E] hover:bg-[#1A2540] pl-1 pr-2.5 py-1 transition-colors"
       >
-        <LogOut className="w-3.5 h-3.5" />
-        <span>Đăng xuất</span>
+        <Avatar name={name} size="sm" />
+        <span className="hidden lg:block max-w-[120px] truncate text-xs text-[#F8FAFC]">{name}</span>
+        <ChevronDown className={`w-3.5 h-3.5 text-[#94A3B8] transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
+
+      {open && (
+        <div
+          role="menu"
+          className="glass animate-fade-up absolute right-0 mt-2 w-64 rounded-2xl p-2 z-50"
+        >
+          <div className="px-3 py-2.5 border-b border-[#26324D] mb-1">
+            <div className="text-sm font-semibold truncate">{name}</div>
+            <div className="text-xs text-[#94A3B8] truncate">{user.email}</div>
+          </div>
+          <MenuItem href="/profile" icon={User} label="Hồ sơ" onClick={() => setOpen(false)} />
+          <MenuItem href="/settings" icon={Settings} label="Cài đặt" onClick={() => setOpen(false)} />
+          <MenuItem href="/dashboard" icon={LayoutDashboard} label="Bảng điều khiển" onClick={() => setOpen(false)} />
+          <button
+            role="menuitem"
+            onClick={signOut}
+            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm text-[#F87171] hover:bg-[#F87171]/10 transition-colors"
+          >
+            <LogOut className="w-4 h-4" /> Đăng xuất
+          </button>
+        </div>
+      )}
     </div>
-  ) : (
+  );
+}
+
+function MenuItem({
+  href,
+  icon: Icon,
+  label,
+  onClick,
+}: {
+  href: string;
+  icon: React.ComponentType<{ className?: string }>;
+  label: string;
+  onClick?: () => void;
+}) {
+  return (
     <Link
-      href="/auth/login"
-      className="flex items-center gap-1.5 bg-[#121B2E] hover:bg-[#1A2540] border border-[#26324D] px-3 py-1.5 rounded-full text-xs text-[#F8FAFC] transition-colors"
+      href={href}
+      role="menuitem"
+      onClick={onClick}
+      className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm text-[#F8FAFC] hover:bg-[#1A2540] transition-colors"
     >
-      <LogIn className="w-3.5 h-3.5" />
-      <span>Đăng nhập / Đăng ký</span>
+      <Icon className="w-4 h-4 text-[#94A3B8]" />
+      <span>{label}</span>
     </Link>
+  );
+}
+
+export function Avatar({ name, size = 'md' }: { name: string; size?: 'sm' | 'md' | 'lg' | 'xl' }) {
+  const sizeClass = {
+    sm: 'w-7 h-7 text-[11px]',
+    md: 'w-9 h-9 text-xs',
+    lg: 'w-14 h-14 text-lg',
+    xl: 'w-24 h-24 text-3xl',
+  }[size];
+  return (
+    <div
+      aria-hidden="true"
+      className={`${sizeClass} shrink-0 rounded-full bg-gradient-to-br from-[#FF9F1C] to-[#FFB347] text-[#0B1220] font-bold flex items-center justify-center shadow-md shadow-[#FF9F1C]/20`}
+    >
+      {initialsOf(name)}
+    </div>
   );
 }

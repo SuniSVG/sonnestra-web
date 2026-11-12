@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useState, useEffect, Suspense } from 'react';
+import React, { useState, useEffect, useRef, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
+import AuthGate from '@/components/AuthGate';
 import { hasFixedResolution, imageCreditCost, videoCreditCost, type VideoService } from '@/config/pricing';
 import { SONNESTRA_PRESETS, SonnestraPreset, PipelineMode } from '@/config/presets';
 import type { VideoJob } from '@/lib/types';
@@ -65,23 +66,66 @@ function CreateVideoContent() {
   const fixedRes = hasFixedResolution(service);
   const hasEnoughCredits = balance >= creditCost;
 
+  // Đếm lỗi liên tiếp của việc tải danh sách job. Sau 3 lần lỗi thì dừng polling, không spam máy chủ.
+  const jobsFailures = useRef(0);
+  const pollTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+
   const fetchJobsAndBalance = async () => {
     try {
       const res = await fetch('/api/jobs');
       if (res.ok) {
         const data = await res.json();
+        jobsFailures.current = 0;
         if (typeof data.balance === 'number') setBalance(data.balance);
         if (Array.isArray(data.jobs)) setJobs(data.jobs);
+        return;
+      }
+      jobsFailures.current += 1;
+      if (res.status === 401) {
+        setErrorMsg('Bạn cần đăng nhập để xem tác vụ. Tải lại trang sau khi đăng nhập.');
+      } else if (jobsFailures.current >= 3) {
+        setErrorMsg(`Máy chủ không trả về danh sách tác vụ (mã ${res.status}). Đã dừng tự tải lại; hãy tải lại trang sau khi kiểm tra cấu hình máy chủ.`);
+      }
+      if (jobsFailures.current >= 3 && pollTimer.current) {
+        clearInterval(pollTimer.current);
+        pollTimer.current = null;
       }
     } catch (err) {
+      jobsFailures.current += 1;
       console.warn('Jobs fetch error:', err);
+      if (jobsFailures.current >= 3 && pollTimer.current) {
+        clearInterval(pollTimer.current);
+        pollTimer.current = null;
+      }
     }
   };
 
   useEffect(() => {
     void fetchJobsAndBalance();
-    const interval = setInterval(fetchJobsAndBalance, 5000);
-    return () => clearInterval(interval);
+    pollTimer.current = setInterval(fetchJobsAndBalance, 5000);
+    return () => { if (pollTimer.current) clearInterval(pollTimer.current); };
+  }, []);
+
+  // Áp dụng mặc định trong Cài đặt. Tỷ lệ trên URL (?ratio=) vẫn được ưu tiên.
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/profile')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((body) => {
+        if (cancelled || !body?.settings) return;
+        const s = body.settings as {
+          defaultRatio?: '9:16' | '16:9' | '1:1';
+          defaultResolution?: '720p' | '1080p';
+        };
+        if (!searchParams.get('ratio') && s.defaultRatio) setAspectRatio(s.defaultRatio);
+        if (s.defaultResolution) setResolution(s.defaultResolution);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+    // Chỉ chạy một lần khi mở trang
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleKindChange = (next: 'video' | 'image') => {
@@ -813,7 +857,13 @@ export default function CreateVideoPage() {
       <Navbar />
       <main className="flex-1">
         <Suspense fallback={<div className="p-12 text-center text-[#94A3B8]">Đang chuẩn bị trình tạo video...</div>}>
-          <CreateVideoContent />
+          <AuthGate
+            next="/create"
+            title="Đăng nhập để tạo video"
+            description="Video được tạo và trừ credit trên tài khoản của bạn. Đăng nhập hoặc tạo tài khoản để bắt đầu."
+          >
+            <CreateVideoContent />
+          </AuthGate>
         </Suspense>
       </main>
       <Footer />

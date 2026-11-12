@@ -1,79 +1,91 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Sparkles, Video, Coins, User, Shield, Menu, X, ArrowRight } from 'lucide-react';
+import { Sparkles, Video, Coins, Menu, X } from 'lucide-react';
 import { BRAND } from '@/config/brand';
 import AuthMenu from '@/components/AuthMenu';
+import { useSession } from '@/hooks/use-session';
+
+const NAV_LINKS = [
+  { href: '/', label: 'Trang chủ' },
+  { href: '/products', label: 'Sản phẩm' },
+  { href: '/create', label: 'Tạo video' },
+  { href: '/pricing', label: 'Bảng giá' },
+  { href: '/updates', label: 'Cập nhật' },
+];
+
+function isActive(pathname: string, href: string) {
+  if (href === '/') return pathname === '/';
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
 
 interface NavbarProps {
+  /** Số dư ban đầu nếu trang đã có sẵn (ví dụ dashboard). */
   currentCredits?: number;
 }
 
-export default function Navbar({ currentCredits }: NavbarProps) {
+export default function Navbar({ currentCredits }: NavbarProps = {}) {
   const pathname = usePathname();
-  const [credits, setCredits] = useState<number>(currentCredits ?? 100);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { user } = useSession();
+  const [credits, setCredits] = useState<number | null>(currentCredits ?? null);
+  const [mobileOpen, setMobileOpen] = useState(false);
 
+  // Số dư credit chỉ tải khi đã đăng nhập
   useEffect(() => {
-    // Poll or fetch user balance
-    async function fetchBalance() {
-      try {
-        const res = await fetch('/api/jobs');
-        if (res.ok) {
-          const data = await res.json();
-          if (typeof data.balance === 'number') {
-            setCredits(data.balance);
-          }
-        }
-      } catch {
-        // use default state
-      }
-    }
-    fetchBalance();
-  }, [pathname]);
+    if (!user) return;
+    let cancelled = false;
+    fetch('/api/jobs')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!cancelled && d && typeof d.balance === 'number') setCredits(d.balance);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [user, pathname]);
 
-  const navLinks = [
-    { href: '/', label: 'Trang chủ' },
-    { href: '/create', label: 'Tạo video' },
-    { href: '/pricing', label: 'Bảng giá' },
-    { href: '/dashboard', label: 'Bảng điều khiển' },
-  ];
+  const closeMobile = () => setMobileOpen(false);
+
+  const creditPill = user && credits !== null && (
+    <Link
+      href="/pricing"
+      className="flex items-center gap-2 bg-[#121B2E] hover:bg-[#1A2540] border border-[#26324D] px-3 py-1.5 rounded-full text-sm transition-colors group"
+      title="Số dư credit hiện tại. Nhấn để nạp thêm."
+    >
+      <Coins className="w-4 h-4 text-[#FF9F1C]" />
+      <span className="font-semibold text-[#FF9F1C]">{credits}</span>
+      <span className="text-xs text-[#94A3B8] hidden xl:inline">credits</span>
+    </Link>
+  );
 
   return (
-    <header className="sticky top-0 z-50 bg-[#0B1220]/90 backdrop-blur-md border-b border-[#26324D] transition-colors">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-        {/* Brand Logo */}
-        <Link
-          href="/"
-          className="flex items-center gap-2.5 group focus-visible:ring-2 focus-visible:ring-[#FF9F1C] rounded-lg p-1"
-        >
+    <header className="sticky top-0 z-50 bg-[#0B1220]/80 backdrop-blur-xl border-b border-[#26324D]/80">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+        <Link href="/" className="flex items-center gap-2.5 group rounded-lg p-1 shrink-0 focus-visible:ring-2 focus-visible:ring-[#FF9F1C]">
           <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#FF9F1C] to-[#FFB347] flex items-center justify-center text-[#0B1220] shadow-lg shadow-[#FF9F1C]/20 group-hover:scale-105 transition-transform">
             <Video className="w-5 h-5 fill-current" />
           </div>
           <div className="flex flex-col">
-            <span className="font-bold text-xl tracking-tight text-[#F8FAFC]">
-              {BRAND.name}
-            </span>
-            <span className="text-[10px] uppercase tracking-wider text-[#94A3B8] font-medium -mt-1">
-              AI Video Platform
-            </span>
+            <span className="font-bold text-xl tracking-tight text-[#F8FAFC] leading-tight">{BRAND.name}</span>
+            <span className="text-[10px] uppercase tracking-wider text-[#94A3B8] font-medium -mt-0.5">AI Video Platform</span>
           </div>
         </Link>
 
-        {/* Desktop Nav Links */}
-        <nav className="hidden md:flex items-center gap-8 text-sm font-medium">
-          {navLinks.map((link) => {
-            const isActive = pathname === link.href;
+        <nav className="hidden lg:flex items-center gap-1 text-sm font-medium">
+          {NAV_LINKS.map((link) => {
+            const active = isActive(pathname, link.href);
             return (
               <Link
                 key={link.href}
                 href={link.href}
-                className={`transition-colors py-1 ${
-                  isActive
-                    ? 'text-[#FF9F1C] border-b-2 border-[#FF9F1C]'
-                    : 'text-[#94A3B8] hover:text-[#F8FAFC]'
+                aria-current={active ? 'page' : undefined}
+                className={`px-3.5 py-1.5 rounded-full transition-colors ${
+                  active
+                    ? 'bg-[#1A2540] text-[#F8FAFC]'
+                    : 'text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-[#121B2E]'
                 }`}
               >
                 {link.label}
@@ -82,90 +94,51 @@ export default function Navbar({ currentCredits }: NavbarProps) {
           })}
         </nav>
 
-        {/* User Balance & Actions */}
-        <div className="hidden sm:flex items-center gap-3">
-          <AuthMenu />
-
-          <Link
-            href="/pricing"
-            className="flex items-center gap-2 bg-[#121B2E] hover:bg-[#1A2540] border border-[#26324D] px-3.5 py-1.5 rounded-full text-sm text-[#F8FAFC] transition-colors group"
-            title="Số dư credit hiện tại. Nhấn để nạp thêm."
-          >
-            <Coins className="w-4 h-4 text-[#FF9F1C]" />
-            <span className="font-semibold text-[#FF9F1C]">{credits}</span>
-            <span className="text-xs text-[#94A3B8]">credits</span>
-            <span className="text-xs bg-[#FF9F1C]/10 text-[#FF9F1C] px-1.5 py-0.5 rounded font-medium group-hover:bg-[#FF9F1C] group-hover:text-[#0B1220] transition-colors">
-              + Nạp
-            </span>
-          </Link>
-
-          <Link
-            href="/admin"
-            className="p-2 text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-[#121B2E] rounded-full border border-transparent hover:border-[#26324D] transition-colors"
-            title="Trang quản trị (Admin)"
-          >
-            <Shield className="w-4 h-4" />
-          </Link>
-
-          <Link
-            href="/create"
-            className="flex items-center gap-1.5 bg-[#FF9F1C] hover:bg-[#FFB347] text-[#0B1220] px-4 py-2 rounded-full font-semibold text-sm transition-all shadow-md shadow-[#FF9F1C]/20 hover:scale-[1.02] active:scale-[0.98]"
-          >
+        <div className="hidden lg:flex items-center gap-2.5">
+          {creditPill}
+          <Link href="/create" className="btn-primary btn-sm">
             <Sparkles className="w-4 h-4" />
-            <span>Tạo video ngay</span>
+            <span>Tạo video</span>
           </Link>
+          <AuthMenu />
         </div>
 
-        {/* Mobile menu button */}
-        <div className="flex sm:hidden items-center gap-2">
-          <Link
-            href="/pricing"
-            className="flex items-center gap-1 bg-[#121B2E] border border-[#26324D] px-2.5 py-1 rounded-full text-xs text-[#FF9F1C] font-semibold"
-          >
-            <Coins className="w-3.5 h-3.5" />
-            <span>{credits}</span>
-          </Link>
+        <div className="flex lg:hidden items-center gap-2">
+          {creditPill}
           <button
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            onClick={() => setMobileOpen((v) => !v)}
             className="p-2 text-[#94A3B8] hover:text-[#F8FAFC] rounded-lg focus:outline-none"
-            aria-label="Mở thanh điều hướng"
+            aria-label={mobileOpen ? 'Đóng menu' : 'Mở menu'}
+            aria-expanded={mobileOpen}
           >
-            {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+            {mobileOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
           </button>
         </div>
       </div>
 
-      {/* Mobile Drawer */}
-      {mobileMenuOpen && (
-        <div className="sm:hidden bg-[#121B2E] border-b border-[#26324D] px-4 pt-2 pb-6 space-y-3">
-          {navLinks.map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              onClick={() => setMobileMenuOpen(false)}
-              className="block px-3 py-2 rounded-lg text-base font-medium text-[#F8FAFC] hover:bg-[#1A2540]"
-            >
-              {link.label}
-            </Link>
-          ))}
-          <div className="pt-2 border-t border-[#26324D] flex flex-col gap-2">
-            <AuthMenu variant="mobile" onNavigate={() => setMobileMenuOpen(false)} />
-            <Link
-              href="/admin"
-              onClick={() => setMobileMenuOpen(false)}
-              className="flex items-center justify-between px-3 py-2 rounded-lg text-sm text-[#94A3B8] hover:bg-[#1A2540]"
-            >
-              <span>Quản trị viên (Admin)</span>
-              <Shield className="w-4 h-4" />
-            </Link>
-            <Link
-              href="/create"
-              onClick={() => setMobileMenuOpen(false)}
-              className="flex items-center justify-center gap-2 bg-[#FF9F1C] text-[#0B1220] py-2.5 rounded-full font-semibold text-sm shadow-md"
-            >
+      {mobileOpen && (
+        <div className="lg:hidden border-t border-[#26324D] bg-[#0B1220]/95 backdrop-blur-xl px-4 pt-3 pb-6 space-y-2">
+          {NAV_LINKS.map((link) => {
+            const active = isActive(pathname, link.href);
+            return (
+              <Link
+                key={link.href}
+                href={link.href}
+                onClick={closeMobile}
+                className={`block px-3 py-2.5 rounded-xl text-base font-medium ${
+                  active ? 'bg-[#1A2540] text-[#FF9F1C]' : 'text-[#F8FAFC] hover:bg-[#121B2E]'
+                }`}
+              >
+                {link.label}
+              </Link>
+            );
+          })}
+          <div className="pt-3 mt-2 border-t border-[#26324D] space-y-3">
+            <Link href="/create" onClick={closeMobile} className="btn-primary w-full">
               <Sparkles className="w-4 h-4" />
               <span>Tạo video ngay</span>
             </Link>
+            <AuthMenu variant="mobile" onNavigate={closeMobile} />
           </div>
         </div>
       )}
