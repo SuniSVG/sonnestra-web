@@ -6,6 +6,8 @@ import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import SampleGallery from '@/components/SampleGallery';
 import FaqSection from '@/components/FaqSection';
+import { HERO_DEMO_VIDEO, HERO_DEMO_VIDEO_VERTICAL, HERO_POSTER } from '@/config/hero';
+import { HOME_STATS, USE_CASES_LINE } from '@/config/stats';
 import { CREDIT_PACKS, formatVnd } from '@/config/pricing';
 import {
   Sparkles,
@@ -70,14 +72,25 @@ export default function LandingPage() {
         {/* ========================================================= */}
         {/* 1. HERO SECTION */}
         {/* ========================================================= */}
-        <section className="aurora-bg relative pt-12 pb-20 md:pt-20 md:pb-28 overflow-hidden">
+        <section className="relative min-h-[560px] md:min-h-[680px] flex items-center pt-12 pb-20 md:pt-16 md:pb-28 overflow-hidden bg-[#050A1A]">
+          {/* Ảnh nền hero: khung kính tím xanh và nhân vật đã nằm sẵn trong ảnh */}
+          <img
+            src="/images/hero-bg.webp"
+            alt=""
+            aria-hidden
+            className="absolute inset-0 w-full h-full object-cover object-[70%_center] md:object-right pointer-events-none select-none"
+          />
+          {/* Lớp tối phía trái để chữ dễ đọc, không che nhân vật */}
+          <div className="absolute inset-0 bg-gradient-to-r from-[#050A1A] via-[#050A1A]/85 md:via-[#050A1A]/50 to-transparent pointer-events-none" />
+          <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-[#0B1220] to-transparent pointer-events-none" />
+
           {/* Glow nền phía sau khung video */}
           <div className="animate-glow absolute top-1/3 right-0 w-[520px] h-[420px] bg-gradient-to-br from-[#3B82F6]/30 via-[#8B5CF6]/25 to-transparent rounded-full blur-[140px] pointer-events-none" />
 
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-            <div className="grid lg:grid-cols-2 gap-12 lg:gap-16 items-center">
+            <div className="grid grid-cols-1 gap-12 items-center">
               {/* Cột trái: nội dung */}
-              <div className="text-center lg:text-left space-y-6">
+              <div className="text-center lg:text-left space-y-6 lg:max-w-[560px]">
                 <div className="inline-flex items-center gap-2 bg-[#121B2E]/80 backdrop-blur border border-[#8B5CF6]/30 px-3.5 py-1.5 rounded-full text-xs font-semibold text-[#F8FAFC] shadow-lg shadow-[#8B5CF6]/10">
                   <Zap className="w-3.5 h-3.5 text-[#FF9F1C] fill-[#FF9F1C]" />
                   <span>Nền tảng Video AI thế hệ mới tại Việt Nam</span>
@@ -105,13 +118,13 @@ export default function LandingPage() {
                     <ArrowRight className="w-4 h-4" />
                   </Link>
 
-                  <Link
-                    href="/pricing"
+                  <a
+                    href="#gallery"
                     className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-[#0F172A]/60 hover:bg-[#1A2540] backdrop-blur border border-[#334155] hover:border-[#8B5CF6]/60 text-[#F8FAFC] px-8 py-3.5 rounded-full font-semibold text-base transition-all"
                   >
                     <Play className="w-4 h-4 fill-current" />
-                    <span>Xem bảng giá</span>
-                  </Link>
+                    <span>Xem demo</span>
+                  </a>
                 </div>
 
                 {/* Trust badges */}
@@ -131,8 +144,8 @@ export default function LandingPage() {
                 </div>
               </div>
 
-              {/* Cột phải: khung video mockup + thẻ nổi */}
-              <div className="relative">
+              {/* Cột phải: khung video mockup + thẻ nổi (đã thay bằng ảnh nền, giữ lại để tham khảo) */}
+              <div className="relative hidden">
                 {/* Ratio switcher */}
                 <div className="flex justify-center mb-4">
                   <div className="bg-[#0F172A]/80 backdrop-blur p-1 rounded-full border border-[#26324D] inline-flex items-center gap-1">
@@ -214,20 +227,25 @@ export default function LandingPage() {
                           heroRatio === '16:9' ? 'aspect-[16/9] w-full' : 'aspect-[9/16] max-w-[340px]'
                         }`}
                       >
-                        <video
-                          key={heroRatio}
-                          src={
-                            heroRatio === '16:9'
-                              ? 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4'
-                              : 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyBlazes.mp4'
-                          }
-                          poster="/images/hero-character.webp"
-                          autoPlay
-                          muted
-                          loop
-                          playsInline
-                          className="w-full h-full object-cover"
-                        />
+                        {(heroRatio === '16:9' ? HERO_DEMO_VIDEO : HERO_DEMO_VIDEO_VERTICAL) ? (
+                          <video
+                            key={heroRatio}
+                            src={(heroRatio === '16:9' ? HERO_DEMO_VIDEO : HERO_DEMO_VIDEO_VERTICAL) as string}
+                            poster={HERO_POSTER}
+                            autoPlay
+                            muted
+                            loop
+                            playsInline
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={HERO_POSTER}
+                            alt="Nhân vật mẫu được tạo bằng SONNESTRA AI"
+                            className="w-full h-full object-cover"
+                          />
+                        )}
 
                         {/* Thanh điều khiển giả lập */}
                         <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/70 to-transparent pointer-events-none" />
@@ -249,6 +267,23 @@ export default function LandingPage() {
                 </div>
               </div>
             </div>
+          </div>
+        </section>
+
+        {/* ========================================================= */}
+        {/* 1b. THANH SỐ LIỆU (chỉ hiện ô có số đã kiểm chứng) */}
+        {/* ========================================================= */}
+        <section className="relative -mt-4 pb-12">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="glass-card px-6 py-6 grid grid-cols-2 lg:grid-cols-4 gap-6 text-center">
+              {HOME_STATS.filter((st) => st.value).map((st) => (
+                <div key={st.label}>
+                  <div className="text-2xl font-extrabold text-[#F8FAFC]">{st.value}</div>
+                  <div className="text-xs text-[#94A3B8] mt-1">{st.label}</div>
+                </div>
+              ))}
+            </div>
+            <p className="text-center text-xs text-[#94A3B8] mt-5">{USE_CASES_LINE}</p>
           </div>
         </section>
 

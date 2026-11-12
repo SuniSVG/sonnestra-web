@@ -124,7 +124,7 @@ export default function Navbar({ currentCredits }: NavbarProps = {}) {
           {creditPill}
           <Link href="/create" className="btn-primary btn-sm">
             <Sparkles className="w-4 h-4" />
-            <span>Tạo video</span>
+            <span>Tạo video ngay</span>
           </Link>
           <AuthMenu />
         </div>
