@@ -9,6 +9,8 @@ export const BRAND = {
   bankTransfer: {
     bankName: 'MBBank (Ngân hàng Quân Đội)',
     bankCode: 'MBBank',
+    /** Mã BIN của MBBank dùng cho chuỗi VietQR (NAPAS) */
+    bin: '970422',
     accountNumber: 'VQRQAFCMX0448',
     accountHolder: 'DINH BAO DUC',
     transferPrefix: 'SON',

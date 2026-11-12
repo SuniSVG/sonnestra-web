@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
+import UnmatchedPaymentsPanel from '@/components/admin/UnmatchedPaymentsPanel';
 import { formatVnd } from '@/config/pricing';
 import type { Order, AuditLogEntry, VideoJob } from '@/lib/types';
 import {
@@ -37,7 +38,7 @@ interface MaskedProviderKey {
 }
 
 export default function AdminPage() {
-  const [activeTab, setActiveTab] = useState<'orders' | 'credits' | 'keys' | 'audit'>('orders');
+  const [activeTab, setActiveTab] = useState<'orders' | 'payments' | 'credits' | 'keys' | 'audit'>('orders');
 
   const [orders, setOrders] = useState<Order[]>([]);
   const [keys, setKeys] = useState<MaskedProviderKey[]>([]);
@@ -194,6 +195,17 @@ export default function AdminPage() {
           </button>
 
           <button
+            onClick={() => setActiveTab('payments')}
+            className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
+              activeTab === 'payments'
+                ? 'bg-[#FF9F1C] text-[#0B1220] shadow-md'
+                : 'text-[#94A3B8] hover:text-[#F8FAFC] bg-[#121B2E]'
+            }`}
+          >
+            Thanh toán chưa khớp
+          </button>
+
+          <button
             onClick={() => setActiveTab('credits')}
             className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
               activeTab === 'credits'
@@ -215,6 +227,9 @@ export default function AdminPage() {
             Cụm Khóa Provider GPU ({keys.length})
           </button>
         </div>
+
+        {/* TAB: GIAO DỊCH CHƯA KHỚP */}
+        {activeTab === 'payments' && <UnmatchedPaymentsPanel />}
 
         {/* TAB 1: ORDERS MANAGEMENT */}
         {activeTab === 'orders' && (

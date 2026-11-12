@@ -8,6 +8,8 @@ import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import { CREDIT_PACKS, CreditPack, formatVnd } from '@/config/pricing';
 import { BRAND } from '@/config/brand';
+import { buildVietQrPayload } from '@/lib/payment/vietqr';
+import QRCode from 'qrcode';
 import {
   Copy,
   Check,
@@ -53,6 +55,41 @@ function CheckoutContent() {
 
   // Polling ref to clear
   const pollIntervalRef = useRef<NodeJS.Timeout | null>(null);
+
+  // QR của đơn hiện tại, lưu kèm mã đơn để không hiển thị nhầm QR của đơn khác
+  const [qrState, setQrState] = useState<{ code: string; url: string } | null>(null);
+  const [qrError, setQrError] = useState(false);
+
+  const qrCode = order?.code;
+  const qrAmount = order?.amountVnd;
+
+  useEffect(() => {
+    if (!qrCode || !qrAmount) return;
+    let cancelled = false;
+    try {
+      const payload = buildVietQrPayload({
+        bin: BRAND.bankTransfer.bin,
+        accountNumber: BRAND.bankTransfer.accountNumber,
+        amountVnd: qrAmount,
+        memo: qrCode,
+      });
+      QRCode.toDataURL(payload, { width: 480, margin: 1, errorCorrectionLevel: 'M' })
+        .then((url) => {
+          if (!cancelled) {
+            setQrState({ code: qrCode, url });
+            setQrError(false);
+          }
+        })
+        .catch(() => {
+          if (!cancelled) setQrError(true);
+        });
+    } catch {
+      setQrError(true);
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [qrCode, qrAmount]);
 
   // Simulation state
 
@@ -170,10 +207,8 @@ function CheckoutContent() {
     return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   };
 
-  // VietQR Quick Scan URL theo chuẩn vietqr.app với tài khoản MBBank VQRQAFCMX0448 - DINH BAO DUC
-  const vietQrUrl = order
-    ? `${BRAND.bankTransfer.vietqrBaseUrl}&amount=${order.amountVnd}&memo=${encodeURIComponent(order.code)}`
-    : BRAND.bankTransfer.vietqrBaseUrl;
+  // QR VietQR tự tạo: có sẵn số tiền và nội dung, không phụ thuộc dịch vụ bên ngoài
+  const qrForOrder = qrState && order && qrState.code === order.code ? qrState.url : null;
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-16">
@@ -450,12 +485,18 @@ function CheckoutContent() {
 
               {/* VietQR Generated Image */}
               <div className="bg-white p-3 rounded-xl inline-block mx-auto shadow-md max-w-[240px]">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={vietQrUrl}
-                  alt={`Mã QR Chuyển khoản đơn hàng ${order.code}`}
-                  className="w-full h-auto aspect-square object-contain"
-                />
+                {qrForOrder ? (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    src={qrForOrder}
+                    alt={`Mã QR Chuyển khoản đơn hàng ${order.code}`}
+                    className="w-full h-auto aspect-square object-contain"
+                  />
+                ) : (
+                  <div className="w-[240px] h-[240px] flex items-center justify-center text-xs text-[#64748B] text-center px-4">
+                    {qrError ? 'Không tạo được mã QR. Hãy chuyển khoản theo số tài khoản và nội dung bên dưới.' : 'Đang tạo mã QR...'}
+                  </div>
+                )}
               </div>
 
               <div className="text-[11px] text-[#94A3B8] border-t border-[#1A2540] pt-3 flex items-center justify-center gap-2">
