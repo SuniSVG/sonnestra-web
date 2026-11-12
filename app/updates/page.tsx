@@ -14,9 +14,11 @@ const TAG_STYLE: Record<UpdateTag, string> = {
   fix: 'bg-[#FBBF24]/15 text-[#FBBF24]',
 };
 
+// Định dạng cố định (không dùng toLocaleDateString) để server và trình duyệt cho cùng một kết quả
 function formatDate(date?: string) {
   if (!date) return 'Bản trước';
-  return new Date(`${date}T00:00:00`).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  const [y, m, d] = date.split('-');
+  return `${d}/${m}/${y}`;
 }
 
 export default function UpdatesPage() {

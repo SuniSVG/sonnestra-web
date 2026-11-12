@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Script from 'next/script';
+import { GoogleTagManager } from '@next/third-parties/google';
 import './globals.css';
 import { BRAND } from '@/config/brand';
 
@@ -55,12 +56,7 @@ export default function RootLayout({
   return (
     <html lang="vi" className="scroll-smooth">
       <head>
-        {/* Google Tag Manager: GTM-THN2FC77 */}
-        <Script
-          id="gtm-loader"
-          strategy="beforeInteractive"
-          src="https://www.googletagmanager.com/gtm.js?id=GTM-THN2FC77"
-        />
+        {/* Khởi tạo dataLayer trước khi GTM tải (mã từ Google Tag Manager) */}
         <Script id="gtm-init" strategy="beforeInteractive">
           {`window.dataLayer = window.dataLayer || [];
 function gtag(){dataLayer.push(arguments);}
@@ -68,14 +64,8 @@ gtag('js', new Date());`}
         </Script>
       </head>
       <body suppressHydrationWarning className="bg-[#0B1220] text-[#F8FAFC] antialiased">
-        <noscript>
-          <iframe
-            src="https://www.googletagmanager.com/ns.html?id=GTM-THN2FC77"
-            height="0"
-            width="0"
-            style={{ display: 'none', visibility: 'hidden' }}
-          />
-        </noscript>
+        {/* Google Tag Manager GTM-THN2FC77: component chính thức, xử lý đúng script và noscript */}
+        <GoogleTagManager gtmId="GTM-THN2FC77" />
         <Script
           id="json-ld-schema"
           type="application/ld+json"
