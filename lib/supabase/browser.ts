@@ -13,5 +13,6 @@ export function createSupabaseBrowserClient() {
         'Kiểm tra tên biến trên Netlify rồi Clear cache and deploy.'
     );
   }
-  return createBrowserClient(url, key);
+  // Tắt tự đổi code trên URL: code PKCE chỉ được đổi một lần, do /auth/confirm xử lý.
+  return createBrowserClient(url, key, { auth: { detectSessionInUrl: false } });
 }

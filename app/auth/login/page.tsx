@@ -69,8 +69,13 @@ export default function LoginPage() {
   };
 
   // Chỉ đọc window khi người dùng thao tác (không đọc lúc render để tránh lỗi khi build)
-  const buildRedirectTo = () =>
-    `${window.location.origin}/auth/confirm?next=${encodeURIComponent(nextPath)}`;
+  // redirectTo KHÔNG có query: Supabase so khớp chính xác với danh sách Redirect URLs,
+  // query làm link không khớp và Supabase rơi về trang gốc. Đường dẫn "next" lưu trong cookie ngắn hạn.
+  const buildRedirectTo = () => {
+    const secure = window.location.protocol === 'https:' ? '; Secure' : '';
+    document.cookie = `sn_next=${encodeURIComponent(nextPath)}; path=/; max-age=600; SameSite=Lax${secure}`;
+    return `${window.location.origin}/auth/confirm`;
+  };
 
   const handleGoogle = async () => {
     if (mode === 'register' && !agreed) {

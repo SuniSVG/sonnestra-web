@@ -23,7 +23,16 @@ export async function GET(req: NextRequest) {
   const code = searchParams.get('code');
   const tokenHash = searchParams.get('token_hash');
   const type = searchParams.get('type') as EmailOtpType | null;
-  const next = safeNextPath(searchParams.get('next'));
+  const cookieNext = req.cookies.get('sn_next')?.value;
+  let decodedCookieNext: string | null = null;
+  if (cookieNext) {
+    try {
+      decodedCookieNext = decodeURIComponent(cookieNext);
+    } catch {
+      decodedCookieNext = null;
+    }
+  }
+  const next = safeNextPath(searchParams.get('next') ?? decodedCookieNext);
 
   const origin = publicOrigin(req);
   const loginUrl = (reason: string) => new URL(`/auth/login?error=${reason}`, origin);
@@ -58,5 +67,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.redirect(loginUrl('invalid_link'));
   }
 
+  // Xóa cookie "next" sau khi đăng nhập thành công
+  response.cookies.set('sn_next', '', { path: '/', maxAge: 0 });
   return response;
 }

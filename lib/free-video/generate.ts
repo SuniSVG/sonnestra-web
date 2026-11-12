@@ -7,7 +7,9 @@ type StreamMessage = {
   type: string;
   stage?: string;
   message?: string;
+  success?: boolean;
   data?: unknown[];
+  output?: { data?: unknown[]; error?: string | null };
 };
 
 /** Gọi Space Gradio trực tiếp từ trình duyệt. Chỉ gọi sau khi máy chủ đã xác nhận còn lượt. */
@@ -28,16 +30,25 @@ export async function generateFreeVideo(
 
   for await (const raw of job) {
     const msg = raw as StreamMessage;
+    console.info('[free-video] message:', msg);
+
     if (msg.type === 'status' && msg.stage === 'error') {
-      throw new Error(msg.message ?? 'Máy chủ tạo video báo lỗi.');
+      throw new Error(msg.message ?? msg.output?.error ?? 'Máy chủ tạo video báo lỗi.');
     }
     if (msg.type === 'status' && msg.message) onStatus(msg.message);
-    if (msg.type === 'data') {
-      const url = extractVideoUrl(msg.data, FREE_VIDEO.spaceUrl);
-      if (!url) throw new Error('Không đọc được đường dẫn video từ kết quả.');
-      return url;
+
+    // Kết quả có thể nằm ở message "data" hoặc trong "output" của message trạng thái hoàn tất
+    const outputs = msg.type === 'data' ? msg.data : msg.output?.data ?? msg.data;
+    if (Array.isArray(outputs)) {
+      const url = extractVideoUrl(outputs, FREE_VIDEO.spaceUrl);
+      if (url) return url;
+      throw new Error('Không đọc được đường dẫn video từ kết quả. Mở Console (F12) để xem chi tiết.');
+    }
+
+    if (msg.type === 'status' && msg.stage === 'complete' && msg.success === false) {
+      throw new Error(msg.message ?? msg.output?.error ?? 'Tác vụ thất bại trên máy chủ tạo video.');
     }
   }
 
-  throw new Error('Tác vụ kết thúc mà không có video.');
+  throw new Error('Máy chủ kết thúc mà không trả video. Mở Console (F12) để xem chi tiết các thông điệp.');
 }
