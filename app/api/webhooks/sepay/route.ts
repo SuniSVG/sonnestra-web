@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { env } from '@/lib/env';
 
 function safeEqual(a: string, b: string): boolean {
   try {
@@ -40,13 +41,35 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: true, ignored: 'not_incoming' });
   }
 
-  // Khớp mã đơn hàng: hỗ trợ cả SNxxxxxx (chuẩn) và prefix cấu hình
+  // Khớp mã đơn hàng: cùng nguồn tiền tố với lúc tạo đơn (lib/env), kèm tiền tố cũ "SN" để không bỏ sót đơn cũ.
+  // Không dùng \b vì nội dung chuyển khoản thường dính liền chữ (ví dụ "SON829104CK").
   const text = `${payload.content ?? ''} ${payload.code ?? ''}`.toUpperCase();
-  const configuredPrefix = process.env.PAYMENT_PREFIX || 'SN';
-  const regex = new RegExp(`\\b(${configuredPrefix}\\d{6})\\b`, 'i');
-  const match = text.match(regex) || text.match(/\b(SN\d{6})\b/i);
+  const prefixes = Array.from(new Set([env.PAYMENT_PREFIX || 'SON', 'SON', 'SN']));
+  const regex = new RegExp(`(${prefixes.join('|')})(\\d{6})(?!\\d)`);
+  const match = text.match(regex);
 
   if (!match) {
+    // Giao dịch có tiền nhưng nội dung không có mã đơn: LƯU LẠI để admin đối soát, KHÔNG cộng credit tự động.
+    // Trùng sepay_transaction_id thì bỏ qua (unique constraint), nên SePay gửi lại vẫn an toàn.
+    try {
+      const admin = createAdminClient();
+      const amount = Number(payload.transferAmount);
+      if (payload.id !== undefined && Number.isFinite(amount) && amount > 0) {
+        await admin
+          .from('payments')
+          .upsert(
+            {
+              sepay_transaction_id: String(payload.id),
+              order_id: null,
+              amount_vnd: amount,
+              raw: payload,
+            },
+            { onConflict: 'sepay_transaction_id', ignoreDuplicates: true }
+          );
+      }
+    } catch (err: unknown) {
+      console.error('[sepay] lưu giao dịch chưa khớp thất bại:', err);
+    }
     return NextResponse.json({
       success: true,
       ignored: 'no_order_code',
@@ -54,7 +77,7 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  const orderCode = match[1].toUpperCase();
+  const orderCode = `${match[1]}${match[2]}`.toUpperCase();
 
   try {
     const supabase = createAdminClient();

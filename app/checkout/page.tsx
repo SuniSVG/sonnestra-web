@@ -402,6 +402,9 @@ function CheckoutContent() {
                   <p className="text-[11px] text-[#94A3B8] mt-1">
                     Hệ thống căn cứ vào mã này để cộng credit tự động cho bạn.
                   </p>
+                  <p className="text-[11px] text-[#FBBF24] mt-2 leading-relaxed">
+                    Nếu ứng dụng ngân hàng không tự điền nội dung, hãy nhập tay đúng mã trên. Giao dịch thiếu mã sẽ không tự cộng credit. Khi đó hãy gửi ảnh chụp giao dịch tới {BRAND.supportEmail} kèm mã đơn để được đối soát.
+                  </p>
                 </div>
                 <button
                   onClick={() => copyToClipboard(order.code, 'code')}
