@@ -39,6 +39,23 @@ Lấy khóa: Supabase Dashboard > Project Settings > API Keys.
 
 Trên VPS, cập nhật `/etc/sonnestra/worker.env` theo tên mới, rồi `sudo systemctl restart sonnestra-worker`.
 
+## Đăng nhập Google (Supabase Auth)
+Không dùng NextAuth. Đăng nhập Google chạy qua Supabase:
+
+1. Google Cloud Console → APIs & Services → OAuth consent screen: cấu hình màn hình đồng ý, thêm email hỗ trợ.
+2. Credentials → Create credentials → OAuth client ID → loại **Web application**.
+3. **Authorized redirect URIs**: thêm đúng một địa chỉ
+   `https://<project-ref>.supabase.co/auth/v1/callback`
+   (lấy `project-ref` trong URL Supabase). KHÔNG dùng địa chỉ của site.
+4. Copy Client ID và Client secret, dán vào Supabase → Authentication → Sign In / Providers → Google, bật lên.
+5. Supabase → Authentication → URL Configuration: đảm bảo Redirect URLs có `https://<domain>/auth/confirm`.
+
+## Biến Netlify: scope
+Trong Netlify → Environment variables, mỗi biến có mục Scopes. Các biến `NEXT_PUBLIC_*` phải bật scope **Builds** (và nên bật **Functions** cho biến server). Nếu chỉ bật Functions, trang sẽ thiếu giá trị và báo lỗi Supabase trong trình duyệt.
+
+## Khóa Hugging Face và engine
+`HF_API_TOKEN` và `SONNESTRA_ENGINE_URL` chỉ đặt trên VPS, trong `/etc/sonnestra/worker.env`. KHÔNG đặt trên Netlify, vì chỉ worker gọi engine.
+
 ## Cấu hình Supabase Auth (bắt buộc để đăng nhập hoạt động)
 Trong Supabase Dashboard:
 
@@ -62,3 +79,7 @@ Luồng: nhập email → Supabase gửi email → bấm link → `/auth/confirm
 
 ## Lưu ý trước khi mở bán
 - Video mẫu của Google còn trong `config/gallery.ts`, `app/page.tsx`, `app/jobs/[id]/page.tsx`. Thay bằng video thật.
+
+## Ảnh tham chiếu (migration 006)
+Chạy `supabase/migrations/006_reference_images.sql` trong Supabase SQL Editor.
+Bucket `reference-images` riêng tư, tối đa 10MB, chỉ PNG/JPEG/WebP. Người dùng tải ảnh thẳng lên bằng signed URL do `/api/uploads/reference` cấp. Worker tải ảnh bằng service role và kiểm tra chữ ký định dạng.

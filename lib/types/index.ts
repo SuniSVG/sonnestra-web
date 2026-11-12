@@ -53,12 +53,28 @@ export interface JobOptions {
   style: string;
   pipeline?: string;
   referenceImages?: string[];
+  service?: 'pika' | 'wan' | 'ltx';
+  scriptOptions?: { parts: number; aspect: '9:16' | '16:9' | '1:1'; lang: 'vi' | 'en'; secondsPerPart: number };
+  imageService?: 'flux' | 'qwen';
+  promptOptions?: {
+    target: 'video' | 'image' | 'general';
+    seconds?: number;
+    lang?: 'en' | 'keep';
+    anchor?: string;
+    camera?: 'locked' | 'auto';
+    ratio?: '16:9' | '9:16' | '1:1';
+    extra?: string;
+  };
+  voiceover?: { text: string; voice?: string; gender?: 'nu' | 'nam'; speed?: number };
 }
 
 export interface VideoJob {
   id: string;
   user_id: string;
   status: JobStatus;
+  /** 'video' (job cũ) hoặc 'image'. */
+  kind?: 'video' | 'image' | 'prompt' | 'script';
+  result_text?: string | null;
   prompt: string;
   options: JobOptions;
   credit_cost: number;

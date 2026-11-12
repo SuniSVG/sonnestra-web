@@ -1,7 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createJobSchema } from '@/lib/validations/api';
 import { checkRateLimit } from '@/lib/rate-limit';
-import { calculateVideoCreditCost } from '@/config/pricing';
+import {
+  billingResolution,
+  imageCreditCost,
+  imageProviderLabel,
+  promptCreditCost,
+  promptProviderLabel,
+  scriptCreditCost,
+  scriptProviderLabel,
+  providerLabel,
+  videoCreditCost,
+} from '@/config/pricing';
 import {
   debitAndCreateJob,
   getUserJobs,
@@ -46,10 +56,53 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { prompt, duration, aspectRatio, resolution, style, pipeline, referenceImages } = parseResult.data;
+    const { kind, prompt, duration, aspectRatio, resolution, style, pipeline, referenceImages, service, voiceover, promptOptions, imageService, scriptOptions } = parseResult.data;
 
-    // 4. Tính toán chi phí credit chính xác theo số đoạn Wan 2.2
-    const creditCost = calculateVideoCreditCost(duration, resolution);
+    if (kind === 'script' && (referenceImages.length > 0 || voiceover)) {
+      return NextResponse.json(
+        { error: { code: 'INVALID_INPUT', message: 'Kịch bản chỉ nhận văn bản.' } },
+        { status: 400 }
+      );
+    }
+
+    // Nâng cấp prompt: chỉ nhận văn bản, không ảnh tham chiếu, không giọng đọc
+    if (kind === 'prompt') {
+      if (referenceImages.length > 0 || voiceover) {
+        return NextResponse.json(
+          { error: { code: 'INVALID_INPUT', message: 'Nâng cấp prompt chỉ nhận văn bản.' } },
+          { status: 400 }
+        );
+      }
+    }
+
+    // Ảnh: chỉ tạo từ chữ, không có ảnh tham chiếu và giọng đọc
+    if (kind === 'image') {
+      if (referenceImages.length > 0) {
+        return NextResponse.json(
+          { error: { code: 'INVALID_INPUT', message: 'Tạo ảnh hiện chỉ hỗ trợ từ chữ, không dùng ảnh tham chiếu.' } },
+          { status: 400 }
+        );
+      }
+      if (voiceover) {
+        return NextResponse.json(
+          { error: { code: 'INVALID_INPUT', message: 'Ảnh không có giọng đọc.' } },
+          { status: 400 }
+        );
+      }
+    }
+
+    // Chỉ chấp nhận ảnh nằm trong thư mục của chính người dùng này
+    if (referenceImages.some((p) => !p.startsWith(`${user.id}/`))) {
+      return NextResponse.json(
+        { error: { code: 'INVALID_INPUT', message: 'Ảnh tham chiếu không thuộc tài khoản này.' } },
+        { status: 400 }
+      );
+    }
+
+    // 4. Chi phí tính ở phía server theo dịch vụ. Pika luôn 768p nên được tính như 720p,
+    //    người dùng không thể chọn 1080p cho Pika để trả giá cao hơn hoặc thấp hơn thực tế.
+    const effectiveResolution = billingResolution(service, resolution);
+    const creditCost = kind === 'script' ? scriptCreditCost() : kind === 'prompt' ? promptCreditCost() : kind === 'image' ? imageCreditCost() : videoCreditCost(service, duration, resolution);
 
     // 5. Kiểm tra số dư credit trước khi thực hiện
     const currentBalance = await getUserCreditBalance(user.id);
@@ -69,16 +122,25 @@ export async function POST(req: NextRequest) {
     const { job, newBalance } = await debitAndCreateJob(
       user.id,
       prompt,
-      {
-        duration,
-        aspectRatio,
-        resolution,
-        style,
-        pipeline,
-        referenceImages,
-      },
+      kind === 'script'
+        ? { duration: '5s', aspectRatio, resolution: '720p', style, pipeline: 'text_to_video', referenceImages: [], scriptOptions: scriptOptions ?? { parts: 3, aspect: aspectRatio, lang: 'vi', secondsPerPart: 10 } }
+        : kind === 'prompt'
+        ? { duration: '5s', aspectRatio, resolution: '720p', style, pipeline: 'text_to_video', referenceImages: [], promptOptions: promptOptions ?? { target: 'video', lang: 'en' } }
+        : kind === 'image'
+        ? { duration: '5s', aspectRatio, resolution: '720p', style, pipeline: 'text_to_video', referenceImages: [], imageService }
+        : {
+            duration,
+            aspectRatio,
+            resolution: effectiveResolution,
+            style,
+            pipeline,
+            referenceImages,
+            service,
+            ...(voiceover ? { voiceover } : {}),
+          },
       creditCost,
-      'wan2.2'
+      kind === 'script' ? scriptProviderLabel() : kind === 'prompt' ? promptProviderLabel() : kind === 'image' ? (imageService === 'qwen' ? 'qwen-image-2.1' : imageProviderLabel()) : providerLabel(service),
+      kind
     );
 
     return NextResponse.json({

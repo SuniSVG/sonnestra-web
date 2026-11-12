@@ -19,7 +19,32 @@ export const sepayWebhookSchema = z.object({
   description: z.string().optional(),
 });
 
+export const REFERENCE_BUCKET = 'reference-images';
+/** <user_id>/<uuid>.<png|jpg|webp> — khớp với quy ước của worker */
+export const REFERENCE_PATH_RE = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(png|jpg|webp)$/;
+
 export const createJobSchema = z.object({
+  kind: z.enum(['video', 'image', 'prompt', 'script']).default('video'),
+  imageService: z.enum(['flux', 'qwen']).default('flux'),
+  scriptOptions: z
+    .object({
+      parts: z.number().int().min(1).max(8).default(3),
+      aspect: z.enum(['16:9', '9:16', '1:1']).default('9:16'),
+      lang: z.enum(['vi', 'en']).default('vi'),
+      secondsPerPart: z.number().int().min(5).max(60).default(10),
+    })
+    .optional(),
+  promptOptions: z
+    .object({
+      target: z.enum(['video', 'image', 'general']).default('video'),
+      seconds: z.number().min(0).max(60).optional(),
+      lang: z.enum(['en', 'keep']).default('en'),
+      anchor: z.string().trim().max(300).optional(),
+      camera: z.enum(['locked', 'auto']).optional(),
+      ratio: z.enum(['16:9', '9:16', '1:1']).optional(),
+      extra: z.string().trim().max(500).optional(),
+    })
+    .optional(),
   prompt: z
     .string()
     .min(10, 'Ý tưởng mô tả video phải có ít nhất 10 ký tự')
@@ -29,8 +54,17 @@ export const createJobSchema = z.object({
   resolution: z.enum(['720p', '1080p']).default('720p'),
   style: z.string().default('cinematic'),
   pipeline: z.enum(['text_to_video', 'image_to_video', 'long_video']).default('text_to_video'),
+  service: z.enum(['pika', 'wan', 'ltx']).default('pika'),
+  voiceover: z
+    .object({
+      text: z.string().trim().min(1, 'Lời đọc không được để trống').max(500, 'Lời đọc tối đa 500 ký tự'),
+      voice: z.string().trim().max(60).optional(),
+      gender: z.enum(['nu', 'nam']).optional(),
+      speed: z.number().min(0.5).max(2).optional(),
+    })
+    .optional(),
   referenceImages: z
-    .array(z.string().url('Đường dẫn ảnh tham chiếu không hợp lệ'))
+    .array(z.string().regex(REFERENCE_PATH_RE, 'Đường dẫn ảnh tham chiếu không hợp lệ'))
     .max(3, 'Tối đa 3 ảnh tham chiếu')
     .default([]),
 });

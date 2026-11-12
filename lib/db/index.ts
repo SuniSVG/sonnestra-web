@@ -346,7 +346,8 @@ export async function debitAndCreateJob(
   prompt: string,
   options: JobOptions,
   creditCost: number,
-  provider: string = 'wan2.2'
+  provider: string = 'wan2.2',
+  kind: 'video' | 'image' | 'prompt' | 'script' = 'video'
 ): Promise<{ job: VideoJob; newBalance: number }> {
   const supabase = getSupabaseAdmin();
 
@@ -370,6 +371,7 @@ export async function debitAndCreateJob(
       p_options: options,
       p_credit_cost: creditCost,
       p_provider: provider,
+      p_kind: kind,
     });
 
     if (error) {
@@ -399,7 +401,10 @@ export async function debitAndCreateJob(
     };
   }
 
-  // Fallback khi chạy sandbox
+  // Fallback chỉ dùng khi phát triển. Trên production, thiếu Supabase phải báo lỗi, không được tạo job giả.
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('DATABASE_ERROR: Supabase chưa được cấu hình trên máy chủ');
+  }
   const currentBalance = await getUserCreditBalance(userId);
   if (currentBalance < creditCost) {
     throw new Error('INSUFFICIENT_CREDITS');
@@ -412,6 +417,7 @@ export async function debitAndCreateJob(
     id: `job_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
     user_id: userId,
     status: 'queued',
+    kind,
     prompt,
     options,
     credit_cost: creditCost,

@@ -33,7 +33,7 @@ export async function GET(
 
     // Đường dẫn tới route video (route này chuyển hướng sang link có chữ ký trên VPS)
     let downloadUrl: string | null = null;
-    if (job.status === 'done') {
+    if (job.status === 'done' && job.kind !== 'prompt' && job.kind !== 'script') {
       downloadUrl = `/api/videos/${job.id}`;
     }
 

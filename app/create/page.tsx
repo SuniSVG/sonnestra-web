@@ -5,9 +5,10 @@ import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
-import { calculateVideoCreditCost } from '@/config/pricing';
+import { hasFixedResolution, imageCreditCost, videoCreditCost, type VideoService } from '@/config/pricing';
 import { SONNESTRA_PRESETS, SonnestraPreset, PipelineMode } from '@/config/presets';
 import type { VideoJob } from '@/lib/types';
+import { createSupabaseBrowserClient } from '@/lib/supabase/browser';
 import {
   Sparkles,
   Upload,
@@ -40,7 +41,16 @@ function CreateVideoContent() {
     (searchParams.get('ratio') as '16:9' | '9:16' | '1:1') || '9:16'
   );
   const [resolution, setResolution] = useState<'720p' | '1080p'>('720p');
-  const [referenceImages, setReferenceImages] = useState<string[]>([]);
+  const [referenceImages, setReferenceImages] = useState<string[]>([]); // URL xem trước
+  const [referenceFiles, setReferenceFiles] = useState<File[]>([]); // file gốc, tải lên khi gửi
+  const [service, setService] = useState<VideoService>('pika');
+  const [voiceText, setVoiceText] = useState('');
+  // Loại đầu ra: video (mặc định) hoặc ảnh (FLUX 3 Klein, chỉ từ chữ)
+  const [kind, setKind] = useState<'video' | 'image'>('video');
+  // Mô hình ảnh: FLUX là mặc định. Qwen chỉ khi người dùng chọn.
+  const [imageService, setImageService] = useState<'flux' | 'qwen'>('flux');
+  const isImage = kind === 'image';
+  const [voiceGender, setVoiceGender] = useState<'' | 'nu' | 'nam'>('');
 
   // System & Balance State
   const [balance, setBalance] = useState<number>(100);
@@ -49,8 +59,10 @@ function CreateVideoContent() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successToast, setSuccessToast] = useState<string | null>(null);
 
-  // Calculate live credit cost based on Wan 2.2 chunks
-  const creditCost = calculateVideoCreditCost(duration, resolution);
+  // Giá tính theo dịch vụ đang chọn (Pika được tính như 720p vì luôn xuất 768p)
+  const creditCost = isImage ? imageCreditCost() : videoCreditCost(service, duration, resolution);
+  const serviceName = isImage ? (imageService === 'qwen' ? 'Qwen-Image 2.1 (ảnh)' : 'FLUX 3 Klein (ảnh)') : service === 'pika' ? 'Pika H3 Flex' : service === 'ltx' ? 'LTX 2.3' : 'Wan 2.2 + FLUX';
+  const fixedRes = hasFixedResolution(service);
   const hasEnoughCredits = balance >= creditCost;
 
   const fetchJobsAndBalance = async () => {
@@ -72,6 +84,15 @@ function CreateVideoContent() {
     return () => clearInterval(interval);
   }, []);
 
+  const handleKindChange = (next: 'video' | 'image') => {
+    setKind(next);
+    if (next === 'image') {
+      referenceImages.forEach((u) => URL.revokeObjectURL(u));
+      setReferenceImages([]);
+      setReferenceFiles([]);
+    }
+  };
+
   const handleApplyPreset = (preset: SonnestraPreset) => {
     setPipeline(preset.pipeline);
     setDuration(preset.defaultDuration);
@@ -91,10 +112,11 @@ function CreateVideoContent() {
     }
 
     const newImgs: string[] = [];
+    const newFiles: File[] = [];
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
-      if (file.size > 5 * 1024 * 1024) {
-        setErrorMsg(`Tệp "${file.name}" vượt quá kích thước 5MB.`);
+      if (file.size > 10 * 1024 * 1024) {
+        setErrorMsg(`Tệp "${file.name}" vượt quá kích thước 10MB.`);
         return;
       }
       if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
@@ -103,14 +125,51 @@ function CreateVideoContent() {
       }
       const previewUrl = URL.createObjectURL(file);
       newImgs.push(previewUrl);
+      newFiles.push(file);
     }
 
     setErrorMsg(null);
     setReferenceImages((prev) => [...prev, ...newImgs]);
+    setReferenceFiles((prev) => [...prev, ...newFiles]);
   };
 
   const removeImage = (index: number) => {
-    setReferenceImages((prev) => prev.filter((_, idx) => idx !== index));
+    setReferenceImages((prev) => {
+      const url = prev[index];
+      if (url) URL.revokeObjectURL(url);
+      return prev.filter((_, idx) => idx !== index);
+    });
+    setReferenceFiles((prev) => prev.filter((_, idx) => idx !== index));
+  };
+
+  /** Tải ảnh tham chiếu thẳng lên Storage bằng signed URL do server cấp. Trả về đường dẫn trong bucket. */
+  const uploadReferenceImages = async (files: File[]): Promise<string[]> => {
+    if (files.length === 0) return [];
+
+    let prep: Response;
+    try {
+      prep = await fetch('/api/uploads/reference', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ files: files.map((f) => ({ mime: f.type, size: f.size })) }),
+      });
+    } catch {
+      throw new Error('Không kết nối được máy chủ để tải ảnh lên.');
+    }
+    const prepData = await prep.json().catch(() => ({}));
+    if (!prep.ok) throw new Error(prepData.error?.message || 'Không chuẩn bị được việc tải ảnh lên.');
+
+    const supabase = createSupabaseBrowserClient();
+    const paths: string[] = [];
+    for (let i = 0; i < files.length; i++) {
+      const { path, token } = prepData.uploads[i];
+      const { error } = await supabase.storage
+        .from('reference-images')
+        .uploadToSignedUrl(path, token, files[i], { contentType: files[i].type });
+      if (error) throw new Error(`Tải ảnh "${files[i].name}" thất bại: ${error.message}`);
+      paths.push(path);
+    }
+    return paths;
   };
 
   const handleSubmitJob = async (e: React.FormEvent) => {
@@ -123,7 +182,7 @@ function CreateVideoContent() {
       return;
     }
 
-    if (pipeline === 'image_to_video' && referenceImages.length === 0) {
+    if (!isImage && pipeline === 'image_to_video' && referenceImages.length === 0) {
       setErrorMsg('Chế độ Image-to-Video yêu cầu tải lên ít nhất 1 ảnh sản phẩm tham chiếu.');
       return;
     }
@@ -135,6 +194,15 @@ function CreateVideoContent() {
 
     setSubmitting(true);
 
+    let referencePaths: string[];
+    try {
+      referencePaths = await uploadReferenceImages(referenceFiles);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Không tải được ảnh tham chiếu.');
+      setSubmitting(false);
+      return;
+    }
+
     try {
       const res = await fetch('/api/jobs', {
         method: 'POST',
@@ -144,9 +212,15 @@ function CreateVideoContent() {
           duration,
           aspectRatio,
           resolution,
-          style: pipeline,
+          style: 'cinematic',
+          kind,
+          ...(isImage ? { imageService } : {}),
           pipeline,
-          referenceImages: referenceImages.map((_, i) => `https://picsum.photos/seed/ref_${i}/512/512`),
+          service,
+          referenceImages: referencePaths,
+          ...(!isImage && voiceText.trim()
+            ? { voiceover: { text: voiceText.trim(), ...(voiceGender ? { gender: voiceGender } : {}) } }
+            : {}),
         }),
       });
 
@@ -155,7 +229,7 @@ function CreateVideoContent() {
       if (!res.ok) {
         setErrorMsg(data.error?.message || 'Không thể tạo tác vụ video.');
       } else {
-        setSuccessToast('Đã ghi nhận tác vụ vào hàng đợi GPU Wan 2.2! Worker sẽ xử lý tự động.');
+        setSuccessToast(`Đã ghi nhận tác vụ vào hàng đợi ${serviceName}! Worker sẽ xử lý tự động.`);
         if (typeof data.newBalance === 'number') {
           setBalance(data.newBalance);
         }
@@ -198,7 +272,7 @@ function CreateVideoContent() {
           <div className="flex items-center gap-2 mb-1">
             <span className="text-[11px] uppercase tracking-widest font-bold bg-[#FF9F1C]/15 text-[#FF9F1C] px-2.5 py-0.5 rounded-full border border-[#FF9F1C]/30 flex items-center gap-1">
               <Cpu className="w-3 h-3" />
-              <span>Pipeline Wan 2.2 & FLUX</span>
+              <span>Pipeline {serviceName}</span>
             </span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-[#F8FAFC]">
@@ -230,7 +304,39 @@ function CreateVideoContent() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Left Column: Form */}
         <div className="lg:col-span-7 bg-[#121B2E] border border-[#26324D] rounded-2xl p-6 sm:p-8 space-y-6 shadow-xl">
+          {/* Chọn loại đầu ra */}
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold uppercase tracking-wider text-[#F8FAFC] block">Loại đầu ra</label>
+            <div className="grid grid-cols-2 gap-2 bg-[#0B1220] p-1.5 rounded-xl border border-[#26324D]">
+              {(['video', 'image'] as const).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => handleKindChange(k)}
+                  className={`py-2 rounded-lg text-xs font-bold transition-all ${kind === k ? 'bg-[#FF9F1C] text-[#0B1220]' : 'text-[#94A3B8] hover:text-[#F8FAFC]'}`}
+                >
+                  {k === 'video' ? 'Video' : 'Ảnh'}
+                </button>
+              ))}
+            </div>
+            {isImage && (
+              <div className="grid grid-cols-2 gap-2 bg-[#0B1220] p-1.5 rounded-xl border border-[#26324D] mt-2">
+                {(['flux', 'qwen'] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => setImageService(m)}
+                    className={`py-2 rounded-lg text-xs font-bold transition-all ${imageService === m ? 'bg-[#FF9F1C] text-[#0B1220]' : 'text-[#94A3B8] hover:text-[#F8FAFC]'}`}
+                  >
+                    {m === 'flux' ? 'FLUX 3 Klein (mặc định)' : 'Qwen-Image 2.1'}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
           {/* Preset Selector */}
+          {!isImage && (
           <div className="space-y-2">
             <span className="text-xs font-bold uppercase tracking-wider text-[#94A3B8] block">
               Mẫu Preset Thiết lập Nhanh:
@@ -260,6 +366,7 @@ function CreateVideoContent() {
               })}
             </div>
           </div>
+          )}
 
           <form onSubmit={handleSubmitJob} className="space-y-6">
             {errorMsg && (
@@ -286,7 +393,41 @@ function CreateVideoContent() {
               </div>
             )}
 
+            {/* Dịch vụ tạo video (giống app: Pika H3 Flex mặc định, có âm thanh) */}
+            {!isImage && (
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold uppercase tracking-wider text-[#F8FAFC] block">
+                Dịch vụ tạo video
+              </label>
+              <div className="grid grid-cols-3 gap-2 bg-[#0B1220] p-1.5 rounded-xl border border-[#26324D]">
+                <button
+                  type="button"
+                  onClick={() => setService('pika')}
+                  className={`py-2 rounded-lg text-xs font-bold transition-all ${service === 'pika' ? 'bg-[#FF9F1C] text-[#0B1220]' : 'text-[#94A3B8] hover:text-[#F8FAFC]'}`}
+                >
+                  Pika H3 Flex (có âm thanh)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setService('wan')}
+                  className={`py-2 rounded-lg text-xs font-bold transition-all ${service === 'wan' ? 'bg-[#FF9F1C] text-[#0B1220]' : 'text-[#94A3B8] hover:text-[#F8FAFC]'}`}
+                >
+                  Wan 2.2 + FLUX
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setService('ltx')}
+                  className={`py-2 rounded-lg text-xs font-bold transition-all ${service === 'ltx' ? 'bg-[#FF9F1C] text-[#0B1220]' : 'text-[#94A3B8] hover:text-[#F8FAFC]'}`}
+                >
+                  LTX 2.3 (ảnh → video)
+                </button>
+              </div>
+            </div>
+
+            )}
+
             {/* Pipeline Mode Switcher */}
+            {!isImage && (
             <div className="space-y-1.5">
               <label className="text-xs font-bold uppercase tracking-wider text-[#F8FAFC] block">
                 Chế độ tạo video (Pipeline Mode)
@@ -336,6 +477,8 @@ function CreateVideoContent() {
               </div>
             </div>
 
+            )}
+
             {/* Prompt Textarea */}
             <div className="space-y-2">
               <div className="flex items-center justify-between">
@@ -368,6 +511,7 @@ function CreateVideoContent() {
             </div>
 
             {/* Reference Images Upload (Required if Image-to-Video) */}
+            {!isImage && (
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold uppercase tracking-wider text-[#F8FAFC] flex items-center gap-1.5">
@@ -420,6 +564,8 @@ function CreateVideoContent() {
               </div>
             </div>
 
+            )}
+
             {/* Options Row: Aspect Ratio, Duration, Resolution */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
               {/* Aspect Ratio */}
@@ -446,6 +592,7 @@ function CreateVideoContent() {
               </div>
 
               {/* Duration (5s = 1 đoạn Wan, 10s = 2 đoạn chain, 15s = 3 đoạn chain) */}
+              {!isImage && (
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-[#94A3B8] block">
                   Thời lượng (Số đoạn Wan)
@@ -468,29 +615,72 @@ function CreateVideoContent() {
                 </div>
               </div>
 
-              {/* Resolution Tier */}
+              )}
+
+              {/* Resolution Tier: Pika luôn 768p nên khóa lựa chọn */}
+              {!isImage && (
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-[#94A3B8] block">
                   Độ phân giải
                 </label>
-                <div className="grid grid-cols-2 gap-1 bg-[#0B1220] p-1 rounded-xl border border-[#26324D]">
-                  {(['720p', '1080p'] as const).map((res) => (
+                {fixedRes ? (
+                  <div className="py-1.5 px-3 text-xs font-bold rounded-xl border border-[#26324D] bg-[#0B1220] text-[#94A3B8]">
+                    {service === 'pika' ? '768p (cố định với Pika H3 Flex)' : 'Khoảng 1 megapixel (cố định với LTX 2.3)'}
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 gap-1 bg-[#0B1220] p-1 rounded-xl border border-[#26324D]">
+                    {(['720p', '1080p'] as const).map((res) => (
+                      <button
+                        key={res}
+                        type="button"
+                        onClick={() => setResolution(res)}
+                        className={`py-1.5 text-xs font-bold rounded-lg transition-all ${
+                          resolution === res
+                            ? 'bg-[#FF9F1C] text-[#0B1220]'
+                            : 'text-[#94A3B8] hover:text-[#F8FAFC]'
+                        }`}
+                      >
+                        {res}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+              )}
+            </div>
+
+            {/* Giọng đọc VieNeu (tùy chọn): ghép thay âm thanh của video */}
+            {!isImage && (
+            <div className="space-y-1.5">
+              <label htmlFor="voiceText" className="text-xs font-bold uppercase tracking-wider text-[#F8FAFC] block">
+                Lời đọc VieNeu (tùy chọn)
+              </label>
+              <textarea
+                id="voiceText"
+                value={voiceText}
+                onChange={(e) => setVoiceText(e.target.value)}
+                maxLength={500}
+                rows={2}
+                placeholder="Để trống nếu không cần giọng đọc. Video sẽ ghép lời này thay cho âm thanh gốc."
+                className="w-full bg-[#0B1220] border border-[#26324D] rounded-xl p-3 text-sm text-[#F8FAFC] placeholder:text-[#64748B] focus:outline-none focus:border-[#FF9F1C]"
+              />
+              {voiceText.trim() && (
+                <div className="flex gap-2 text-xs">
+                  {(['', 'nu', 'nam'] as const).map((g) => (
                     <button
-                      key={res}
+                      key={g || 'auto'}
                       type="button"
-                      onClick={() => setResolution(res)}
-                      className={`py-1.5 text-xs font-bold rounded-lg transition-all ${
-                        resolution === res
-                          ? 'bg-[#FF9F1C] text-[#0B1220]'
-                          : 'text-[#94A3B8] hover:text-[#F8FAFC]'
-                      }`}
+                      onClick={() => setVoiceGender(g)}
+                      className={`px-3 py-1 rounded-lg border font-bold ${voiceGender === g ? 'bg-[#FF9F1C] text-[#0B1220] border-[#FF9F1C]' : 'border-[#26324D] text-[#94A3B8]'}`}
                     >
-                      {res}
+                      {g === '' ? 'Tự chọn giọng' : g === 'nu' ? 'Giọng nữ' : 'Giọng nam'}
                     </button>
                   ))}
                 </div>
-              </div>
+              )}
             </div>
+
+            )}
 
             {/* Submit Action Bar */}
             <div className="pt-4 border-t border-[#1A2540] flex flex-col sm:flex-row items-center justify-between gap-4">
@@ -500,7 +690,7 @@ function CreateVideoContent() {
                   {creditCost} credits
                 </span>
                 <span className="ml-1 text-[11px]">
-                  ({duration === '5s' ? '1 đoạn Wan' : duration === '10s' ? '2 đoạn Chain' : '3 đoạn Chain'}, {resolution})
+                  ({duration === '5s' ? '1 đoạn' : duration === '10s' ? '2 đoạn nối' : '3 đoạn nối'}, {fixedRes ? (service === 'pika' ? '768p' : '~1MP') : resolution})
                 </span>
               </div>
 

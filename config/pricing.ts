@@ -191,3 +191,77 @@ export function formatVnd(amount: number): string {
     currency: 'VND',
   }).format(amount);
 }
+
+export type VideoService = 'pika' | 'wan' | 'ltx';
+
+/**
+ * Pika H3 Flex xuất 768p cố định, LTX xuất khoảng 1 megapixel: cả hai được tính như 720p,
+ * không tính theo 1080p dù người dùng có chọn gì. Wan giữ nguyên lựa chọn độ phân giải.
+ */
+export function billingResolution(
+  service: VideoService,
+  resolution: '720p' | '1080p'
+): '720p' | '1080p' {
+  return service === 'wan' ? resolution : '720p';
+}
+
+/** Dịch vụ có độ phân giải cố định (giao diện khóa lựa chọn 720p/1080p). */
+export function hasFixedResolution(service: VideoService): boolean {
+  return service !== 'wan';
+}
+
+/** Chi phí credit theo dịch vụ. Server và giao diện đều dùng hàm này. */
+export function videoCreditCost(
+  service: VideoService,
+  duration: '5s' | '10s' | '15s',
+  resolution: '720p' | '1080p'
+): number {
+  return calculateVideoCreditCost(duration, billingResolution(service, resolution));
+}
+
+/**
+ * Giá một ảnh FLUX (credit). ĐÂY LÀ GIÁ TẠM, chưa được chủ sở hữu duyệt.
+ * Chỉnh tại đây; server và giao diện đều đọc từ hàm này.
+ */
+export const IMAGE_CREDIT_COST = 2;
+export function imageCreditCost(): number {
+  return IMAGE_CREDIT_COST;
+}
+
+/** Nhãn cụm GPU hiển thị cho người dùng và lưu vào cột provider. */
+export function providerLabel(service: VideoService): string {
+  if (service === 'pika') return 'pika-h3-flex';
+  if (service === 'ltx') return 'ltx-2.3-10eros';
+  return 'wan2.2';
+}
+
+/**
+ * Giá một lần nâng cấp prompt bằng Gemini (credit). GIÁ TẠM, chưa được chủ sở hữu duyệt.
+ */
+export const PROMPT_CREDIT_COST = 1;
+export function promptCreditCost(): number {
+  return PROMPT_CREDIT_COST;
+}
+
+/**
+ * Giá một bộ kịch bản (bible, dàn ý, các phần, storyboard). GIÁ TẠM, chưa được chủ sở hữu duyệt.
+ */
+export const SCRIPT_CREDIT_COST = 5;
+export function scriptCreditCost(): number {
+  return SCRIPT_CREDIT_COST;
+}
+
+/** Nhãn cho job kịch bản. */
+export function scriptProviderLabel(): string {
+  return 'gemini-flash-lite';
+}
+
+/** Nhãn cho job prompt. */
+export function promptProviderLabel(): string {
+  return 'gemini-flash-lite';
+}
+
+/** Nhãn cụm GPU cho job ảnh. */
+export function imageProviderLabel(): string {
+  return 'flux-3-klein';
+}

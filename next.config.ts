@@ -42,6 +42,11 @@ const nextConfig: NextConfig = {
             value: 'nosniff',
           },
           {
+            // Chặn trang bị nhúng vào iframe của site khác (clickjacking)
+            key: 'X-Frame-Options',
+            value: 'DENY',
+          },
+          {
             key: 'Referrer-Policy',
             value: 'strict-origin-when-cross-origin',
           },

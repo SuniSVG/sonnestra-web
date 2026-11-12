@@ -127,7 +127,14 @@ export default function JobDetailPage({
                       : 'aspect-[16/9] w-full'
                   }`}
                 >
-                  {job.status === 'done' && downloadUrl ? (
+                  {job.status === 'done' && downloadUrl && job.kind === 'image' ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={downloadUrl}
+                      alt={job.prompt}
+                      className="w-full h-full object-contain"
+                    />
+                  ) : job.status === 'done' && downloadUrl ? (
                     <video
                       src={downloadUrl}
                       controls
@@ -160,13 +167,13 @@ export default function JobDetailPage({
                 {job.status === 'done' && downloadUrl && (
                   <a
                     href={downloadUrl}
-                    download={`sonnestra_video_${job.id}.mp4`}
+                    download={job.kind === 'image' ? `sonnestra_anh_${job.id}.png` : `sonnestra_video_${job.id}.mp4`}
                     target="_blank"
                     rel="noreferrer"
                     className="flex-1 bg-[#FF9F1C] hover:bg-[#FFB347] text-[#0B1220] py-3 px-4 rounded-xl font-bold text-xs sm:text-sm transition-all shadow-md flex items-center justify-center gap-2"
                   >
                     <Download className="w-4 h-4" />
-                    <span>Tải video về máy (MP4)</span>
+                    <span>{job.kind === 'image' ? 'Tải ảnh về máy (PNG)' : 'Tải video về máy (MP4)'}</span>
                   </a>
                 )}
 
