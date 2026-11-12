@@ -223,6 +223,40 @@ function SettingsContent() {
           </div>
         </div>
 
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-2xl border border-[#26324D] bg-[#0B1220]/50 p-4">
+          <div>
+            <div className="text-sm font-semibold">Quyền đối với dữ liệu cá nhân</div>
+            <p className="text-xs text-[#94A3B8] mt-0.5">Yêu cầu xem, chỉnh sửa hoặc xóa dữ liệu. Chúng tôi phản hồi qua email đăng nhập của bạn.</p>
+          </div>
+          <a
+            href={`mailto:hotro@sonnestra.vn?subject=${encodeURIComponent('Yêu cầu dữ liệu cá nhân')}&body=${encodeURIComponent(`Tài khoản: ${user?.email ?? ''}\nYêu cầu (xem / sửa / xóa):\n`)}`}
+            className="btn-secondary btn-sm shrink-0"
+          >
+            Gửi yêu cầu
+          </a>
+        </div>
+
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-2xl border border-[#26324D] bg-[#0B1220]/50 p-4">
+          <div>
+            <div className="text-sm font-semibold">Lựa chọn cookie phân tích</div>
+            <p className="text-xs text-[#94A3B8] mt-0.5">Thay đổi lại lựa chọn đã đưa ra trên banner cookie.</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              try {
+                window.localStorage.removeItem('sn_cookie_consent');
+              } catch {
+                // bỏ qua
+              }
+              window.location.reload();
+            }}
+            className="btn-secondary btn-sm shrink-0"
+          >
+            Đặt lại cookie
+          </button>
+        </div>
+
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-2xl border border-[#F87171]/25 bg-[#F87171]/5 p-4">
           <div>
             <div className="text-sm font-semibold">Đăng xuất khỏi mọi thiết bị</div>

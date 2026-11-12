@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createOrderSchema } from '@/lib/validations/api';
 import { createOrder, getUserOrders } from '@/lib/db';
 import { requireServerUser } from '@/lib/supabase/server';
+import { checkRateLimit } from '@/lib/rate-limit';
 
 export async function POST(req: NextRequest) {
   try {
@@ -11,6 +12,15 @@ export async function POST(req: NextRequest) {
       return authResult.response;
     }
     const { user } = authResult;
+
+    // Giới hạn tần suất: tối đa 5 đơn / phút / người dùng
+    const rate = checkRateLimit(`order:${user.id}`, 5, 60 * 1000);
+    if (!rate.success) {
+      return NextResponse.json(
+        { error: { code: 'RATE_LIMIT_EXCEEDED', message: `Bạn thao tác quá nhanh. Vui lòng đợi ${Math.ceil(rate.resetInMs / 1000)} giây.` } },
+        { status: 429 }
+      );
+    }
 
     // 2. Kiểm tra input bằng Zod
     const body = await req.json();

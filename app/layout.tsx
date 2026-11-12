@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Script from 'next/script';
 import { GoogleTagManager } from '@next/third-parties/google';
+import CookieConsent from '@/components/CookieConsent';
 import './globals.css';
 import { BRAND } from '@/config/brand';
 
@@ -54,12 +55,15 @@ export default function RootLayout({
   };
 
   return (
-    <html lang="vi" className="scroll-smooth">
+    // translate="no": trình duyệt không tự dịch chữ Việt, tránh thay đổi DOM làm lệch hydration
+    <html lang="vi" translate="no" className="scroll-smooth">
       <head>
+        <meta name="google" content="notranslate" />
         {/* Khởi tạo dataLayer trước khi GTM tải (mã từ Google Tag Manager) */}
         <Script id="gtm-init" strategy="beforeInteractive">
           {`window.dataLayer = window.dataLayer || [];
 function gtag(){dataLayer.push(arguments);}
+gtag('consent', 'default', { analytics_storage: 'denied', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied', wait_for_update: 500 });
 gtag('js', new Date());`}
         </Script>
       </head>
@@ -73,6 +77,7 @@ gtag('js', new Date());`}
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
         {children}
+        <CookieConsent />
       </body>
     </html>
   );

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireServerUser, getSupabaseAdmin } from '@/lib/supabase/server';
 import { getUserCreditBalance } from '@/lib/db';
 import { profilePatchSchema, sanitizeSettings } from '@/lib/validations/profile';
+import { checkRateLimit } from '@/lib/rate-limit';
 
 
 /**
@@ -86,6 +87,14 @@ export async function PATCH(req: NextRequest) {
     const auth = await requireServerUser(req);
     if ('response' in auth) return auth.response;
     const { user } = auth;
+
+    const rate = checkRateLimit(`profile:${user.id}`, 20, 60 * 1000);
+    if (!rate.success) {
+      return NextResponse.json(
+        { error: { code: 'RATE_LIMIT_EXCEEDED', message: 'Bạn cập nhật quá nhanh. Vui lòng thử lại sau ít phút.' } },
+        { status: 429 }
+      );
+    }
 
     let body: unknown;
     try {

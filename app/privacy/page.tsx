@@ -52,6 +52,40 @@ export default function PrivacyPage() {
               [Nội dung cần bổ sung bởi chủ sở hữu: Thông tin đơn vị lưu trữ dữ liệu tại Việt Nam nếu có yêu cầu lưu trữ nội địa].
             </p>
           </section>
+
+          <section className="space-y-2">
+            <h2 className="text-base font-bold text-[#F8FAFC]">4. Cookie và Phân tích</h2>
+            <p>
+              Cookie phiên đăng nhập của Supabase là bắt buộc để bạn có thể đăng nhập. Google Tag Manager chỉ đọc và ghi cookie phân tích khi bạn chấp nhận trên banner cookie. Nếu từ chối, các cookie phân tích không được bật. Bạn có thể đổi lựa chọn bất cứ lúc nào trong mục Cài đặt.
+            </p>
+          </section>
+
+          <section className="space-y-2">
+            <h2 className="text-base font-bold text-[#F8FAFC]">5. Dữ liệu Chúng tôi Lưu trữ</h2>
+            <p>
+              Hồ sơ gồm email, tên hiển thị và cài đặt tạo video mặc định. Ngoài ra còn có số dư credit, lịch sử tác vụ tạo video và lịch sử đơn hàng. Bạn có thể xem và sửa tên hiển thị, cài đặt trong trang Hồ sơ và Cài đặt.
+            </p>
+          </section>
+
+          <section className="space-y-2">
+            <h2 className="text-base font-bold text-[#F8FAFC]">6. Quyền của Bạn</h2>
+            <p>
+              Bạn có quyền yêu cầu truy cập, chỉnh sửa, xóa dữ liệu hoặc rút lại sự đồng ý đã đưa ra. Gửi yêu cầu tới {BRAND.supportEmail} từ email đăng nhập của bạn, hoặc dùng nút Gửi yêu cầu trong trang Cài đặt.
+            </p>
+            <p className="italic text-xs text-[#64748B]">
+              [Nội dung cần bổ sung bởi chủ sở hữu: thời gian phản hồi yêu cầu và thời gian lưu trữ dữ liệu sau khi tài khoản bị xóa].
+            </p>
+          </section>
+
+          <section className="space-y-2">
+            <h2 className="text-base font-bold text-[#F8FAFC]">7. Biện pháp Bảo mật Kỹ thuật</h2>
+            <p>
+              Website chỉ hoạt động qua HTTPS, có HSTS, Content Security Policy, chống nhúng iframe và giới hạn Permissions-Policy. Khóa dịch vụ của cơ sở dữ liệu chỉ được dùng trên máy chủ, không xuất hiện trên trình duyệt. Các thao tác đặt đơn và cập nhật hồ sơ có giới hạn tần suất. Liên kết tải video có chữ ký và hết hạn sau 10 phút.
+            </p>
+            <p>
+              Lỗ hổng bảo mật có thể báo cáo qua địa chỉ được công bố tại /.well-known/security.txt.
+            </p>
+          </section>
         </div>
       </main>
 

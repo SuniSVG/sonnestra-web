@@ -1,7 +1,12 @@
+import { CREDIT_PACKS } from '@/config/pricing';
+const CREDIT_PACK_IDS = CREDIT_PACKS.map((p) => p.id);
 import { z } from 'zod';
 
 export const createOrderSchema = z.object({
-  packId: z.enum(['pack_starter', 'pack_creator', 'pack_agency']),
+  // Lấy danh sách gói từ config để checkout và server luôn khớp nhau
+  packId: z.enum(CREDIT_PACK_IDS as [string, ...string[]], {
+    errorMap: () => ({ message: 'Gói credit không hợp lệ' }),
+  }),
 });
 
 export const sepayWebhookSchema = z.object({

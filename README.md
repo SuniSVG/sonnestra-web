@@ -90,3 +90,10 @@ Bucket `reference-images` riêng tư, tối đa 10MB, chỉ PNG/JPEG/WebP. Ngư�
 - Trang mới: `/profile`, `/settings`, `/products`, `/updates`. `/auth/register` chuyển sang chế độ đăng ký của `/auth/login`.
 - Nội dung trang Cập nhật nằm trong `config/updates.ts`. Thêm bản mới vào đầu mảng khi phát hành.
 - Không cần đổi gì trên VPS.
+
+## v5.3: bảo mật và quyền riêng tư
+- `next.config.ts`: Content-Security-Policy đang ở chế độ **Report-Only**. Mở console trên các trang chính, xử lý cảnh báo nếu có, rồi đổi key `Content-Security-Policy-Report-Only` thành `Content-Security-Policy`. Script hiện cho phép `unsafe-inline` vì Next.js và mã GTM cần; có thể siết lại bằng nonce sau này.
+- HSTS, tắt header `X-Powered-By`.
+- Giới hạn tần suất: đặt đơn 5 lần/phút, cập nhật hồ sơ 20 lần/phút mỗi người dùng. Bộ đếm lưu trong bộ nhớ từng instance, nên chỉ là lớp bảo vệ cơ bản.
+- Banner cookie (`components/CookieConsent.tsx`) dùng Google Consent Mode v2. Mặc định từ chối cookie phân tích cho đến khi người dùng chấp nhận.
+- `/.well-known/security.txt` công bố kênh báo lỗ hổng.
