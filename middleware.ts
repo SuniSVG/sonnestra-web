@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
+import { publicOrigin } from '@/lib/http/origin';
 
 /**
  * Chặn các trang cần đăng nhập ngay ở tầng máy chủ.
@@ -19,6 +20,16 @@ const PROTECTED_PREFIXES = [
 
 export async function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+
+  // Mã đăng nhập (PKCE) lạc sang trang khác /auth/confirm: chuyển đúng về /auth/confirm để đổi thành phiên.
+  // Xảy ra khi Supabase không chấp nhận redirect URL và rơi về trang gốc hoặc trang khác.
+  const loginCode = request.nextUrl.searchParams.get('code');
+  if (loginCode && !pathname.startsWith('/auth/confirm')) {
+    const confirmUrl = new URL('/auth/confirm', publicOrigin(request));
+    confirmUrl.searchParams.set('code', loginCode);
+    confirmUrl.searchParams.set('next', pathname === '/auth/login' ? '/dashboard' : pathname);
+    return NextResponse.redirect(confirmUrl);
+  }
   const isProtected = PROTECTED_PREFIXES.some(
     (p) => pathname === p || pathname.startsWith(`${p}/`)
   );
@@ -49,7 +60,7 @@ export async function middleware(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   if (!user) {
-    const loginUrl = new URL('/auth/login', request.url);
+    const loginUrl = new URL('/auth/login', publicOrigin(request));
     loginUrl.searchParams.set('next', `${pathname}${search}`);
     return NextResponse.redirect(loginUrl);
   }
@@ -59,6 +70,8 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
+    // Chạy trên mọi trang để bắt mã đăng nhập lạc, trừ tài nguyên tĩnh
+    '/((?!_next/static|_next/image|favicon.ico|\\.well-known/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|mp4|txt)$).*)',
     '/create/:path*',
     '/prompt/:path*',
     '/script/:path*',

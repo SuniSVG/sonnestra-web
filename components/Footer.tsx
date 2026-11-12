@@ -78,6 +78,11 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
+                <Link href="/security" className="hover:text-[#FF9F1C] transition-colors">
+                  Bảo mật hệ thống
+                </Link>
+              </li>
+              <li>
                 <Link href="/content-policy" className="hover:text-[#FF9F1C] transition-colors">
                   Tiêu chuẩn nội dung AI
                 </Link>

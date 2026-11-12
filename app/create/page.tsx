@@ -10,6 +10,7 @@ import { hasFixedResolution, imageCreditCost, videoCreditCost, type VideoService
 import { SONNESTRA_PRESETS, SonnestraPreset, PipelineMode } from '@/config/presets';
 import type { VideoJob } from '@/lib/types';
 import { createSupabaseBrowserClient } from '@/lib/supabase/browser';
+import { emitCredits } from '@/lib/credits-events';
 import {
   Sparkles,
   Upload,
@@ -54,7 +55,7 @@ function CreateVideoContent() {
   const [voiceGender, setVoiceGender] = useState<'' | 'nu' | 'nam'>('');
 
   // System & Balance State
-  const [balance, setBalance] = useState<number>(100);
+  const [balance, setBalance] = useState<number>(0);
   const [jobs, setJobs] = useState<VideoJob[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -76,7 +77,10 @@ function CreateVideoContent() {
       if (res.ok) {
         const data = await res.json();
         jobsFailures.current = 0;
-        if (typeof data.balance === 'number') setBalance(data.balance);
+        if (typeof data.balance === 'number') {
+          setBalance(data.balance);
+          emitCredits(data.balance);
+        }
         if (Array.isArray(data.jobs)) setJobs(data.jobs);
         return;
       }
@@ -276,6 +280,7 @@ function CreateVideoContent() {
         setSuccessToast(`Đã ghi nhận tác vụ vào hàng đợi ${serviceName}! Worker sẽ xử lý tự động.`);
         if (typeof data.newBalance === 'number') {
           setBalance(data.newBalance);
+          emitCredits(data.newBalance);
         }
         if (data.job) {
           setJobs((prev) => [data.job, ...prev]);
@@ -298,6 +303,7 @@ function CreateVideoContent() {
         setSuccessToast('Đã hủy tác vụ và hoàn credit thành công!');
         if (typeof data.newBalance === 'number') {
           setBalance(data.newBalance);
+          emitCredits(data.newBalance);
         }
         fetchJobsAndBalance();
       } else {
@@ -325,6 +331,10 @@ function CreateVideoContent() {
           <p className="text-xs sm:text-sm text-[#94A3B8] mt-1">
             Chọn mô hình, nhập kịch bản mô tả và đưa tác vụ vào hàng đợi kết xuất GPU.
           </p>
+          <Link href="/create/free" className="inline-flex items-center gap-1.5 mt-3 text-xs sm:text-sm font-semibold text-[#FF9F1C] hover:underline">
+            <span>Dùng thử miễn phí: 2 video 5 giây mỗi ngày</span>
+            <ChevronRight className="w-3.5 h-3.5" />
+          </Link>
         </div>
 
         {/* Live Credit Badge */}

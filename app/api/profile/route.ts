@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireServerUser, getSupabaseAdmin } from '@/lib/supabase/server';
 import { getUserCreditBalance } from '@/lib/db';
-import { profilePatchSchema, sanitizeSettings } from '@/lib/validations/profile';
+import { profilePatchSchema, resolveSettings, sanitizeSettings } from '@/lib/validations/profile';
 import { checkRateLimit } from '@/lib/rate-limit';
 
+/** Số tác vụ gần đây hiển thị trên trang Hồ sơ. */
+const RECENT_JOBS_LIMIT = 5;
 
 /**
  * Tài khoản tạo trước khi có trigger handle_new_user sẽ không có dòng trong profiles.
@@ -20,7 +22,7 @@ async function ensureProfile(userId: string, email: string) {
   return data;
 }
 
-/** Hồ sơ, thống kê tác vụ, số dư và cài đặt của người đang đăng nhập. */
+/** Hồ sơ, thống kê, tác vụ gần đây, số dư và cài đặt của người đang đăng nhập. */
 export async function GET(req: NextRequest) {
   try {
     const auth = await requireServerUser(req);
@@ -58,6 +60,23 @@ export async function GET(req: NextRequest) {
       else if (row.status === 'failed') stats.failed += 1;
     }
 
+    const { data: recentRows, error: recentError } = await admin
+      .from('jobs')
+      .select('id, prompt, status, credit_cost, created_at')
+      .eq('user_id', user.id)
+      .order('created_at', { ascending: false })
+      .limit(RECENT_JOBS_LIMIT);
+    if (recentError) console.error('[api/profile GET] recent jobs:', recentError.message);
+
+    const recent = (recentRows ?? []).map((row) => ({
+      id: row.id as string,
+      // Chỉ trả về một đoạn câu lệnh ngắn, không gửi toàn bộ nội dung
+      prompt: String(row.prompt ?? '').slice(0, 140),
+      status: row.status as string,
+      credit_cost: Number(row.credit_cost ?? 0),
+      created_at: row.created_at as string,
+    }));
+
     const balance = await getUserCreditBalance(user.id);
 
     return NextResponse.json({
@@ -69,7 +88,9 @@ export async function GET(req: NextRequest) {
         created_at: profile.created_at,
       },
       settings: sanitizeSettings(profile.settings),
+      resolvedSettings: resolveSettings(profile.settings),
       stats,
+      recent,
       balance,
     });
   } catch (err: unknown) {

@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
+    "@gradio/client": "^2.7.2",
     "@hookform/resolvers": "^5.2.1",
     "@next/third-parties": "^15.5.29",
     "@supabase/ssr": "^0.5.2",

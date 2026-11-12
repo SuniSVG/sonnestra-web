@@ -138,3 +138,278 @@
   transition: background-color 0.2s ease;
 }
 .btn-danger:hover { background: rgba(248, 113, 113, 0.1); }
+
+/* ===== v5.5: hệ thống giao diện dùng chung ===== */
+:root {
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 16px 40px -20px rgba(0, 0, 0, 0.6);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+body {
+  background-image: radial-gradient(1200px 600px at 50% -200px, rgba(255, 159, 28, 0.08), transparent 70%);
+  background-attachment: fixed;
+}
+
+.card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: var(--radius-md);
+  padding: 0.6rem 1.1rem;
+  font-weight: 600;
+  transition: background-color 0.2s var(--ease-out), transform 0.15s var(--ease-out), box-shadow 0.2s var(--ease-out);
+}
+.btn:active { transform: translateY(1px); }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+.btn-primary {
+  background: var(--accent-amber);
+  color: #0B1220;
+  box-shadow: 0 8px 24px -10px rgba(255, 159, 28, 0.6);
+}
+.btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+
+.btn-ghost {
+  background: transparent;
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+}
+.btn-ghost:hover:not(:disabled) { background: var(--bg-surface-elevated); }
+
+.badge-credit {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border-radius: 999px;
+  padding: 0.25rem 0.7rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--accent-amber);
+  background: rgba(255, 159, 28, 0.1);
+  border: 1px solid rgba(255, 159, 28, 0.25);
+}
+
+/* ===== v6.0: giao diện landing hiện đại (aurora, neon glow, thẻ kính) ===== */
+:root {
+  --neon-blue: #3B82F6;
+  --neon-violet: #8B5CF6;
+  --neon-pink: #EC4899;
+  --neon-cyan: #22D3EE;
+}
+
+/* Nền aurora cho các section lớn */
+.aurora-bg {
+  position: relative;
+  isolation: isolate;
+}
+.aurora-bg::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(60% 50% at 15% 10%, rgba(59, 130, 246, 0.22), transparent 70%),
+    radial-gradient(50% 45% at 85% 20%, rgba(139, 92, 246, 0.22), transparent 70%),
+    radial-gradient(40% 40% at 50% 100%, rgba(236, 72, 153, 0.10), transparent 70%);
+  pointer-events: none;
+}
+
+/* Chữ gradient nổi bật: cam -> hồng -> tím */
+.gradient-text-hero {
+  background: linear-gradient(90deg, #FF9F1C 0%, #F472B6 50%, #A78BFA 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Thẻ kính có viền gradient phát sáng khi hover */
+.glass-card {
+  position: relative;
+  background: linear-gradient(180deg, rgba(26, 37, 64, 0.55), rgba(18, 27, 46, 0.75));
+  border: 1px solid rgba(96, 116, 170, 0.22);
+  border-radius: 1rem;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 20px 50px -24px rgba(0, 0, 0, 0.7);
+  transition: transform 0.35s var(--ease-out), border-color 0.35s ease, box-shadow 0.35s ease;
+}
+.glass-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(139, 92, 246, 0.45);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 24px 60px -20px rgba(139, 92, 246, 0.35);
+}
+
+/* Viền phát sáng quanh khung video */
+.neon-frame {
+  position: relative;
+  border-radius: 1.25rem;
+  padding: 1px;
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.8), rgba(139, 92, 246, 0.6), rgba(236, 72, 153, 0.5));
+  box-shadow: 0 0 60px -10px rgba(139, 92, 246, 0.55), 0 0 120px -30px rgba(59, 130, 246, 0.45);
+}
+.neon-frame > .neon-inner {
+  border-radius: calc(1.25rem - 1px);
+  background: #0E1628;
+  overflow: hidden;
+}
+
+/* Icon có nền glow */
+.icon-glow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.875rem;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02));
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 0 24px -6px var(--glow, rgba(139, 92, 246, 0.6));
+}
+
+/* Thẻ nổi quanh video (floating) */
+.float-card {
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  background: linear-gradient(160deg, rgba(30, 41, 75, 0.82), rgba(15, 23, 42, 0.88));
+  border: 1px solid rgba(139, 92, 246, 0.35);
+  box-shadow: 0 18px 40px -16px rgba(0, 0, 0, 0.8), 0 0 30px -10px rgba(139, 92, 246, 0.5);
+  border-radius: 1rem;
+}
+
+@keyframes float-y {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+.animate-float { animation: float-y 6s ease-in-out infinite; }
+.animate-float-delayed { animation: float-y 7s ease-in-out -2s infinite; }
+
+@keyframes glow-pulse {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 0.9; }
+}
+.animate-glow { animation: glow-pulse 5s ease-in-out infinite; }
+
+/* Viền gradient cho nút CTA chính */
+.btn-glow {
+  background: linear-gradient(90deg, #FF9F1C, #FF7A59 60%, #F472B6);
+  color: #0B1220;
+  box-shadow: 0 10px 30px -8px rgba(255, 159, 28, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.08) inset;
+  transition: transform 0.2s var(--ease-out), box-shadow 0.3s ease, filter 0.3s ease;
+}
+.btn-glow:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.06);
+  box-shadow: 0 16px 40px -8px rgba(255, 159, 28, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.12) inset;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-float, .animate-float-delayed, .animate-glow { animation: none; }
+}
+
+/* ===== v6.1: trang Sản phẩm / chọn động cơ ===== */
+.engine-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1.5rem;
+  background: linear-gradient(180deg, rgba(20, 30, 58, 0.85), rgba(11, 18, 32, 0.92));
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.02) inset, 0 0 40px -18px var(--accent);
+  transition: transform 0.4s var(--ease-out), box-shadow 0.4s ease, border-color 0.4s ease;
+}
+.engine-card:hover {
+  transform: translateY(-6px);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.04) inset, 0 24px 60px -20px var(--accent);
+}
+
+.engine-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 1rem;
+  font-size: 1.6rem;
+  font-weight: 800;
+  color: var(--accent);
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.01));
+  border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent);
+  box-shadow: 0 0 28px -6px var(--accent);
+}
+
+.chip-res {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #F8FAFC;
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.credit-tile {
+  border-radius: 0.9rem;
+  padding: 0.75rem 0.25rem;
+  text-align: center;
+  background: rgba(8, 14, 28, 0.65);
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  transition: border-color 0.3s ease, transform 0.3s var(--ease-out);
+}
+.engine-card:hover .credit-tile {
+  border-color: var(--accent);
+}
+
+.credit-num {
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  background: linear-gradient(180deg, #FFB347, #FF9F1C);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Dải phim trang trí hai bên hero */
+.film-strip {
+  position: absolute;
+  top: -10%;
+  width: 150px;
+  height: 120%;
+  pointer-events: none;
+  opacity: 0.55;
+  background: linear-gradient(180deg, #1D4ED8 0%, #6D28D9 45%, #BE185D 100%);
+  -webkit-mask: linear-gradient(to right, transparent 0 22px, #000 22px calc(100% - 22px), transparent calc(100% - 22px));
+          mask: linear-gradient(to right, transparent 0 22px, #000 22px calc(100% - 22px), transparent calc(100% - 22px));
+  filter: blur(0.3px) saturate(1.2);
+}
+.film-strip::before,
+.film-strip::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 10px;
+  background: repeating-linear-gradient(to bottom, #0B1220 0 12px, transparent 12px 28px);
+  opacity: 0.85;
+}
+.film-strip::before { left: 6px; }
+.film-strip::after { right: 6px; }
+.film-strip.left { left: -40px; transform: rotate(-6deg); }
+.film-strip.right { right: -40px; transform: rotate(6deg); }
+
+@media (max-width: 768px) {
+  .film-strip { display: none; }
+}

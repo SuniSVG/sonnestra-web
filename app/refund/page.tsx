@@ -1,61 +1,125 @@
 import React from 'react';
-import Navbar from '@/components/Navbar';
-import Footer from '@/components/Footer';
-import { BRAND } from '@/config/brand';
+import Link from 'next/link';
 import type { Metadata } from 'next';
+import { BRAND } from '@/config/brand';
+import { LegalLayout, LegalSection, LegalTable, LegalList, OwnerNote, type LegalTocItem } from '@/components/LegalLayout';
 
 export const metadata: Metadata = {
   title: `Chính sách Hoàn tiền & Bảo lưu Credit - ${BRAND.name}`,
-  description: 'Chính sách hoàn credit tự động khi lỗi kỹ thuật và quy định hoàn tiền tại SONNESTRA.',
+  description: 'Hoàn credit tự động khi tác vụ lỗi, điều kiện hoàn tiền VND, cách xử lý giao dịch chưa khớp và quy trình khiếu nại tại SONNESTRA.',
 };
+
+const TOC: LegalTocItem[] = [
+  { id: 'tu-dong', title: '1. Hoàn credit tự động' },
+  { id: 'khong-hoan', title: '2. Trường hợp không hoàn credit' },
+  { id: 'hoan-vnd', title: '3. Hoàn tiền VND' },
+  { id: 'giao-dich-loi', title: '4. Chuyển khoản sai hoặc chưa khớp' },
+  { id: 'khieu-nai', title: '5. Khiếu nại và hỗ trợ' },
+];
 
 export default function RefundPage() {
   return (
-    <div className="min-h-screen bg-[#0B1220] text-[#F8FAFC] flex flex-col">
-      <Navbar />
+    <LegalLayout
+      badge="Quyền lợi khách hàng"
+      title="Chính sách Hoàn tiền & Bảo lưu Credit"
+      updated="Tháng 11 năm 2026"
+      toc={TOC}
+      intro={
+        <p>
+          Chính sách này quy định khi nào credit được hoàn tự động, khi nào bạn có thể yêu cầu hoàn tiền về tài khoản ngân hàng và
+          cách gửi khiếu nại. Các điều kiện khác xem tại{' '}
+          <Link href="/terms" className="text-[#FF9F1C] hover:underline">Điều khoản dịch vụ</Link>.
+        </p>
+      }
+    >
+      <LegalSection id="tu-dong" title="1. Hoàn credit tự động khi tác vụ thất bại">
+        <p>
+          Nếu tác vụ tạo video gặp lỗi kỹ thuật trong quá trình xử lý GPU, hoặc bị quá thời gian chờ (timeout), hệ thống tự động hoàn{' '}
+          <strong className="text-[#F8FAFC]">100% số credit đã trừ</strong> của tác vụ đó về số dư của bạn. Bạn không cần gửi yêu cầu.
+        </p>
+        <LegalTable
+          headers={['Tình huống', 'Kết quả', 'Trạng thái hiển thị']}
+          rows={[
+            ['Lỗi kỹ thuật trong quá trình kết xuất', 'Hoàn 100% credit tự động', 'Lỗi, sau đó "Đã hoàn credit"'],
+            ['Tác vụ quá thời gian chờ (timeout)', 'Hoàn 100% credit tự động', '"Đã hoàn credit"'],
+            ['Tác vụ bị hệ thống dừng vì lỗi hạ tầng', 'Hoàn 100% credit tự động', '"Đã hoàn credit"'],
+          ]}
+        />
+        <p>
+          Credit được hoàn ngay sau khi hệ thống ghi nhận lỗi. Bạn có thể kiểm tra số dư và trạng thái tác vụ trong trang{' '}
+          <Link href="/profile" className="text-[#FF9F1C] hover:underline">Hồ sơ</Link> hoặc{' '}
+          <Link href="/dashboard" className="text-[#FF9F1C] hover:underline">Bảng điều khiển</Link>.
+        </p>
+      </LegalSection>
 
-      <main className="flex-1 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12 md:py-16 w-full space-y-8">
-        <div>
-          <span className="text-xs uppercase tracking-widest text-[#FF9F1C] font-bold bg-[#FF9F1C]/10 px-3 py-1 rounded-full border border-[#FF9F1C]/20">
-            Quyền lợi khách hàng
-          </span>
-          <h1 className="text-3xl font-extrabold text-[#F8FAFC] mt-3">
-            Chính sách Hoàn tiền & Bảo lưu Credit
-          </h1>
-          <p className="text-xs text-[#94A3B8] mt-1">Cập nhật lần cuối: Tháng 11 năm 2026</p>
-        </div>
+      <LegalSection id="khong-hoan" title="2. Trường hợp không hoàn credit">
+        <p>Credit không được hoàn tự động trong các trường hợp sau:</p>
+        <LegalList
+          items={[
+            'Tác vụ đã hoàn thành đúng thông số bạn chọn, dù bạn không thích phong cách hoặc nội dung của video. Đây là đặc tính của mô hình AI, không phải lỗi kỹ thuật.',
+            'Tác vụ bị chặn vì vi phạm Tiêu chuẩn nội dung AI.',
+            'Tài khoản bị tạm khóa hoặc chấm dứt do vi phạm Điều khoản dịch vụ.',
+          ]}
+        />
+        <p>
+          Nếu video hoàn thành nhưng có lỗi rõ ràng (ví dụ hình ảnh hỏng nghiêm trọng, sai thông số đã chọn, hoặc bị trừ credit không đúng),
+          hãy dùng nút <strong className="text-[#F8FAFC]">Báo lỗi</strong> tại trang chi tiết tác vụ để chúng tôi xem xét.
+        </p>
+        <OwnerNote>tiêu chí xét hoàn credit cho video có lỗi chất lượng và quy định hoàn credit khi bạn tự hủy tác vụ đã bắt đầu xử lý.</OwnerNote>
+      </LegalSection>
 
-        <div className="bg-[#121B2E] border border-[#26324D] rounded-2xl p-6 sm:p-8 space-y-6 text-sm leading-relaxed text-[#94A3B8]">
-          <section className="space-y-2">
-            <h2 className="text-base font-bold text-[#F8FAFC]">1. Cơ chế Hoàn Credit Tự động khi Tạo Video Thất Bại</h2>
-            <p>
-              Nếu tác vụ tạo video gặp lỗi kỹ thuật trong quá trình xử lý GPU hoặc bị quá thời gian chờ (timeout), hệ thống của chúng tôi sẽ tự động kích hoạt hoàn 100% số credit đã trừ của tác vụ đó trở lại tài khoản của bạn.
-            </p>
-          </section>
+      <LegalSection id="hoan-vnd" title="3. Hoàn tiền VND vào tài khoản ngân hàng">
+        <p>
+          Với gói credit đã mua nhưng <strong className="text-[#F8FAFC]">chưa sử dụng</strong>, bạn có thể yêu cầu hoàn tiền về tài khoản ngân hàng
+          trong vòng <strong className="text-[#F8FAFC]">07 ngày</strong> kể từ ngày thanh toán đơn hàng.
+        </p>
+        <LegalTable
+          headers={['Điều kiện', 'Ghi chú']}
+          rows={[
+            ['Thời hạn yêu cầu', '07 ngày kể từ ngày thanh toán, tính theo thời điểm đơn hàng được xác nhận'],
+            ['Điều kiện credit', 'Chỉ áp dụng cho credit chưa dùng cho bất kỳ tác vụ nào. Credit đã dùng một phần không được hoàn tiền'],
+            ['Thông tin cần gửi', 'Mã đơn hàng, email đăng nhập, tên chủ tài khoản ngân hàng nhận tiền, số tài khoản'],
+            ['Phí xử lý', <>Có thể khấu trừ phí ngân hàng hoặc phí cổng thanh toán. <OwnerNote>mức phí cụ thể.</OwnerNote></>],
+            ['Thời gian xử lý', <>Sau khi xác minh, tiền được chuyển trong khoảng thời gian dự kiến. <OwnerNote>số ngày làm việc cam kết.</OwnerNote></>],
+          ]}
+        />
+        <p>
+          Gửi yêu cầu tới <a href={`mailto:${BRAND.supportEmail}`} className="text-[#FF9F1C] hover:underline">{BRAND.supportEmail}</a>{' '}
+          từ đúng email đăng nhập, kèm thông tin trên.
+        </p>
+      </LegalSection>
 
-          <section className="space-y-2">
-            <h2 className="text-base font-bold text-[#F8FAFC]">2. Quy định Hoàn tiền VND vào Tài khoản Ngân hàng</h2>
-            <p>
-              Đối với các gói credit đã mua nhưng chưa sử dụng, khách hàng có thể yêu cầu hoàn tiền về tài khoản ngân hàng trong vòng 07 ngày kể từ ngày thanh toán đơn hàng.
-            </p>
-            <p className="italic text-xs text-[#64748B]">
-              [Nội dung cần bổ sung bởi chủ sở hữu: Mức phí xử lý ngân hàng hoặc phí cổng thanh toán khấu trừ khi thực hiện lệnh hoàn tiền VND].
-            </p>
-          </section>
+      <LegalSection id="giao-dich-loi" title="4. Chuyển khoản sai hoặc chưa khớp">
+        <p>
+          Giao dịch chuyển khoản thiếu hoặc sai nội dung có thể chưa được cộng credit ngay. Chúng tôi đối soát thủ công các giao dịch này.
+          Để được xử lý nhanh, hãy gửi:
+        </p>
+        <LegalList
+          items={[
+            'Ảnh chụp biên lai hoặc sao kê giao dịch, có thể hiện số tiền, thời gian và nội dung chuyển khoản.',
+            'Mã đơn hàng hoặc gói credit bạn muốn nạp.',
+            'Email đăng nhập của tài khoản cần cộng credit.',
+          ]}
+        />
+        <p>
+          Sau khi giao dịch được khớp với đơn hàng, credit được cộng vào tài khoản đúng người. Chúng tôi không cộng credit cho giao dịch
+          không xác minh được chủ tài khoản đặt đơn.
+        </p>
+      </LegalSection>
 
-          <section className="space-y-2">
-            <h2 className="text-base font-bold text-[#F8FAFC]">3. Quy trình Khiếu nại và Hỗ trợ</h2>
-            <p>
-              Khi phát hiện sự cố chất lượng hoặc lỗi trừ credit không chính xác, khách hàng có thể nhấn nút &ldquo;Báo lỗi&rdquo; tại trang chi tiết video hoặc gửi email tới {BRAND.supportEmail} kèm mã đơn hàng / mã tác vụ để được hỗ trợ trong vòng 24 giờ làm việc.
-            </p>
-            <p className="italic text-xs text-[#64748B]">
-              [Nội dung cần bổ sung bởi chủ sở hữu: Thời hạn cam kết xử lý hoàn tiền vào tài khoản ngân hàng của khách (ví dụ từ 3 - 5 ngày làm việc)].
-            </p>
-          </section>
-        </div>
-      </main>
-
-      <Footer />
-    </div>
+      <LegalSection id="khieu-nai" title="5. Khiếu nại và hỗ trợ">
+        <p>
+          Khi phát hiện sự cố chất lượng hoặc trừ credit không chính xác, bạn có thể bấm <strong className="text-[#F8FAFC]">Báo lỗi</strong> tại trang
+          chi tiết video, hoặc gửi email tới{' '}
+          <a href={`mailto:${BRAND.supportEmail}`} className="text-[#FF9F1C] hover:underline">{BRAND.supportEmail}</a> kèm mã đơn hàng hoặc mã tác vụ.
+          Chúng tôi phản hồi trong vòng <strong className="text-[#F8FAFC]">24 giờ làm việc</strong>.
+        </p>
+        <p>
+          Hotline hỗ trợ: {BRAND.hotline} (8:00 – 20:00). Nếu không đồng ý với kết quả xem xét, bạn có thể gửi phản hồi bổ sung kèm bằng chứng
+          và chúng tôi sẽ xem xét lại.
+        </p>
+        <OwnerNote>thời hạn cam kết hoàn tiền vào tài khoản ngân hàng của khách (ví dụ 3–5 ngày làm việc) và quy trình xem xét lại khi khách không đồng ý.</OwnerNote>
+      </LegalSection>
+    </LegalLayout>
   );
 }

@@ -18,11 +18,46 @@ import {
   Flame,
   Briefcase,
   CheckCircle2,
-  Clock,
   ShieldCheck,
-  CreditCard,
-  Building,
+  Rocket,
+  Gem,
+  LayoutGrid,
+  CloudUpload,
+  Wand2,
 } from 'lucide-react';
+
+const FEATURE_HIGHLIGHTS = [
+  {
+    icon: Rocket,
+    title: 'Tạo video siêu nhanh',
+    desc: 'Chỉ mất vài giây để tạo video chất lượng cao',
+    color: '#22D3EE',
+  },
+  {
+    icon: Gem,
+    title: 'Chất lượng vượt trội',
+    desc: 'Hỗ trợ 1080P, 2K, 4K với công nghệ AI tiên tiến',
+    color: '#A78BFA',
+  },
+  {
+    icon: LayoutGrid,
+    title: 'Đa dạng phong cách',
+    desc: 'Anime, 3D, VFX, thực tế... phù hợp mọi nhu cầu',
+    color: '#60A5FA',
+  },
+  {
+    icon: CloudUpload,
+    title: 'Không cần kỹ năng',
+    desc: 'Chỉ cần mô tả ý tưởng, AI sẽ làm phần còn lại',
+    color: '#34D399',
+  },
+  {
+    icon: ShieldCheck,
+    title: 'An toàn & Bảo mật',
+    desc: 'Dữ liệu của bạn luôn được bảo vệ',
+    color: '#F472B6',
+  },
+];
 
 export default function LandingPage() {
   const [heroRatio, setHeroRatio] = useState<'16:9' | '9:16'>('16:9');
@@ -35,125 +70,181 @@ export default function LandingPage() {
         {/* ========================================================= */}
         {/* 1. HERO SECTION */}
         {/* ========================================================= */}
-        <section className="relative pt-12 pb-20 md:pt-20 md:pb-28 overflow-hidden">
-          {/* Subtle glow background */}
-          <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[350px] bg-gradient-to-tr from-[#FF9F1C]/15 to-[#34D399]/5 rounded-full blur-[120px] pointer-events-none" />
+        <section className="aurora-bg relative pt-12 pb-20 md:pt-20 md:pb-28 overflow-hidden">
+          {/* Glow nền phía sau khung video */}
+          <div className="animate-glow absolute top-1/3 right-0 w-[520px] h-[420px] bg-gradient-to-br from-[#3B82F6]/30 via-[#8B5CF6]/25 to-transparent rounded-full blur-[140px] pointer-events-none" />
 
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-            <div className="max-w-3xl mx-auto text-center space-y-6">
-              <div className="inline-flex items-center gap-2 bg-[#121B2E] border border-[#26324D] px-3.5 py-1.5 rounded-full text-xs font-semibold text-[#FF9F1C] shadow-sm">
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>Nền tảng Video AI thế hệ mới tại Việt Nam</span>
-              </div>
+            <div className="grid lg:grid-cols-2 gap-12 lg:gap-16 items-center">
+              {/* Cột trái: nội dung */}
+              <div className="text-center lg:text-left space-y-6">
+                <div className="inline-flex items-center gap-2 bg-[#121B2E]/80 backdrop-blur border border-[#8B5CF6]/30 px-3.5 py-1.5 rounded-full text-xs font-semibold text-[#F8FAFC] shadow-lg shadow-[#8B5CF6]/10">
+                  <Zap className="w-3.5 h-3.5 text-[#FF9F1C] fill-[#FF9F1C]" />
+                  <span>Nền tảng Video AI thế hệ mới tại Việt Nam</span>
+                  <span className="text-base leading-none" aria-hidden>🇻🇳</span>
+                </div>
 
-              <h1 className="text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-[#F8FAFC] leading-[1.15]">
-                Tạo video AI chuẩn điện ảnh chỉ từ câu lệnh văn bản
-              </h1>
+                <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-[1.12]">
+                  Tạo video <span className="gradient-text-hero">AI</span> chuẩn điện ảnh
+                  <br className="hidden sm:block" /> ảnh chỉ từ{' '}
+                  <span className="gradient-text-hero">câu lệnh văn bản</span>
+                </h1>
 
-              <p className="text-base sm:text-lg text-[#94A3B8] max-w-2xl mx-auto leading-relaxed">
-                Biến ý tưởng thành video ngắn thu hút cho TikTok, Reels và quảng cáo bán hàng trong 60 giây — không cần máy tính cấu hình cao hay kỹ năng dựng phim.
-              </p>
+                <p className="text-base sm:text-lg text-[#94A3B8] max-w-xl mx-auto lg:mx-0 leading-relaxed">
+                  Biến ý tưởng thành video ngắn thu hút cho TikTok, Reels và quảng cáo bán hàng trong 60 giây — không cần máy tính cấu hình cao hay kỹ năng dựng phim.
+                </p>
 
-              {/* CTAs */}
-              <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-2">
-                <Link
-                  href="/create"
-                  className="w-full sm:w-auto flex items-center justify-center gap-2 bg-[#FF9F1C] hover:bg-[#FFB347] text-[#0B1220] px-8 py-3.5 rounded-full font-bold text-base transition-all shadow-lg shadow-[#FF9F1C]/25 hover:scale-105 active:scale-95"
-                >
-                  <Sparkles className="w-5 h-5" />
-                  <span>Tạo video ngay</span>
-                </Link>
-
-                <Link
-                  href="/pricing"
-                  className="w-full sm:w-auto flex items-center justify-center gap-2 bg-[#121B2E] hover:bg-[#1A2540] border border-[#26324D] text-[#F8FAFC] px-8 py-3.5 rounded-full font-semibold text-base transition-colors"
-                >
-                  <span>Xem bảng giá</span>
-                  <ArrowRight className="w-4 h-4 text-[#94A3B8]" />
-                </Link>
-              </div>
-
-              {/* Trust badges */}
-              <div className="pt-4 flex flex-wrap items-center justify-center gap-6 text-xs text-[#94A3B8]">
-                <span className="flex items-center gap-1.5">
-                  <CheckCircle2 className="w-4 h-4 text-[#34D399]" />
-                  <span>Chuyển khoản SePay kích hoạt tức thì</span>
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <CheckCircle2 className="w-4 h-4 text-[#34D399]" />
-                  <span>Hoàn credit tự động nếu lỗi</span>
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <CheckCircle2 className="w-4 h-4 text-[#34D399]" />
-                  <span>Bản quyền thương mại đầy đủ</span>
-                </span>
-              </div>
-            </div>
-
-            {/* Hero Video Showcase with 16:9 & 9:16 toggle */}
-            <div className="mt-12 max-w-4xl mx-auto">
-              {/* Ratio switcher pills */}
-              <div className="flex justify-center mb-4">
-                <div className="bg-[#121B2E] p-1 rounded-full border border-[#26324D] inline-flex items-center gap-1">
-                  <button
-                    onClick={() => setHeroRatio('16:9')}
-                    className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all ${
-                      heroRatio === '16:9'
-                        ? 'bg-[#FF9F1C] text-[#0B1220] shadow-sm'
-                        : 'text-[#94A3B8] hover:text-[#F8FAFC]'
-                    }`}
+                {/* CTAs */}
+                <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4 pt-2">
+                  <Link
+                    href="/create"
+                    className="btn-glow w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-3.5 rounded-full font-bold text-base"
                   >
-                    Bản Ngang (16:9 Màn hình rộng)
-                  </button>
-                  <button
-                    onClick={() => setHeroRatio('9:16')}
-                    className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all ${
-                      heroRatio === '9:16'
-                        ? 'bg-[#FF9F1C] text-[#0B1220] shadow-sm'
-                        : 'text-[#94A3B8] hover:text-[#F8FAFC]'
-                    }`}
+                    <Wand2 className="w-5 h-5" />
+                    <span>Tạo video ngay</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </Link>
+
+                  <Link
+                    href="/pricing"
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-[#0F172A]/60 hover:bg-[#1A2540] backdrop-blur border border-[#334155] hover:border-[#8B5CF6]/60 text-[#F8FAFC] px-8 py-3.5 rounded-full font-semibold text-base transition-all"
                   >
-                    Bản Dọc (9:16 TikTok / Reels)
-                  </button>
+                    <Play className="w-4 h-4 fill-current" />
+                    <span>Xem bảng giá</span>
+                  </Link>
+                </div>
+
+                {/* Trust badges */}
+                <div className="pt-2 flex flex-wrap items-center justify-center lg:justify-start gap-x-6 gap-y-2 text-xs text-[#94A3B8]">
+                  <span className="flex items-center gap-1.5">
+                    <CheckCircle2 className="w-4 h-4 text-[#34D399]" />
+                    <span>Chuyển khoản SePay kích hoạt tức thì</span>
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <CheckCircle2 className="w-4 h-4 text-[#34D399]" />
+                    <span>Hoàn credit tự động nếu lỗi</span>
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <CheckCircle2 className="w-4 h-4 text-[#34D399]" />
+                    <span>Bản quyền thương mại đầy đủ</span>
+                  </span>
                 </div>
               </div>
 
-              {/* Video Player Mockup */}
-              <div className="relative bg-[#121B2E] p-2 sm:p-3 rounded-2xl border border-[#26324D] shadow-2xl shadow-black/60">
-                <div
-                  className={`relative bg-black rounded-xl overflow-hidden mx-auto transition-all duration-300 ${
-                    heroRatio === '16:9' ? 'aspect-[16/9] w-full' : 'aspect-[9/16] max-w-[340px]'
-                  }`}
-                >
-                  <video
-                    src={
-                      heroRatio === '16:9'
-                        ? 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4'
-                        : 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyBlazes.mp4'
-                    }
-                    poster={
-                      heroRatio === '16:9'
-                        ? 'https://picsum.photos/seed/sonnestra_hero_169/1280/720'
-                        : 'https://picsum.photos/seed/sonnestra_hero_916/720/1280'
-                    }
-                    autoPlay
-                    muted
-                    loop
-                    playsInline
-                    className="w-full h-full object-cover"
-                  />
+              {/* Cột phải: khung video mockup + thẻ nổi */}
+              <div className="relative">
+                {/* Ratio switcher */}
+                <div className="flex justify-center mb-4">
+                  <div className="bg-[#0F172A]/80 backdrop-blur p-1 rounded-full border border-[#26324D] inline-flex items-center gap-1">
+                    <button
+                      onClick={() => setHeroRatio('16:9')}
+                      className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all ${
+                        heroRatio === '16:9'
+                          ? 'bg-gradient-to-r from-[#FF9F1C] to-[#F472B6] text-[#0B1220] shadow-md'
+                          : 'text-[#94A3B8] hover:text-[#F8FAFC]'
+                      }`}
+                    >
+                      Bản Ngang (16:9)
+                    </button>
+                    <button
+                      onClick={() => setHeroRatio('9:16')}
+                      className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all ${
+                        heroRatio === '9:16'
+                          ? 'bg-gradient-to-r from-[#FF9F1C] to-[#F472B6] text-[#0B1220] shadow-md'
+                          : 'text-[#94A3B8] hover:text-[#F8FAFC]'
+                      }`}
+                    >
+                      Bản Dọc (9:16 TikTok / Reels)
+                    </button>
+                  </div>
+                </div>
 
-                  {/* Overlay prompt badge */}
-                  <div className="absolute bottom-4 left-4 right-4 bg-[#0B1220]/80 backdrop-blur-md p-3 rounded-xl border border-white/10 text-xs flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2 overflow-hidden">
-                      <Sparkles className="w-4 h-4 text-[#FF9F1C] shrink-0" />
-                      <span className="font-mono text-[#F8FAFC] truncate">
-                        &ldquo;Cận cảnh giọt serum hoa cúc rơi chậm, phản chiếu ánh bình minh vàng óng 4K&rdquo;
-                      </span>
+                <div className="relative mx-auto max-w-[620px]">
+                  {/* Thẻ nổi: Tạo nhanh */}
+                  <div className="float-card hidden sm:flex absolute -top-6 -right-4 z-20 items-center gap-3 px-4 py-3 animate-float">
+                    <div className="icon-glow w-9 h-9 bg-[#0EA5E9]/20" style={{ ['--glow' as string]: 'rgba(34,211,238,0.7)' }}>
+                      <Zap className="w-4.5 h-4.5 text-[#22D3EE] fill-[#22D3EE]" />
                     </div>
-                    <span className="shrink-0 bg-[#FF9F1C]/20 text-[#FF9F1C] text-[10px] font-bold px-2 py-0.5 rounded">
-                      Kết xuất 60s
-                    </span>
+                    <div>
+                      <div className="text-[11px] text-[#94A3B8]">Tạo nhanh</div>
+                      <div className="text-lg font-bold text-[#22D3EE] leading-tight">&lt; 60s</div>
+                    </div>
+                  </div>
+
+                  {/* Thẻ nổi: AI thông minh */}
+                  <div className="float-card hidden sm:flex absolute top-10 -left-8 z-20 items-center gap-3 px-3.5 py-3 max-w-[200px] animate-float-delayed">
+                    <div className="icon-glow w-9 h-9 bg-[#8B5CF6]/20" style={{ ['--glow' as string]: 'rgba(139,92,246,0.7)' }}>
+                      <Wand2 className="w-4 h-4 text-[#C4B5FD]" />
+                    </div>
+                    <div>
+                      <div className="text-sm font-bold text-[#F8FAFC]">AI thông minh</div>
+                      <div className="text-[11px] text-[#94A3B8] leading-snug">Biến văn bản thành video</div>
+                    </div>
+                  </div>
+
+                  {/* Thẻ nổi: Siêu nhanh */}
+                  <div className="float-card hidden sm:flex absolute bottom-16 -left-6 z-20 items-center gap-3 px-3.5 py-3 animate-float">
+                    <div className="icon-glow w-9 h-9 bg-[#10B981]/20" style={{ ['--glow' as string]: 'rgba(52,211,153,0.7)' }}>
+                      <Zap className="w-4 h-4 text-[#34D399] fill-[#34D399]" />
+                    </div>
+                    <div>
+                      <div className="text-sm font-bold text-[#F8FAFC]">Siêu nhanh</div>
+                      <div className="text-[11px] text-[#94A3B8]">Chỉ trong vài giây</div>
+                    </div>
+                  </div>
+
+                  {/* Thẻ nổi: chọn độ phân giải */}
+                  <div className="float-card hidden sm:block absolute top-1/2 -right-6 z-20 px-3 py-2.5 -translate-y-1/2 animate-float-delayed">
+                    <div className="flex items-center justify-between gap-4 px-2 py-1 text-sm font-bold text-[#F8FAFC]">
+                      <span>1080P</span>
+                      <CheckCircle2 className="w-4 h-4 text-[#34D399]" />
+                    </div>
+                    <div className="px-2 py-1 text-sm text-[#64748B]">2K</div>
+                    <div className="px-2 py-1 text-sm text-[#64748B] flex items-center justify-between gap-4">
+                      <span>4K</span>
+                      <span className="text-[10px] font-bold text-[#FBBF24] bg-[#FBBF24]/10 px-1.5 py-0.5 rounded">PRO</span>
+                    </div>
+                  </div>
+
+                  {/* Khung video */}
+                  <div className="neon-frame">
+                    <div className="neon-inner p-2 sm:p-3">
+                      <div
+                        className={`relative bg-black rounded-xl overflow-hidden mx-auto transition-all duration-300 ${
+                          heroRatio === '16:9' ? 'aspect-[16/9] w-full' : 'aspect-[9/16] max-w-[340px]'
+                        }`}
+                      >
+                        <video
+                          key={heroRatio}
+                          src={
+                            heroRatio === '16:9'
+                              ? 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4'
+                              : 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyBlazes.mp4'
+                          }
+                          poster="/images/hero-character.webp"
+                          autoPlay
+                          muted
+                          loop
+                          playsInline
+                          className="w-full h-full object-cover"
+                        />
+
+                        {/* Thanh điều khiển giả lập */}
+                        <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/70 to-transparent pointer-events-none" />
+                        <div className="absolute bottom-3 left-3 right-3 flex items-center gap-2 text-[11px] text-white/80 pointer-events-none">
+                          <Play className="w-3.5 h-3.5 fill-current" />
+                          <span className="font-mono">0:00 / 0:15</span>
+                        </div>
+
+                        {/* Prompt badge */}
+                        <div className="absolute top-3 left-3 right-3 bg-[#0B1220]/70 backdrop-blur-md px-3 py-2 rounded-lg border border-white/10 text-[11px] flex items-center gap-2">
+                          <Sparkles className="w-3.5 h-3.5 text-[#FF9F1C] shrink-0" />
+                          <span className="font-mono text-[#F8FAFC] truncate">
+                            &ldquo;Cận cảnh giọt serum hoa cúc rơi chậm, ánh bình minh vàng óng 4K&rdquo;
+                          </span>
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -164,77 +255,95 @@ export default function LandingPage() {
         {/* ========================================================= */}
         {/* 2. CÁCH HOẠT ĐỘNG (3 BƯỚC ĐƠN GIẢN) */}
         {/* ========================================================= */}
-        <section id="features" className="py-20 bg-[#121B2E]/50 border-t border-[#26324D]">
+        <section id="features" className="relative py-24 border-t border-[#1E293B] bg-[#0E1628]/60">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="text-center max-w-2xl mx-auto mb-16">
-              <span className="text-xs uppercase tracking-widest text-[#FF9F1C] font-bold bg-[#FF9F1C]/10 px-3 py-1 rounded-full border border-[#FF9F1C]/20">
+              <span className="text-xs uppercase tracking-widest text-[#C4B5FD] font-bold bg-[#8B5CF6]/10 px-3 py-1 rounded-full border border-[#8B5CF6]/30">
                 Quy trình 3 bước
               </span>
-              <h2 className="text-2xl sm:text-3xl font-bold text-[#F8FAFC] mt-3">
-                Cách tạo video với SONNESTRA
+              <h2 className="text-3xl sm:text-4xl font-extrabold text-[#F8FAFC] mt-4">
+                Cách tạo video với <span className="gradient-text-hero">SONNESTRA</span>
               </h2>
-              <p className="text-[#94A3B8] text-sm sm:text-base mt-2">
+              <p className="text-[#94A3B8] text-sm sm:text-base mt-3">
                 Từ ý tưởng đến sản phẩm video sẵn sàng đăng tải chỉ trong 3 thao tác đơn giản.
               </p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-8 relative">
-              {/* Step 1 */}
-              <div className="bg-[#121B2E] border border-[#26324D] rounded-xl p-6 relative hover:border-[#FF9F1C]/40 transition-all flex flex-col justify-between">
-                <div>
-                  <div className="w-12 h-12 rounded-xl bg-[#1A2540] border border-[#26324D] text-[#FF9F1C] flex items-center justify-center font-bold text-lg mb-4 shadow-sm">
-                    01
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8">
+              {[
+                {
+                  n: '01',
+                  title: 'Nhập ý tưởng kịch bản',
+                  desc: 'Mô tả bối cảnh, chủ thể, góc máy và hành động bằng tiếng Việt tự nhiên. Tùy chọn tải lên tối đa 3 ảnh sản phẩm để AI giữ đúng nhận diện mẫu.',
+                  footIcon: Sparkles,
+                  foot: 'Hỗ trợ gợi ý prompt thông minh',
+                  color: '#A78BFA',
+                  footColor: 'text-[#C4B5FD]',
+                },
+                {
+                  n: '02',
+                  title: 'Chọn thời lượng và tỉ lệ',
+                  desc: 'Tùy chọn thời lượng 5 giây hoặc 10 giây. Lựa chọn khung hình chuẩn: 9:16 (TikTok/Reels), 16:9 (YouTube) hoặc 1:1 (vuông) cùng độ phân giải tiêu chuẩn hoặc Full HD.',
+                  footIcon: Layers,
+                  foot: 'Chi phí credit minh bạch theo thông số',
+                  color: '#60A5FA',
+                  footColor: 'text-[#93C5FD]',
+                },
+                {
+                  n: '03',
+                  title: 'Nhận video trong 60 giây',
+                  desc: 'Cụm máy chủ GPU tiến hành kết xuất tự động. Bạn có thể xem trước, tải về tệp MP4 độ nét cao qua liên kết bảo mật hoặc chỉnh sửa tạo phiên bản mới.',
+                  footIcon: Zap,
+                  foot: 'Tải về trực tiếp không gắn watermark',
+                  color: '#34D399',
+                  footColor: 'text-[#6EE7B7]',
+                },
+              ].map((step) => {
+                const FootIcon = step.footIcon;
+                return (
+                  <div key={step.n} className="glass-card p-7 flex flex-col justify-between">
+                    <div>
+                      <div
+                        className="icon-glow w-12 h-12 mb-5 font-extrabold text-lg"
+                        style={{ color: step.color, ['--glow' as string]: `${step.color}66` }}
+                      >
+                        {step.n}
+                      </div>
+                      <h3 className="text-lg font-bold text-[#F8FAFC] mb-2">{step.title}</h3>
+                      <p className="text-sm text-[#94A3B8] leading-relaxed">{step.desc}</p>
+                    </div>
+                    <div className={`mt-6 pt-4 border-t border-white/5 text-xs ${step.footColor} flex items-center gap-2`}>
+                      <FootIcon className="w-3.5 h-3.5" />
+                      <span>{step.foot}</span>
+                    </div>
                   </div>
-                  <h3 className="text-lg font-bold text-[#F8FAFC] mb-2">
-                    Nhập ý tưởng kịch bản
-                  </h3>
-                  <p className="text-sm text-[#94A3B8] leading-relaxed">
-                    Mô tả bối cảnh, chủ thể, góc máy và hành động bằng tiếng Việt tự nhiên. Tùy chọn tải lên tối đa 3 ảnh sản phẩm để AI giữ đúng nhận diện mẫu.
-                  </p>
-                </div>
-                <div className="mt-6 pt-4 border-t border-[#1A2540] text-xs text-[#94A3B8] flex items-center gap-2">
-                  <Sparkles className="w-3.5 h-3.5 text-[#FF9F1C]" />
-                  <span>Hỗ trợ gợi ý prompt thông minh</span>
-                </div>
-              </div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
 
-              {/* Step 2 */}
-              <div className="bg-[#121B2E] border border-[#26324D] rounded-xl p-6 relative hover:border-[#FF9F1C]/40 transition-all flex flex-col justify-between">
-                <div>
-                  <div className="w-12 h-12 rounded-xl bg-[#1A2540] border border-[#26324D] text-[#FF9F1C] flex items-center justify-center font-bold text-lg mb-4 shadow-sm">
-                    02
+        {/* ========================================================= */}
+        {/* 2b. ƯU ĐIỂM NỔI BẬT */}
+        {/* ========================================================= */}
+        <section className="py-20 border-t border-[#1E293B]">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+              {FEATURE_HIGHLIGHTS.map((f) => {
+                const Icon = f.icon;
+                return (
+                  <div key={f.title} className="glass-card p-5">
+                    <div
+                      className="icon-glow w-11 h-11 mb-4"
+                      style={{ color: f.color, ['--glow' as string]: `${f.color}88` }}
+                    >
+                      <Icon className="w-5 h-5" />
+                    </div>
+                    <h3 className="text-sm font-bold text-[#F8FAFC] mb-1.5">{f.title}</h3>
+                    <p className="text-xs text-[#94A3B8] leading-relaxed">{f.desc}</p>
                   </div>
-                  <h3 className="text-lg font-bold text-[#F8FAFC] mb-2">
-                    Chọn thời lượng và tỉ lệ
-                  </h3>
-                  <p className="text-sm text-[#94A3B8] leading-relaxed">
-                    Tùy chọn thời lượng 5 giây hoặc 10 giây. Lựa chọn khung hình chuẩn: 9:16 (TikTok/Reels), 16:9 (YouTube) hoặc 1:1 (vuông) cùng độ phân giải tiêu chuẩn hoặc Full HD.
-                  </p>
-                </div>
-                <div className="mt-6 pt-4 border-t border-[#1A2540] text-xs text-[#94A3B8] flex items-center gap-2">
-                  <Layers className="w-3.5 h-3.5 text-[#FF9F1C]" />
-                  <span>Chi phí credit minh bạch theo thông số</span>
-                </div>
-              </div>
-
-              {/* Step 3 */}
-              <div className="bg-[#121B2E] border border-[#26324D] rounded-xl p-6 relative hover:border-[#FF9F1C]/40 transition-all flex flex-col justify-between">
-                <div>
-                  <div className="w-12 h-12 rounded-xl bg-[#1A2540] border border-[#26324D] text-[#34D399] flex items-center justify-center font-bold text-lg mb-4 shadow-sm">
-                    03
-                  </div>
-                  <h3 className="text-lg font-bold text-[#F8FAFC] mb-2">
-                    Nhận video trong 60 giây
-                  </h3>
-                  <p className="text-sm text-[#94A3B8] leading-relaxed">
-                    Cụm máy chủ GPU tiến hành kết xuất tự động. Bạn có thể xem trước, tải về tệp MP4 độ nét cao qua liên kết bảo mật hoặc chỉnh sửa tạo phiên bản mới.
-                  </p>
-                </div>
-                <div className="mt-6 pt-4 border-t border-[#1A2540] text-xs text-[#34D399] flex items-center gap-2">
-                  <Zap className="w-3.5 h-3.5" />
-                  <span>Tải về trực tiếp không gắn watermark</span>
-                </div>
-              </div>
+                );
+              })}
             </div>
           </div>
         </section>
@@ -245,74 +354,63 @@ export default function LandingPage() {
         <SampleGallery />
 
         {/* ========================================================= */}
-        {/* 4. USE CASES (CÁC TRƯỜNG HỢP SỬ DỤNG) */}
+        {/* 4. USE CASES */}
         {/* ========================================================= */}
-        <section className="py-20 bg-[#121B2E]/40 border-t border-[#26324D]">
+        <section className="py-24 bg-[#0E1628]/60 border-t border-[#1E293B]">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="text-center max-w-2xl mx-auto mb-16">
-              <span className="text-xs uppercase tracking-widest text-[#FF9F1C] font-bold bg-[#FF9F1C]/10 px-3 py-1 rounded-full border border-[#FF9F1C]/20">
+              <span className="text-xs uppercase tracking-widest text-[#C4B5FD] font-bold bg-[#8B5CF6]/10 px-3 py-1 rounded-full border border-[#8B5CF6]/30">
                 Ứng dụng thực tế
               </span>
-              <h2 className="text-2xl sm:text-3xl font-bold text-[#F8FAFC] mt-3">
+              <h2 className="text-3xl sm:text-4xl font-extrabold text-[#F8FAFC] mt-4">
                 Tối ưu cho nhà bán lẻ và người sáng tạo nội dung
               </h2>
-              <p className="text-[#94A3B8] text-sm sm:text-base mt-2">
+              <p className="text-[#94A3B8] text-sm sm:text-base mt-3">
                 Tạo nội dung video hấp dẫn để gia tăng chuyển đổi và lượng tương tác mà không tốn chi phí thuê ekip quay phim.
               </p>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-              {/* Card 1 */}
-              <div className="bg-[#121B2E] border border-[#26324D] rounded-xl p-6 hover:border-[#FF9F1C]/40 transition-colors">
-                <div className="w-12 h-12 rounded-xl bg-[#FF9F1C]/10 text-[#FF9F1C] flex items-center justify-center mb-4">
-                  <ShoppingBag className="w-6 h-6" />
-                </div>
-                <h3 className="text-base font-bold text-[#F8FAFC] mb-2">
-                  Thương mại điện tử (E-commerce)
-                </h3>
-                <p className="text-xs leading-relaxed text-[#94A3B8]">
-                  Tạo video cận cảnh tính năng sản phẩm, chất liệu vải, góc xoay 360 độ sống động để đưa vào trang sản phẩm Shopee, Lazada và TikTok Shop.
-                </p>
-              </div>
-
-              {/* Card 2 */}
-              <div className="bg-[#121B2E] border border-[#26324D] rounded-xl p-6 hover:border-[#FF9F1C]/40 transition-colors">
-                <div className="w-12 h-12 rounded-xl bg-[#FF9F1C]/10 text-[#FF9F1C] flex items-center justify-center mb-4">
-                  <Flame className="w-6 h-6" />
-                </div>
-                <h3 className="text-base font-bold text-[#F8FAFC] mb-2">
-                  Bán hàng Livestream & Giỏ hàng
-                </h3>
-                <p className="text-xs leading-relaxed text-[#94A3B8]">
-                  Sản xuất video ngắn kích thích sự tò mò để đăng trước phiên livestream, hoặc video ghim đầu kênh gắn link sản phẩm tăng đơn tự nhiên.
-                </p>
-              </div>
-
-              {/* Card 3 */}
-              <div className="bg-[#121B2E] border border-[#26324D] rounded-xl p-6 hover:border-[#FF9F1C]/40 transition-colors">
-                <div className="w-12 h-12 rounded-xl bg-[#FF9F1C]/10 text-[#FF9F1C] flex items-center justify-center mb-4">
-                  <Smartphone className="w-6 h-6" />
-                </div>
-                <h3 className="text-base font-bold text-[#F8FAFC] mb-2">
-                  Nội dung Mạng xã hội (TikTok, Reels)
-                </h3>
-                <p className="text-xs leading-relaxed text-[#94A3B8]">
-                  Tạo các video ngắn bắt trend, visual bắt mắt giúp trang của bạn liên tục có nội dung chất lượng cao mỗi ngày mà không bị cạn kiệt ý tưởng.
-                </p>
-              </div>
-
-              {/* Card 4 */}
-              <div className="bg-[#121B2E] border border-[#26324D] rounded-xl p-6 hover:border-[#FF9F1C]/40 transition-colors">
-                <div className="w-12 h-12 rounded-xl bg-[#FF9F1C]/10 text-[#FF9F1C] flex items-center justify-center mb-4">
-                  <Briefcase className="w-6 h-6" />
-                </div>
-                <h3 className="text-base font-bold text-[#F8FAFC] mb-2">
-                  Quảng cáo ngắn & Marketing Agency
-                </h3>
-                <p className="text-xs leading-relaxed text-[#94A3B8]">
-                  Nhân bản hàng chục phiên bản video với các góc bối cảnh khác nhau để chạy thử nghiệm A/B testing tối ưu chi phí CPM và CPA quảng cáo.
-                </p>
-              </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+              {[
+                {
+                  icon: ShoppingBag,
+                  title: 'Thương mại điện tử (E-commerce)',
+                  desc: 'Tạo video cận cảnh tính năng sản phẩm, chất liệu vải, góc xoay 360 độ sống động để đưa vào trang sản phẩm Shopee, Lazada và TikTok Shop.',
+                  color: '#FF9F1C',
+                },
+                {
+                  icon: Flame,
+                  title: 'Bán hàng Livestream & Giỏ hàng',
+                  desc: 'Sản xuất video ngắn kích thích sự tò mò để đăng trước phiên livestream, hoặc video ghim đầu kênh gắn link sản phẩm tăng đơn tự nhiên.',
+                  color: '#F472B6',
+                },
+                {
+                  icon: Smartphone,
+                  title: 'Nội dung Mạng xã hội (TikTok, Reels)',
+                  desc: 'Tạo các video ngắn bắt trend, visual bắt mắt giúp trang của bạn liên tục có nội dung chất lượng cao mỗi ngày mà không bị cạn kiệt ý tưởng.',
+                  color: '#22D3EE',
+                },
+                {
+                  icon: Briefcase,
+                  title: 'Quảng cáo ngắn & Marketing Agency',
+                  desc: 'Nhân bản hàng chục phiên bản video với các góc bối cảnh khác nhau để chạy thử nghiệm A/B testing tối ưu chi phí CPM và CPA quảng cáo.',
+                  color: '#A78BFA',
+                },
+              ].map((c) => {
+                const Icon = c.icon;
+                return (
+                  <div key={c.title} className="glass-card p-6">
+                    <div
+                      className="icon-glow w-12 h-12 mb-5"
+                      style={{ color: c.color, ['--glow' as string]: `${c.color}88` }}
+                    >
+                      <Icon className="w-6 h-6" />
+                    </div>
+                    <h3 className="text-base font-bold text-[#F8FAFC] mb-2">{c.title}</h3>
+                    <p className="text-xs leading-relaxed text-[#94A3B8]">{c.desc}</p>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </section>
@@ -320,16 +418,16 @@ export default function LandingPage() {
         {/* ========================================================= */}
         {/* 5. PRICING PREVIEW */}
         {/* ========================================================= */}
-        <section className="py-20 bg-[#0B1220] border-t border-[#26324D]">
+        <section className="aurora-bg py-24 border-t border-[#1E293B]">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="text-center max-w-2xl mx-auto mb-16">
-              <span className="text-xs uppercase tracking-widest text-[#FF9F1C] font-bold bg-[#FF9F1C]/10 px-3 py-1 rounded-full border border-[#FF9F1C]/20">
+              <span className="text-xs uppercase tracking-widest text-[#C4B5FD] font-bold bg-[#8B5CF6]/10 px-3 py-1 rounded-full border border-[#8B5CF6]/30">
                 Gói nạp Credit
               </span>
-              <h2 className="text-2xl sm:text-3xl font-bold text-[#F8FAFC] mt-3">
+              <h2 className="text-3xl sm:text-4xl font-extrabold text-[#F8FAFC] mt-4">
                 Bảng giá minh bạch, nạp một lần dùng khi cần
               </h2>
-              <p className="text-[#94A3B8] text-sm sm:text-base mt-2">
+              <p className="text-[#94A3B8] text-sm sm:text-base mt-3">
                 Không đăng ký định kỳ, không trừ tiền tự động hàng tháng. Credit của bạn không có hạn sử dụng.
               </p>
             </div>
@@ -338,14 +436,14 @@ export default function LandingPage() {
               {CREDIT_PACKS.map((pack) => (
                 <div
                   key={pack.id}
-                  className={`bg-[#121B2E] border rounded-2xl p-6 flex flex-col justify-between relative transition-all ${
+                  className={`relative flex flex-col justify-between rounded-2xl p-6 transition-all duration-300 ${
                     pack.popular
-                      ? 'border-[#FF9F1C] shadow-xl shadow-[#FF9F1C]/15 -translate-y-2'
-                      : 'border-[#26324D] hover:border-[#3a4b73]'
+                      ? 'bg-gradient-to-b from-[#1E1B4B]/80 to-[#0F172A]/90 border border-[#8B5CF6]/60 shadow-2xl shadow-[#8B5CF6]/25 md:-translate-y-3'
+                      : 'glass-card'
                   }`}
                 >
                   {pack.popular && (
-                    <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-[#FF9F1C] text-[#0B1220] text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wider shadow-md">
+                    <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-gradient-to-r from-[#FF9F1C] to-[#F472B6] text-[#0B1220] text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wider shadow-lg">
                       Phổ biến nhất
                     </div>
                   )}
@@ -355,15 +453,13 @@ export default function LandingPage() {
                     <p className="text-xs text-[#94A3B8] mt-1 min-h-[32px]">{pack.description}</p>
 
                     <div className="mt-4 mb-6">
-                      <div className="text-3xl font-extrabold text-[#F8FAFC]">
-                        {formatVnd(pack.priceVnd)}
-                      </div>
+                      <div className="text-3xl font-extrabold text-[#F8FAFC]">{formatVnd(pack.priceVnd)}</div>
                       <div className="text-xs font-semibold text-[#FF9F1C] mt-1">
                         Nhận {pack.credits} Credits (~{Math.round(pack.priceVnd / pack.credits)} đ / credit)
                       </div>
                     </div>
 
-                    <ul className="space-y-2.5 text-xs text-[#94A3B8] border-t border-[#1A2540] pt-4 mb-6">
+                    <ul className="space-y-2.5 text-xs text-[#94A3B8] border-t border-white/5 pt-4 mb-6">
                       {pack.features.map((f, i) => (
                         <li key={i} className="flex items-start gap-2">
                           <CheckCircle2 className="w-4 h-4 text-[#34D399] shrink-0 mt-0.5" />
@@ -377,8 +473,8 @@ export default function LandingPage() {
                     href={`/checkout?pack=${pack.id}`}
                     className={`w-full py-3 rounded-full text-center font-bold text-sm transition-all ${
                       pack.popular
-                        ? 'bg-[#FF9F1C] hover:bg-[#FFB347] text-[#0B1220] shadow-md shadow-[#FF9F1C]/20'
-                        : 'bg-[#1A2540] hover:bg-[#26324D] text-[#F8FAFC]'
+                        ? 'btn-glow'
+                        : 'bg-white/5 hover:bg-white/10 border border-white/10 text-[#F8FAFC]'
                     }`}
                   >
                     Chọn gói này
@@ -387,10 +483,10 @@ export default function LandingPage() {
               ))}
             </div>
 
-            <div className="mt-10 text-center">
+            <div className="mt-12 text-center">
               <Link
                 href="/pricing"
-                className="text-sm font-semibold text-[#FF9F1C] hover:underline inline-flex items-center gap-1"
+                className="text-sm font-semibold text-[#FF9F1C] hover:text-[#FFB347] inline-flex items-center gap-1 transition-colors"
               >
                 <span>Xem chi tiết ma trận chi phí theo thời lượng và độ phân giải</span>
                 <ArrowRight className="w-4 h-4" />
@@ -400,17 +496,17 @@ export default function LandingPage() {
         </section>
 
         {/* ========================================================= */}
-        {/* 6. FAQ ACCORDION */}
+        {/* 6. FAQ */}
         {/* ========================================================= */}
         <FaqSection />
 
         {/* ========================================================= */}
-        {/* 7. FINAL CALL TO ACTION */}
+        {/* 7. FINAL CTA */}
         {/* ========================================================= */}
-        <section className="py-20 bg-gradient-to-b from-[#0B1220] to-[#121B2E] border-t border-[#26324D] text-center">
-          <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
-            <h2 className="text-3xl sm:text-4xl font-extrabold text-[#F8FAFC]">
-              Sẵn sàng tạo những video đầu tiên của bạn?
+        <section className="aurora-bg relative py-24 border-t border-[#1E293B] text-center overflow-hidden">
+          <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6 relative z-10">
+            <h2 className="text-3xl sm:text-5xl font-extrabold text-[#F8FAFC] leading-tight">
+              Sẵn sàng tạo những <span className="gradient-text-hero">video đầu tiên</span> của bạn?
             </h2>
             <p className="text-[#94A3B8] text-base max-w-xl mx-auto">
               Không cần cam kết hàng tháng. Bắt đầu ngay hôm nay để tạo các video ngắn chất lượng cho kênh bán hàng của bạn.
@@ -418,7 +514,7 @@ export default function LandingPage() {
             <div className="pt-2">
               <Link
                 href="/create"
-                className="inline-flex items-center gap-2 bg-[#FF9F1C] hover:bg-[#FFB347] text-[#0B1220] px-8 py-3.5 rounded-full font-bold text-base transition-all shadow-lg shadow-[#FF9F1C]/25 hover:scale-105 active:scale-95"
+                className="btn-glow inline-flex items-center gap-2 px-8 py-3.5 rounded-full font-bold text-base"
               >
                 <Sparkles className="w-5 h-5" />
                 <span>Bắt đầu tạo video ngay</span>

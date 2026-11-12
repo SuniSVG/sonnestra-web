@@ -7,17 +7,21 @@ import { Sparkles, Video, Coins, Menu, X } from 'lucide-react';
 import { BRAND } from '@/config/brand';
 import AuthMenu from '@/components/AuthMenu';
 import { useSession } from '@/hooks/use-session';
+import { CREDITS_EVENT } from '@/lib/credits-events';
 
 const NAV_LINKS = [
   { href: '/', label: 'Trang chủ' },
   { href: '/products', label: 'Sản phẩm' },
   { href: '/create', label: 'Tạo video' },
+  { href: '/create/free', label: 'Miễn phí' },
   { href: '/pricing', label: 'Bảng giá' },
   { href: '/updates', label: 'Cập nhật' },
 ];
 
 function isActive(pathname: string, href: string) {
   if (href === '/') return pathname === '/';
+  // /create không được sáng khi đang ở /create/free (tab riêng)
+  if (href === '/create') return pathname === '/create';
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
@@ -46,6 +50,28 @@ export default function Navbar({ currentCredits }: NavbarProps = {}) {
       cancelled = true;
     };
   }, [user, pathname]);
+
+  // Nhận số dư mới ngay khi có tác vụ được tạo hoặc hoàn credit
+  useEffect(() => {
+    const onChange = (e: Event) => setCredits((e as CustomEvent<number>).detail);
+    window.addEventListener(CREDITS_EVENT, onChange);
+    return () => window.removeEventListener(CREDITS_EVENT, onChange);
+  }, []);
+
+  // Tải lại số dư khi quay lại tab (ví dụ sau khi nạp tiền ở tab khác)
+  useEffect(() => {
+    if (!user) return;
+    const refresh = () => {
+      fetch('/api/jobs')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d && typeof d.balance === 'number') setCredits(d.balance);
+        })
+        .catch(() => undefined);
+    };
+    window.addEventListener('focus', refresh);
+    return () => window.removeEventListener('focus', refresh);
+  }, [user]);
 
   const closeMobile = () => setMobileOpen(false);
 

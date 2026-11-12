@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import type { EmailOtpType } from '@supabase/supabase-js';
 import { env } from '@/lib/env';
+import { publicOrigin } from '@/lib/http/origin';
 
 /**
  * Nhận link đăng nhập từ email. Hỗ trợ hai dạng:
@@ -24,7 +25,8 @@ export async function GET(req: NextRequest) {
   const type = searchParams.get('type') as EmailOtpType | null;
   const next = safeNextPath(searchParams.get('next'));
 
-  const loginUrl = (reason: string) => new URL(`/auth/login?error=${reason}`, req.url);
+  const origin = publicOrigin(req);
+  const loginUrl = (reason: string) => new URL(`/auth/login?error=${reason}`, origin);
 
   const hasCode = !!code;
   const hasTokenHash = !!tokenHash && !!type && ALLOWED_TYPES.includes(type);
@@ -34,7 +36,7 @@ export async function GET(req: NextRequest) {
   }
 
   // Cookie session phải được gắn vào chính response redirect
-  const response = NextResponse.redirect(new URL(next, req.url));
+  const response = NextResponse.redirect(new URL(next, origin));
 
   const supabase = createServerClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {
     cookies: {

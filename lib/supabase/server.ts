@@ -50,6 +50,7 @@ export interface AuthContext {
   id: string;
   email: string;
   role: 'customer' | 'admin';
+  emailConfirmed: boolean;
 }
 
 /**
@@ -57,7 +58,7 @@ export interface AuthContext {
  * NEVER trusts unverified client headers like x-user-id.
  */
 export async function getServerAuthUser(req: NextRequest): Promise<AuthContext | null> {
-  let user: { id: string; email?: string | null } | null = null;
+  let user: { id: string; email?: string | null; email_confirmed_at?: string | null } | null = null;
 
   // 1. Client API gửi Bearer token (tùy chọn)
   const authHeader = req.headers.get('authorization');
@@ -90,7 +91,7 @@ export async function getServerAuthUser(req: NextRequest): Promise<AuthContext |
   const role: 'customer' | 'admin' =
     profile?.role === 'admin' || isAdminEmail(user.email) ? 'admin' : 'customer';
 
-  return { id: user.id, email: user.email || '', role };
+  return { id: user.id, email: user.email || '', role, emailConfirmed: !!user.email_confirmed_at };
 }
 
 /**

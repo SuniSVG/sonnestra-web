@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { type CSSProperties } from 'react';
 import Link from 'next/link';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
@@ -10,7 +10,19 @@ import {
   type VideoService,
 } from '@/config/pricing';
 import { SONNESTRA_PRESETS } from '@/config/presets';
-import { Film, Image as ImageIcon, Wand2, Layers, Cpu, Sparkles, ArrowRight, Check } from 'lucide-react';
+import {
+  Film,
+  Image as ImageIcon,
+  Wand2,
+  Layers,
+  Cpu,
+  Sparkles,
+  ArrowRight,
+  Check,
+  Zap,
+  Monitor,
+  Flame,
+} from 'lucide-react';
 
 type Duration = '5s' | '10s' | '15s';
 const DURATIONS: Duration[] = ['5s', '10s', '15s'];
@@ -18,6 +30,9 @@ const DURATIONS: Duration[] = ['5s', '10s', '15s'];
 const VIDEO_ENGINES: Array<{
   service: VideoService;
   name: string;
+  letter: string;
+  accent: string;
+  resolution: string;
   tagline: string;
   bestFor: string;
   points: string[];
@@ -25,6 +40,9 @@ const VIDEO_ENGINES: Array<{
   {
     service: 'pika',
     name: 'Pika H3 Flex',
+    letter: 'P',
+    accent: '#3B82F6',
+    resolution: '720p',
     tagline: 'Chuyển động nhanh, phù hợp video quảng cáo ngắn.',
     bestFor: 'Quảng cáo, TikTok, Reels',
     points: ['Xuất 768p cố định', 'Tính credit như mức 720p', 'Chọn tỷ lệ 9:16, 16:9 hoặc 1:1'],
@@ -32,6 +50,9 @@ const VIDEO_ENGINES: Array<{
   {
     service: 'ltx',
     name: 'LTX 2.3',
+    letter: 'L',
+    accent: '#8B5CF6',
+    resolution: '720p+',
     tagline: 'Xuất khoảng 1 megapixel, phù hợp để thử nhiều ý tưởng.',
     bestFor: 'Thử nghiệm nhanh, nội dung hằng ngày',
     points: ['Xuất khoảng 1 megapixel', 'Tính credit như mức 720p', 'Phù hợp khi cần nhiều bản nháp'],
@@ -39,6 +60,9 @@ const VIDEO_ENGINES: Array<{
   {
     service: 'wan',
     name: 'Wan 2.2 + FLUX',
+    letter: 'W',
+    accent: '#34D399',
+    resolution: '720p / 1080p',
     tagline: 'Chọn 720p hoặc 1080p, nối nhiều đoạn cho video dài hơn.',
     bestFor: 'Kịch bản kể chuyện 10–15 giây, cận cảnh sản phẩm',
     points: [
@@ -50,8 +74,8 @@ const VIDEO_ENGINES: Array<{
 ];
 
 const IMAGE_MODELS = [
-  { name: 'FLUX 3 Klein', tagline: 'Mô hình mặc định, tạo ảnh từ chữ.', bestFor: 'Khung hình đầu cho video' },
-  { name: 'Qwen-Image 2.1', tagline: 'Chọn thủ công khi cần một phong cách khác.', bestFor: 'Thử phong cách ảnh khác' },
+  { name: 'FLUX 3 Klein', accent: '#FF9F1C', tagline: 'Mô hình mặc định, tạo ảnh từ chữ.', bestFor: 'Khung hình đầu cho video' },
+  { name: 'Qwen-Image 2.1', accent: '#F472B6', tagline: 'Chọn thủ công khi cần một phong cách khác.', bestFor: 'Thử phong cách ảnh khác' },
 ];
 
 export const metadata = {
@@ -69,46 +93,93 @@ export default function ProductsPage() {
     <div className="min-h-screen bg-[#0B1220] text-[#F8FAFC] flex flex-col">
       <Navbar />
 
-      <main className="flex-1 bg-dots">
-        {/* Hero */}
-        <section className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 pb-10 text-center animate-fade-up">
-          <span className="inline-flex items-center gap-2 text-xs font-semibold text-[#FF9F1C] bg-[#FF9F1C]/10 border border-[#FF9F1C]/20 px-3 py-1 rounded-full">
-            <Sparkles className="w-3.5 h-3.5" /> Hệ sinh thái sản phẩm
+      <main className="flex-1 relative overflow-hidden">
+        {/* Nền aurora + dải phim trang trí */}
+        <div className="aurora-bg absolute inset-0 pointer-events-none" aria-hidden />
+        <div className="film-strip left" aria-hidden />
+        <div className="film-strip right" aria-hidden />
+
+        {/* ===== HERO ===== */}
+        <section className="relative max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 pb-10 text-center animate-fade-up">
+          <span className="inline-flex items-center gap-2 text-xs font-semibold text-[#F8FAFC] bg-[#121B2E]/80 backdrop-blur border border-[#8B5CF6]/30 px-3.5 py-1.5 rounded-full shadow-lg shadow-[#8B5CF6]/10">
+            <Zap className="w-3.5 h-3.5 text-[#FF9F1C] fill-[#FF9F1C]" />
+            Đa dạng công cụ AI mạnh mẽ
           </span>
-          <h1 className="mt-5 text-4xl sm:text-5xl font-bold tracking-tight">
-            Chọn đúng <span className="gradient-text">động cơ</span> cho từng ý tưởng
+          <h1 className="mt-6 text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-tight">
+            Chọn đúng <span className="gradient-text-hero">động cơ</span> cho từng ý tưởng
           </h1>
-          <p className="mt-4 max-w-2xl mx-auto text-[#94A3B8] leading-relaxed">
+          <p className="mt-5 max-w-2xl mx-auto text-[#94A3B8] text-base sm:text-lg leading-relaxed">
             Mỗi động cơ có thế mạnh riêng. Bảng dưới đây cho biết mức credit để bạn ước tính trước khi tạo.
           </p>
         </section>
 
-        {/* Động cơ video */}
-        <section className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+        {/* ===== ĐỘNG CƠ VIDEO ===== */}
+        <section className="relative max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
           <SectionHeader icon={Film} title="Tạo video" subtitle="Giá ước tính cho video 720p. Pika và LTX luôn tính như 720p." />
-          <div className="grid md:grid-cols-3 gap-5">
-            {VIDEO_ENGINES.map((engine) => (
-              <article key={engine.service} className="glass rounded-3xl p-6 flex flex-col">
-                <h3 className="text-xl font-bold">{engine.name}</h3>
-                <p className="text-sm text-[#94A3B8] mt-2 leading-relaxed">{engine.tagline}</p>
-                <p className="text-xs text-[#FF9F1C] mt-3 font-semibold">Phù hợp: {engine.bestFor}</p>
 
-                <ul className="mt-5 space-y-2.5 text-sm">
+          <div className="grid md:grid-cols-3 gap-6">
+            {VIDEO_ENGINES.map((engine) => (
+              <article
+                key={engine.service}
+                className="engine-card p-6 flex flex-col"
+                style={
+                  {
+                    ['--accent' as string]: engine.accent,
+                    background: `linear-gradient(160deg, ${engine.accent}55 0%, rgba(15,23,42,0.94) 52%, ${engine.accent}22 100%)`,
+                  } as CSSProperties
+                }
+              >
+                {/* Glow góc trên phải */}
+                <div
+                  className="pointer-events-none absolute inset-0 opacity-70"
+                  style={{
+                    background: `radial-gradient(90% 55% at 100% 0%, ${engine.accent}40, transparent 65%)`,
+                  }}
+                  aria-hidden
+                />
+
+                <div className="relative flex items-start justify-between gap-3">
+                  <div className="engine-icon">{engine.letter}</div>
+                  <span className="chip-res">
+                    <Monitor className="w-3.5 h-3.5" />
+                    {engine.resolution}
+                  </span>
+                </div>
+
+                <div className="relative mt-5">
+                  <h3 className="text-xl font-bold text-[#F8FAFC]">{engine.name}</h3>
+                  <p className="text-sm text-[#94A3B8] mt-2 leading-relaxed min-h-[44px]">{engine.tagline}</p>
+                </div>
+
+                <div
+                  className="relative mt-4 inline-flex items-center gap-1.5 self-start text-xs font-semibold px-3 py-1.5 rounded-full"
+                  style={{ color: '#FBBF24', background: 'rgba(251,191,36,0.1)', border: '1px solid rgba(251,191,36,0.3)' }}
+                >
+                  <Flame className="w-3.5 h-3.5" />
+                  Phù hợp: {engine.bestFor}
+                </div>
+
+                <ul className="relative mt-5 space-y-3 text-sm">
                   {engine.points.map((p) => (
                     <li key={p} className="flex gap-2.5">
-                      <Check className="w-4 h-4 text-[#34D399] shrink-0 mt-0.5" />
-                      <span className="text-[#CBD5E1]">{p}</span>
+                      <span
+                        className="shrink-0 mt-0.5 w-5 h-5 rounded-full flex items-center justify-center"
+                        style={{ background: `${engine.accent}26`, color: engine.accent }}
+                      >
+                        <Check className="w-3.5 h-3.5" strokeWidth={3} />
+                      </span>
+                      <span className="text-[#CBD5E1] leading-snug">{p}</span>
                     </li>
                   ))}
                 </ul>
 
-                <div className="mt-auto pt-6">
-                  <div className="grid grid-cols-3 gap-2">
+                <div className="relative mt-auto pt-6">
+                  <div className="grid grid-cols-3 gap-2.5">
                     {DURATIONS.map((d) => (
-                      <div key={d} className="rounded-xl bg-[#0B1220]/70 border border-[#26324D] p-2.5 text-center">
-                        <div className="text-[11px] text-[#94A3B8]">{d}</div>
-                        <div className="text-base font-bold text-[#FF9F1C] tabular-nums">{videoPrice(engine.service, d)}</div>
-                        <div className="text-[10px] text-[#64748B]">credit</div>
+                      <div key={d} className="credit-tile">
+                        <div className="text-[11px] text-[#94A3B8] font-medium">{d}</div>
+                        <div className="credit-num mt-0.5">{videoPrice(engine.service, d)}</div>
+                        <div className="text-[10px] text-[#64748B] mt-0.5">credit</div>
                       </div>
                     ))}
                   </div>
@@ -118,88 +189,106 @@ export default function ProductsPage() {
           </div>
         </section>
 
-        {/* Ảnh và công cụ hỗ trợ */}
-        <section className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+        {/* ===== ẢNH & CÔNG CỤ HỖ TRỢ ===== */}
+        <section className="relative max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
           <SectionHeader icon={ImageIcon} title="Tạo ảnh" subtitle={`Mỗi ảnh tốn ${imageCost} credit, không phụ thuộc mô hình.`} />
           <div className="grid md:grid-cols-2 gap-5">
             {IMAGE_MODELS.map((m) => (
-              <div key={m.name} className="glass rounded-2xl p-5 flex items-start gap-4">
-                <div className="w-11 h-11 rounded-xl bg-[#121B2E] border border-[#26324D] text-[#FF9F1C] flex items-center justify-center shrink-0">
+              <div
+                key={m.name}
+                className="glass-card p-5 flex items-start gap-4"
+                style={{ ['--accent' as string]: m.accent } as CSSProperties}
+              >
+                <div className="icon-glow w-12 h-12 shrink-0" style={{ color: m.accent, ['--glow' as string]: `${m.accent}88` }}>
                   <ImageIcon className="w-5 h-5" />
                 </div>
                 <div>
-                  <div className="font-semibold">{m.name}</div>
+                  <div className="font-bold text-[#F8FAFC]">{m.name}</div>
                   <p className="text-sm text-[#94A3B8] mt-1">{m.tagline}</p>
-                  <p className="text-xs text-[#64748B] mt-2">{m.bestFor}</p>
+                  <p className="text-xs mt-2 font-semibold" style={{ color: m.accent }}>
+                    {m.bestFor}
+                  </p>
                 </div>
               </div>
             ))}
           </div>
 
-          <div className="mt-12">
+          <div className="mt-14">
             <SectionHeader icon={Wand2} title="Công cụ hỗ trợ" subtitle="Giúp chuẩn bị nội dung trước khi tạo video." />
             <div className="grid md:grid-cols-2 gap-5">
-              <div className="glass rounded-2xl p-5 flex items-start gap-4">
-                <div className="w-11 h-11 rounded-xl bg-[#121B2E] border border-[#26324D] text-[#FF9F1C] flex items-center justify-center shrink-0">
+              <div className="glass-card p-5 flex items-start gap-4">
+                <div className="icon-glow w-12 h-12 shrink-0 text-[#C4B5FD]" style={{ ['--glow' as string]: '#8B5CF688' }}>
                   <Wand2 className="w-5 h-5" />
                 </div>
                 <div className="flex-1">
                   <div className="flex items-center justify-between gap-3">
-                    <div className="font-semibold">Nâng cấp prompt</div>
-                    <span className="text-sm font-bold text-[#FF9F1C] tabular-nums">{promptCost} credit</span>
+                    <div className="font-bold text-[#F8FAFC]">Nâng cấp prompt</div>
+                    <span className="text-sm font-extrabold gradient-text-hero tabular-nums">{promptCost} credit</span>
                   </div>
-                  <p className="text-sm text-[#94A3B8] mt-1">Biến mô tả ngắn thành prompt chi tiết hơn cho video hoặc ảnh.</p>
+                  <p className="text-sm text-[#94A3B8] mt-1.5 leading-relaxed">
+                    Biến mô tả ngắn thành prompt chi tiết hơn cho video hoặc ảnh.
+                  </p>
                 </div>
               </div>
-              <div className="glass rounded-2xl p-5 flex items-start gap-4">
-                <div className="w-11 h-11 rounded-xl bg-[#121B2E] border border-[#26324D] text-[#FF9F1C] flex items-center justify-center shrink-0">
+              <div className="glass-card p-5 flex items-start gap-4">
+                <div className="icon-glow w-12 h-12 shrink-0 text-[#67E8F9]" style={{ ['--glow' as string]: '#22D3EE88' }}>
                   <Layers className="w-5 h-5" />
                 </div>
                 <div className="flex-1">
                   <div className="flex items-center justify-between gap-3">
-                    <div className="font-semibold">Kịch bản nhiều phần</div>
-                    <span className="text-sm font-bold text-[#FF9F1C] tabular-nums">{scriptCost} credit</span>
+                    <div className="font-bold text-[#F8FAFC]">Kịch bản nhiều phần</div>
+                    <span className="text-sm font-extrabold gradient-text-hero tabular-nums">{scriptCost} credit</span>
                   </div>
-                  <p className="text-sm text-[#94A3B8] mt-1">Chia nội dung thành nhiều phần, chỉ nhận văn bản. Có thể chọn số phần và thời lượng mỗi phần.</p>
+                  <p className="text-sm text-[#94A3B8] mt-1.5 leading-relaxed">
+                    Chia nội dung thành nhiều phần, chỉ nhận văn bản. Có thể chọn số phần và thời lượng mỗi phần.
+                  </p>
                 </div>
               </div>
             </div>
           </div>
         </section>
 
-        {/* Mẫu có sẵn */}
-        <section className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+        {/* ===== MẪU CÓ SẴN ===== */}
+        <section className="relative max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
           <SectionHeader icon={Cpu} title="Mẫu có sẵn" subtitle="Chọn mẫu để điền sẵn kiểu chuyển động và tỷ lệ khung hình." />
           <div className="grid md:grid-cols-3 gap-5">
             {SONNESTRA_PRESETS.map((preset) => (
               <Link
                 key={preset.id}
                 href={`/create?ratio=${encodeURIComponent(preset.defaultRatio)}`}
-                className="glass rounded-2xl p-5 hover:border-[#FF9F1C]/50 transition-colors group flex flex-col"
+                className="glass-card p-5 group flex flex-col hover:border-[#8B5CF6]/50"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10px] uppercase tracking-wider text-[#94A3B8] font-semibold">
+                  <span className="text-[10px] uppercase tracking-wider text-[#C4B5FD] font-bold bg-[#8B5CF6]/10 border border-[#8B5CF6]/25 px-2 py-0.5 rounded-full">
                     {preset.defaultDuration} · {preset.defaultRatio}
                   </span>
-                  <ArrowRight className="w-4 h-4 text-[#64748B] group-hover:text-[#FF9F1C] group-hover:translate-x-0.5 transition-all" />
+                  <ArrowRight className="w-4 h-4 text-[#64748B] group-hover:text-[#FF9F1C] group-hover:translate-x-1 transition-all" />
                 </div>
-                <div className="font-semibold mt-3">{preset.label}</div>
+                <div className="font-bold text-[#F8FAFC] mt-4">{preset.label}</div>
                 <p className="text-sm text-[#94A3B8] mt-2 leading-relaxed flex-1">{preset.description}</p>
               </Link>
             ))}
           </div>
         </section>
 
-        {/* CTA */}
-        <section className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pb-20">
-          <div className="glass rounded-3xl p-8 sm:p-10 flex flex-col sm:flex-row items-center justify-between gap-6 text-center sm:text-left">
-            <div>
-              <h2 className="text-2xl font-bold">Sẵn sàng tạo video đầu tiên?</h2>
-              <p className="text-sm text-[#94A3B8] mt-2">Đăng nhập, chọn động cơ và bắt đầu. Bảng giá chi tiết có ở trang Bảng giá.</p>
+        {/* ===== CTA ===== */}
+        <section className="relative max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-24">
+          <div className="relative overflow-hidden rounded-3xl border border-[#8B5CF6]/30 bg-gradient-to-br from-[#1E1B4B]/70 via-[#0F172A]/80 to-[#0B1220] p-8 sm:p-10 flex flex-col sm:flex-row items-center justify-between gap-6 text-center sm:text-left shadow-2xl shadow-[#8B5CF6]/15">
+            <div className="absolute -top-20 -right-20 w-72 h-72 rounded-full bg-[#8B5CF6]/25 blur-[90px] pointer-events-none" aria-hidden />
+            <div className="relative">
+              <h2 className="text-2xl sm:text-3xl font-extrabold">Sẵn sàng tạo video đầu tiên?</h2>
+              <p className="text-sm text-[#94A3B8] mt-2">
+                Đăng nhập, chọn động cơ và bắt đầu. Bảng giá chi tiết có ở trang Bảng giá.
+              </p>
             </div>
-            <div className="flex flex-col sm:flex-row gap-3 shrink-0">
-              <Link href="/pricing" className="btn-secondary">Xem bảng giá</Link>
-              <Link href="/create" className="btn-primary">
+            <div className="relative flex flex-col sm:flex-row gap-3 shrink-0">
+              <Link
+                href="/pricing"
+                className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full font-semibold bg-[#0F172A]/70 border border-[#334155] hover:border-[#8B5CF6]/60 transition-colors"
+              >
+                Xem bảng giá
+              </Link>
+              <Link href="/create" className="btn-glow inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full font-bold">
                 <Sparkles className="w-4 h-4" /> Tạo video ngay
               </Link>
             </div>
@@ -222,12 +311,12 @@ function SectionHeader({
   subtitle: string;
 }) {
   return (
-    <div className="flex items-start gap-3 mb-6">
-      <div className="w-10 h-10 rounded-xl bg-[#FF9F1C]/10 text-[#FF9F1C] flex items-center justify-center shrink-0">
+    <div className="flex items-center gap-4 mb-7">
+      <div className="icon-glow w-12 h-12 shrink-0 text-[#FF9F1C]" style={{ ['--glow' as string]: 'rgba(255,159,28,0.6)' }}>
         <Icon className="w-5 h-5" />
       </div>
       <div>
-        <h2 className="text-xl font-bold">{title}</h2>
+        <h2 className="text-xl sm:text-2xl font-extrabold text-[#F8FAFC]">{title}</h2>
         <p className="text-sm text-[#94A3B8] mt-0.5">{subtitle}</p>
       </div>
     </div>

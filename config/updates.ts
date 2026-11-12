@@ -16,6 +16,18 @@ export interface ReleaseNote {
 /** Mới nhất đứng đầu. Thêm bản mới vào đầu mảng khi phát hành. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 'v5.3',
+    date: '2026-11-12',
+    title: 'Chính sách đầy đủ hơn và hồ sơ cá nhân',
+    items: [
+      { tag: 'new', text: 'Trang Bảo mật hệ thống: xác thực, phiên đăng nhập, mã hóa, phân quyền dữ liệu và cách báo cáo lỗ hổng.' },
+      { tag: 'new', text: 'Trang Hồ sơ: thêm giới thiệu ngắn, lĩnh vực sáng tạo, màu avatar và mức hoàn thiện hồ sơ.' },
+      { tag: 'new', text: 'Trang Hồ sơ: gợi ý theo lĩnh vực đã chọn, cài đặt mặc định và danh sách tác vụ gần đây kèm tỷ lệ thành công.' },
+      { tag: 'improved', text: 'Điều khoản, Bảo mật, Hoàn tiền và Tiêu chuẩn nội dung AI: chi tiết hơn, có mục lục và bảng tra cứu.' },
+      { tag: 'improved', text: 'Chính sách bảo mật mô tả rõ dữ liệu thu thập, thời hạn lưu trữ và các đối tác xử lý dữ liệu.' },
+    ],
+  },
+  {
     version: 'v5.2',
     date: '2026-11-12',
     title: 'Giao diện mới, tài khoản và sản phẩm',
