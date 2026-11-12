@@ -1,9 +1,17 @@
 import { createBrowserClient } from '@supabase/ssr';
 
-/** Supabase client chạy trong trình duyệt (dùng publishable key, an toàn để lộ). */
+/**
+ * Supabase client chạy trong trình duyệt (dùng publishable key, an toàn để lộ).
+ * Lưu ý: NEXT_PUBLIC_* được nhúng vào code lúc BUILD. Thiếu biến lúc build thì giá trị sẽ rỗng.
+ */
 export function createSupabaseBrowserClient() {
-  return createBrowserClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!
-  );
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  if (!url || !key) {
+    throw new Error(
+      'Thiếu NEXT_PUBLIC_SUPABASE_URL hoặc NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY lúc build. ' +
+        'Kiểm tra tên biến trên Netlify rồi Clear cache and deploy.'
+    );
+  }
+  return createBrowserClient(url, key);
 }

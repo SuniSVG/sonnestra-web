@@ -18,17 +18,23 @@ export default function AuthMenu({ variant = 'desktop', onNavigate }: AuthMenuPr
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    const supabase = createSupabaseBrowserClient();
-
-    supabase.auth.getUser().then(({ data }) => {
-      setEmail(data.user?.email ?? null);
-      setReady(true);
-    });
-
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-      setEmail(session?.user?.email ?? null);
-    });
-    return () => sub.subscription.unsubscribe();
+    // Nếu thiếu cấu hình Supabase, chỉ ẩn phần đăng nhập, KHÔNG làm sập cả trang
+    let unsubscribe: (() => void) | undefined;
+    try {
+      const supabase = createSupabaseBrowserClient();
+      supabase.auth.getUser().then(({ data }) => {
+        setEmail(data.user?.email ?? null);
+        setReady(true);
+      });
+      const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+        setEmail(session?.user?.email ?? null);
+      });
+      unsubscribe = () => sub.subscription.unsubscribe();
+    } catch (err) {
+      console.error('[AuthMenu]', err);
+      setReady(false);
+    }
+    return () => unsubscribe?.();
   }, []);
 
   const signOut = async () => {
