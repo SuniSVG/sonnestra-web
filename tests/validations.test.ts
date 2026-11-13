@@ -1,3 +1,4 @@
+import { check } from './assert.ts';
 import {
   createJobSchema,
   createOrderSchema,
@@ -9,11 +10,11 @@ export function runValidationTests() {
   console.log('\n--- 1. Testing Zod Schemas ---');
 
   // Test 1: createOrderSchema
-  const validOrder = createOrderSchema.safeParse({ packId: 'pack_creator' });
-  console.assert(validOrder.success, 'Valid order packId should succeed');
+  const validOrder = createOrderSchema.safeParse({ packId: 'member_creator' });
+  check(validOrder.success, 'Valid order packId should succeed');
 
   const invalidOrder = createOrderSchema.safeParse({ packId: 'pack_non_existent' });
-  console.assert(!invalidOrder.success, 'Invalid packId should fail validation');
+  check(!invalidOrder.success, 'Invalid packId should fail validation');
   console.log('✓ createOrderSchema passed');
 
   // Test 2: createJobSchema
@@ -23,26 +24,26 @@ export function runValidationTests() {
     aspectRatio: '9:16',
     resolution: '1080p',
     style: 'cinematic',
-    referenceImages: ['https://example.com/img1.png'],
+    referenceImages: ['11111111-2222-3333-4444-555555555555/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.png'],
   });
-  console.assert(validJob.success, 'Valid job schema should succeed');
+  check(validJob.success, 'Valid job schema should succeed');
 
   const shortPromptJob = createJobSchema.safeParse({
     prompt: 'ngắn', // < 10 chars
     duration: '5s',
   });
-  console.assert(!shortPromptJob.success, 'Short prompt (< 10 chars) should fail');
+  check(!shortPromptJob.success, 'Short prompt (< 10 chars) should fail');
 
   const tooManyImages = createJobSchema.safeParse({
     prompt: 'Mô tả video hợp lệ dài hơn 10 ký tự',
     referenceImages: [
-      'https://example.com/1.png',
-      'https://example.com/2.png',
-      'https://example.com/3.png',
-      'https://example.com/4.png', // 4 images > max 3
+      '11111111-2222-3333-4444-555555555555/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeee01.png',
+      '11111111-2222-3333-4444-555555555555/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeee02.png',
+      '11111111-2222-3333-4444-555555555555/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeee03.png',
+      '11111111-2222-3333-4444-555555555555/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeee04.png', // 4 images > max 3
     ],
   });
-  console.assert(!tooManyImages.success, 'More than 3 images should fail');
+  check(!tooManyImages.success, 'More than 3 images should fail');
   console.log('✓ createJobSchema passed');
 
   // Test 3: sepayWebhookSchema
@@ -52,14 +53,14 @@ export function runValidationTests() {
     transferAmount: 260000,
     gateway: 'MBBank',
   });
-  console.assert(validSepay.success, 'Valid SePay webhook payload should pass');
+  check(validSepay.success, 'Valid SePay webhook payload should pass');
 
   const emptyContentSepay = sepayWebhookSchema.safeParse({
     id: 10099,
     content: '',
     transferAmount: 260000,
   });
-  console.assert(!emptyContentSepay.success, 'Empty content should fail');
+  check(!emptyContentSepay.success, 'Empty content should fail');
   console.log('✓ sepayWebhookSchema passed');
 
   // Test 4: adjustCreditsSchema
@@ -68,14 +69,14 @@ export function runValidationTests() {
     delta: 50,
     reason: 'Bù lỗi hệ thống GPU',
   });
-  console.assert(validAdjust.success, 'Valid adjust credit schema should pass');
+  check(validAdjust.success, 'Valid adjust credit schema should pass');
 
   const zeroDeltaAdjust = adjustCreditsSchema.safeParse({
     userId: 'usr_01',
     delta: 0,
     reason: 'Lý do hợp lệ dài hơn 5 ký tự',
   });
-  console.assert(!zeroDeltaAdjust.success, 'Delta of 0 should fail');
+  check(!zeroDeltaAdjust.success, 'Delta of 0 should fail');
   console.log('✓ adjustCreditsSchema passed');
 
   console.log('All Zod Validation tests passed!\n');

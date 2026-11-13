@@ -1,4 +1,4 @@
-import { billingResolution, videoCreditCost, providerLabel, hasFixedResolution, imageCreditCost, imageProviderLabel } from '../config/pricing.ts';
+import { billingResolution, videoCreditCost, providerLabel, hasFixedResolution, imageCreditCost, imageProviderLabel, lookbookGraphCreditCost } from '../config/pricing.ts';
 
 export function runPricingTests() {
   console.log('\n--- 4. Testing Service-aware Pricing ---');
@@ -32,7 +32,8 @@ export function runPricingTests() {
   console.log('✓ Nhãn provider đúng theo dịch vụ');
 
   // Ảnh: giá cố định và nhãn riêng
-  if (imageCreditCost() !== 2) throw new Error('Giá ảnh phải là 2 credit (giá tạm)');
+  if (imageCreditCost() !== 1) throw new Error('Giá ảnh phải là 1 token');
+  if (lookbookGraphCreditCost(4) !== 4) throw new Error('Lookbook 4 ảnh phải là 4 token');
   if (imageProviderLabel() !== 'flux-3-klein') throw new Error('Nhãn provider ảnh không đúng');
   console.log('✓ Ảnh: giá và nhãn provider');
 }

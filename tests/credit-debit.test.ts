@@ -1,3 +1,4 @@
+import { check } from './assert.ts';
 import {
   getUserCreditBalance,
   debitAndCreateJob,
@@ -12,7 +13,7 @@ export async function runCreditDebitTests() {
 
   // 1. Initial balance check
   const initialBalance = await getUserCreditBalance(testUserId);
-  console.assert(initialBalance >= 100, 'Initial balance should be seeded');
+  check(initialBalance >= 100, 'Initial balance should be seeded');
   console.log(`✓ Initial balance for ${testUserId}: ${initialBalance} credits`);
 
   // 2. Successful debit
@@ -24,8 +25,8 @@ export async function runCreditDebitTests() {
     cost
   );
 
-  console.assert(newBalance === initialBalance - cost, 'Balance should decrease by cost');
-  console.assert(job.status === 'queued', 'Job should initially be queued');
+  check(newBalance === initialBalance - cost, 'Balance should decrease by cost');
+  check(job.status === 'queued', 'Job should initially be queued');
   console.log(`✓ Successful debit: deducted ${cost}, new balance: ${newBalance}`);
 
   // 3. Preventing negative balance
@@ -40,19 +41,19 @@ export async function runCreditDebitTests() {
   } catch (err: unknown) {
     threwInsufficient = true;
     const msg = err instanceof Error ? err.message : '';
-    console.assert(msg.includes('INSUFFICIENT_CREDITS'), 'Must throw INSUFFICIENT_CREDITS');
+    check(msg.includes('INSUFFICIENT_CREDITS'), 'Must throw INSUFFICIENT_CREDITS');
   }
-  console.assert(threwInsufficient, 'Should throw error when balance is insufficient');
+  check(threwInsufficient, 'Should throw error when balance is insufficient');
   console.log('✓ Successfully prevented negative balance on insufficient funds');
 
   // 4. Idempotent refund on job failure
   const refund1 = await refundFailedJob(job.id, 'job_failed');
-  console.assert(refund1.success, 'First refund should succeed');
-  console.assert(refund1.newBalance === newBalance + cost, 'Balance should restore cost');
+  check(refund1.success, 'First refund should succeed');
+  check(refund1.newBalance === newBalance + cost, 'Balance should restore cost');
 
   const refund2 = await refundFailedJob(job.id, 'job_failed');
-  console.assert(refund2.success, 'Second refund call should not fail');
-  console.assert(refund2.newBalance === refund1.newBalance, 'Second refund should be idempotent without adding duplicate credits');
+  check(refund2.success, 'Second refund call should not fail');
+  check(refund2.newBalance === refund1.newBalance, 'Second refund should be idempotent without adding duplicate credits');
   console.log('✓ Idempotent refund logic verified');
 
   console.log('All Credit Debit tests passed!\n');

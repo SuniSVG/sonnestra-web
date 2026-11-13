@@ -1,6 +1,7 @@
 import { CREDIT_PACKS } from '@/config/pricing';
 const CREDIT_PACK_IDS = CREDIT_PACKS.map((p) => p.id);
 import { z } from 'zod';
+import { lookGraphSchema } from '@/lib/lookbook-graph';
 
 export const createOrderSchema = z.object({
   // Lấy danh sách gói từ config để checkout và server luôn khớp nhau
@@ -29,15 +30,20 @@ export const REFERENCE_BUCKET = 'reference-images';
 export const REFERENCE_PATH_RE = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(png|jpg|webp)$/;
 
 export const lookbookSchema = z.object({
+  /** Form cũ: danh sách bộ đồ. Bỏ trống khi gửi graph. */
   outfits: z
     .array(z.string().trim().min(3, 'Mỗi bộ đồ tối thiểu 3 ký tự').max(200, 'Mỗi bộ đồ tối đa 200 ký tự'))
-    .min(1, 'Cần ít nhất 1 bộ đồ')
-    .max(12, 'Tối đa 12 bộ đồ mỗi lookbook'),
+    .max(12, 'Tối đa 12 bộ đồ mỗi lookbook')
+    .optional(),
+  /** Graph đầy đủ từ canvas mới. Ưu tiên hơn outfits. */
+  graph: lookGraphSchema.optional(),
   faces: z
     .array(z.string().regex(REFERENCE_PATH_RE, 'Đường dẫn ảnh khuôn mặt không hợp lệ'))
     .min(1, 'Cần ít nhất 1 ảnh khuôn mặt')
     .max(3, 'Tối đa 3 ảnh khuôn mặt'),
   aspectRatio: z.enum(['16:9', '9:16', '1:1']).default('9:16'),
+}).refine((v) => v.graph || (v.outfits && v.outfits.length > 0), {
+  message: 'Cần ít nhất 1 bộ đồ hoặc một graph lookbook',
 });
 
 export const createJobSchema = z.object({

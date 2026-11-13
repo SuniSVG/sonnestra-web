@@ -2,19 +2,32 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import type { LucideIcon } from 'lucide-react';
-import { User, Shirt, SlidersHorizontal, Wand2, Plus, Minus, X, Maximize2 } from 'lucide-react';
+import {
+  User, Shirt, SlidersHorizontal, Wand2, Plus, Minus, X, Maximize2,
+  LayoutGrid, Layers, Sparkles, Download, ChevronDown, Check, AlertTriangle, Loader2, ImagePlus,
+} from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import AuthGate from '@/components/AuthGate';
 import { createSupabaseBrowserClient } from '@/lib/supabase/browser';
 import { REFERENCE_BUCKET } from '@/lib/validations/api';
-import { lookbookCreditCost } from '@/config/pricing';
+import { lookbookGraphCreditCost } from '@/config/pricing';
+import { countLookGenerations, LOOKBOOK_MAX_GENERATIONS, type LookGraphInput } from '@/lib/lookbook-graph';
 
 /* ───────────────────────── Kiểu dữ liệu ───────────────────────── */
 
-type Kind = 'faces' | 'outfit' | 'settings' | 'generator';
+type Kind = 'faces' | 'char' | 'face' | 'outfit' | 'settings' | 'generator';
+type CanvasKind = Exclude<Kind, 'generator'>;
 type Ratio = '9:16' | '16:9' | '1:1';
 type RunStatus = 'idle' | 'uploading' | 'queued' | 'running' | 'done' | 'failed';
-type Item = { id: string; outfit: string | null; url: string | null; error: string | null };
+type Item = {
+  id: string;
+  nodeId: string | null;
+  kind: string | null;
+  outfit: string | null;
+  url: string | null;
+  error: string | null;
+  skipped: boolean;
+};
 
 type FlowNode = {
   id: string;
@@ -25,6 +38,8 @@ type FlowNode = {
   files?: File[];
   previews?: string[];
   aspect?: Ratio;
+  views?: 'front-side' | 'front-back-side';
+  grid?: 4 | 6 | 9;
 };
 
 type Drag =
@@ -40,56 +55,40 @@ const MAX_FACES = 3;
 const MAX_BYTES = 10 * 1024 * 1024;
 const MIMES = ['image/png', 'image/jpeg', 'image/webp'];
 const MIN_OUTFIT_CHARS = 3;
-const STORAGE_KEY = 'sonnestra-lookbook-canvas-v1';
+const STORAGE_KEY = 'sonnestra-lookbook-canvas-v2';
 
 const NODE_W = 260;
-const GEN_W = 380;
-/** Vị trí chấm đầu ra, tính từ đỉnh node */
-const OUT_Y = 20;
-/** Vị trí chấm đầu vào của node Lookbook, tính từ đỉnh node (mỗi hàng 36px) */
-const IN_Y: Record<Exclude<Kind, 'generator'>, number> = { faces: 58, outfit: 94, settings: 130 };
+const GEN_W = 400;
+const OUT_Y = 22;
+/** Vị trí chấm đầu vào của node Lookbook, tính từ đỉnh node (mỗi hàng 36px, sau thanh tiêu đề 40px) */
+const IN_Y: Record<CanvasKind, number> = { faces: 58, char: 94, face: 130, outfit: 166, settings: 202 };
 
-const KIND_COLOR: Record<Kind, string> = {
-  faces: '#FF9F1C',
-  outfit: '#38BDF8',
-  settings: '#A78BFA',
-  generator: '#34D399',
+const KIND_META: Record<Kind, { color: string; label: string; icon: LucideIcon }> = {
+  faces: { color: '#FF9F1C', label: 'Ảnh khuôn mặt', icon: User },
+  char: { color: '#2DD4BF', label: 'Bảng nhân vật', icon: Layers },
+  face: { color: '#F472B6', label: 'Bảng góc mặt', icon: LayoutGrid },
+  outfit: { color: '#38BDF8', label: 'Trang phục (flat-lay)', icon: Shirt },
+  settings: { color: '#A78BFA', label: 'Cấu hình', icon: SlidersHorizontal },
+  generator: { color: '#34D399', label: 'Lookbook', icon: Wand2 },
 };
 
 const ZOOM_MIN = 0.4;
 const ZOOM_MAX = 1.6;
-const DEFAULT_VIEW = { x: 40, y: 40, z: 0.85 };
+const DEFAULT_VIEW = { x: 40, y: 30, z: 0.8 };
 
 const RATIO_LABEL: Record<Ratio, string> = { '9:16': '9:16 · dọc', '1:1': '1:1 · vuông', '16:9': '16:9 · ngang' };
-const STATUS_LABEL: Record<RunStatus, string> = {
-  idle: 'Sẵn sàng',
-  uploading: 'Đang tải ảnh',
-  queued: 'Đang chờ',
-  running: 'Đang tạo',
-  done: 'Hoàn tất',
-  failed: 'Lỗi',
-};
+const STEPS = ['Tải ảnh', 'Xếp hàng', 'Tạo ảnh', 'Hoàn tất'] as const;
 
 const INITIAL_NODES: FlowNode[] = [
-  { id: GEN_ID, kind: 'generator', x: 440, y: 60 },
-  { id: 'faces', kind: 'faces', x: 60, y: 60, files: [], previews: [] },
-  { id: 'settings', kind: 'settings', x: 60, y: 330, aspect: '9:16' },
-  {
-    id: 'outfit-1',
-    kind: 'outfit',
-    x: 60,
-    y: 500,
-    outfit: 'cream tweed blazer with pearl buttons, A-line skirt, Mary Jane shoes',
-  },
-  {
-    id: 'outfit-2',
-    kind: 'outfit',
-    x: 60,
-    y: 700,
-    outfit: 'black cropped jacket, wide-leg silver denim, black boots',
-  },
+  { id: GEN_ID, kind: 'generator', x: 700, y: 60 },
+  { id: 'faces', kind: 'faces', x: 40, y: 60, files: [], previews: [] },
+  { id: 'char-1', kind: 'char', x: 40, y: 300, views: 'front-side' },
+  { id: 'face-1', kind: 'face', x: 40, y: 540, grid: 6 },
+  { id: 'settings', kind: 'settings', x: 40, y: 780, aspect: '9:16' },
+  { id: 'outfit-1', kind: 'outfit', x: 340, y: 60, outfit: 'cream tweed blazer with pearl buttons, A-line skirt, Mary Jane shoes' },
+  { id: 'outfit-2', kind: 'outfit', x: 340, y: 300, outfit: 'black cropped jacket, wide-leg silver denim, black boots' },
 ];
-const INITIAL_LINKS = ['faces', 'settings', 'outfit-1', 'outfit-2'];
+const INITIAL_LINKS = ['faces', 'char-1', 'face-1', 'settings', 'outfit-1', 'outfit-2'];
 
 /* ───────────────────────── Tiện ích ───────────────────────── */
 
@@ -121,10 +120,9 @@ function LookbookCanvas() {
   const rootRef = useRef<HTMLDivElement>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const dragRef = useRef<Drag | null>(null);
-  const idSeq = useRef(3);
+  const idSeq = useRef(10);
 
   const [nodes, setNodes] = useState<FlowNode[]>(INITIAL_NODES);
-  /** Các node đang được nối vào Lookbook (theo id nguồn) */
   const [links, setLinks] = useState<string[]>(INITIAL_LINKS);
   const [view, setView] = useState(DEFAULT_VIEW);
   const [pending, setPending] = useState<{ from: string; x: number; y: number } | null>(null);
@@ -135,26 +133,28 @@ function LookbookCanvas() {
   const [message, setMessage] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [hydrated, setHydrated] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [preview, setPreview] = useState<Item | null>(null);
 
   const busy = status === 'uploading' || status === 'queued' || status === 'running';
 
   useEffect(() => () => { if (pollRef.current) clearInterval(pollRef.current); }, []);
 
-
   useEffect(() => {
     if (!hydrated) return;
     try {
-      const slim = nodes.map(({ id, kind, x, y, outfit, aspect }) => ({ id, kind, x, y, outfit, aspect }));
+      const slim = nodes.map(({ id, kind, x, y, outfit, aspect, views, grid }) => ({ id, kind, x, y, outfit, aspect, views, grid }));
       localStorage.setItem(STORAGE_KEY, JSON.stringify({ nodes: slim, links, view, jobId }));
     } catch {
       /* bộ nhớ đầy hoặc bị chặn: bỏ qua */
     }
   }, [nodes, links, view, jobId, hydrated]);
 
-  // Phím tắt: Delete/Backspace xóa node đang chọn, Ctrl/⌘+Enter chạy lookbook
+  // Phím tắt: Delete/Backspace xóa node đang chọn, Ctrl/⌘+Enter chạy lookbook, Esc đóng xem ảnh
   const keyActions = useRef<{ del: () => void; run: () => void }>({ del: () => {}, run: () => {} });
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { setPreview(null); setMenuOpen(false); return; }
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
         e.preventDefault();
         keyActions.current.run();
@@ -170,23 +170,39 @@ function LookbookCanvas() {
 
   /* ── Suy ra cấu hình từ các node đã nối ── */
   const genNode = nodes.find((n) => n.id === GEN_ID)!;
-  const linked = links
-    .map((id) => nodes.find((n) => n.id === id))
-    .filter((n): n is FlowNode => Boolean(n));
+  const linked = links.map((id) => nodes.find((n) => n.id === id)).filter((n): n is FlowNode => Boolean(n));
   const facesNode = linked.find((n) => n.kind === 'faces');
   const settingsNode = linked.find((n) => n.kind === 'settings');
-  const outfitNodes = linked
-    .filter((n) => n.kind === 'outfit')
-    .sort((a, b) => a.y - b.y || a.x - b.x);
-  const outfits = outfitNodes
-    .map((n) => (n.outfit ?? '').trim())
-    .filter((s) => s.length >= MIN_OUTFIT_CHARS);
+  const charNodes = linked.filter((n) => n.kind === 'char');
+  const faceNodes = linked.filter((n) => n.kind === 'face');
+  const outfitNodes = linked.filter((n) => n.kind === 'outfit').sort((a, b) => a.y - b.y || a.x - b.x);
+  const outfits = outfitNodes.map((n) => (n.outfit ?? '').trim()).filter((s) => s.length >= MIN_OUTFIT_CHARS);
   const aspect: Ratio = settingsNode?.aspect ?? '9:16';
   const allOutfitNodes = nodes.filter((n) => n.kind === 'outfit');
   const outfitCount = allOutfitNodes.length;
-  const hasFaces = nodes.some((n) => n.kind === 'faces');
-  const hasSettings = nodes.some((n) => n.kind === 'settings');
-  const cost = outfits.length > 0 ? lookbookCreditCost(outfits.length) : 0;
+
+  /** Graph gửi lên worker. Mỗi node trong canvas tương ứng một node graph. */
+  const graph: LookGraphInput | null = (() => {
+    if (outfits.length === 0) return null;
+    const gnodes: LookGraphInput['nodes'] = [];
+    const cIds = charNodes.map((n, i) => {
+      const id = `char-${i + 1}`;
+      gnodes.push({ id, type: 'char_sheet', inputs: [], params: { views: n.views ?? 'front-side' } });
+      return id;
+    });
+    const fIds = faceNodes.map((n, i) => {
+      const id = `face-${i + 1}`;
+      gnodes.push({ id, type: 'face_sheet', inputs: [], params: { grid: n.grid ?? 6, expression: 'neutral' } });
+      return id;
+    });
+    gnodes.push({ id: 'flat', type: 'flatlay', inputs: [], params: { outfits, background: 'white' } });
+    gnodes.push({ id: 'look', type: 'tryon', inputs: [...cIds, ...fIds, 'flat'], params: {} });
+    return { version: 1, nodes: gnodes };
+  })();
+
+  const generations = graph ? countLookGenerations(graph) : 0;
+  const cost = generations > 0 ? lookbookGraphCreditCost(generations) : 0;
+  const tooMany = generations > LOOKBOOK_MAX_GENERATIONS;
 
   /* ── Chuyển đổi tọa độ & zoom ── */
 
@@ -209,7 +225,7 @@ function LookbookCanvas() {
     const minX = Math.min(...nodes.map((n) => n.x));
     const minY = Math.min(...nodes.map((n) => n.y));
     const maxX = Math.max(...nodes.map((n) => n.x + (n.kind === 'generator' ? GEN_W : NODE_W)));
-    const maxY = Math.max(...nodes.map((n) => n.y + 320));
+    const maxY = Math.max(...nodes.map((n) => n.y + 260));
     const bw = maxX - minX + 80;
     const bh = maxY - minY + 80;
     const z = clamp(Math.min(el.clientWidth / bw, el.clientHeight / bh, 1), ZOOM_MIN, ZOOM_MAX);
@@ -231,7 +247,7 @@ function LookbookCanvas() {
     const el = rootRef.current;
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
-      if ((e.target as Element).closest('textarea')) return;
+      if ((e.target as Element).closest('textarea,[data-scroll]')) return;
       e.preventDefault();
       const r = el.getBoundingClientRect();
       zoomAt(e.clientX - r.left, e.clientY - r.top, e.deltaY < 0 ? 1.1 : 0.9);
@@ -246,6 +262,7 @@ function LookbookCanvas() {
     if (e.button !== 0) return;
     if ((e.target as Element).closest('[data-node-id],[data-ui]')) return;
     setSelected(null);
+    setMenuOpen(false);
     dragRef.current = { kind: 'pan', sx: e.clientX, sy: e.clientY, ox: view.x, oy: view.y };
     rootRef.current?.setPointerCapture(e.pointerId);
   };
@@ -313,16 +330,22 @@ function LookbookCanvas() {
     removeLink(n.id);
   };
 
-  const addNode = (kind: Exclude<Kind, 'generator'>) => {
+  const addNode = (kind: CanvasKind) => {
     const id = `${kind}-${idSeq.current++}`;
     setNodes((prev) => {
-      const lowest = Math.max(...prev.filter((n) => n.kind !== 'generator').map((n) => n.y));
-      const y = lowest + 200;
-      if (kind === 'outfit') return [...prev, { id, kind, x: 60, y, outfit: '' }];
-      if (kind === 'faces') return [...prev, { id, kind, x: 60, y, files: [], previews: [] }];
-      return [...prev, { id, kind, x: 60, y, aspect: '9:16' }];
+      const lowest = Math.max(...prev.filter((n) => n.kind !== 'generator').map((n) => n.y), 0);
+      if (kind === 'outfit') {
+        const col = prev.filter((n) => n.kind === 'outfit').length;
+        return [...prev, { id, kind, x: 340, y: 60 + (col % 4) * 240, outfit: '' }];
+      }
+      const y = lowest + 240;
+      if (kind === 'faces') return [...prev, { id, kind, x: 40, y, files: [], previews: [] }];
+      if (kind === 'char') return [...prev, { id, kind, x: 40, y, views: 'front-side' }];
+      if (kind === 'face') return [...prev, { id, kind, x: 40, y, grid: 6 }];
+      return [...prev, { id, kind, x: 40, y, aspect: '9:16' }];
     });
     setLinks((prev) => [...prev, id]);
+    setMenuOpen(false);
   };
 
   const pickFaces = (list: FileList | null, id: string) => {
@@ -356,7 +379,7 @@ function LookbookCanvas() {
       setItems(data.items || []);
       if (data.status === 'done' || data.status === 'failed' || data.status === 'refunded') {
         setStatus(data.status === 'done' ? 'done' : 'failed');
-        setMessage(data.status === 'failed' ? (data.error || 'Lookbook lỗi, credit đã được hoàn.') : null);
+        setMessage(data.status === 'failed' ? (data.error || 'Lookbook lỗi, token đã được hoàn.') : null);
         if (pollRef.current) clearInterval(pollRef.current);
       } else {
         setStatus(data.status === 'running' ? 'running' : 'queued');
@@ -399,8 +422,10 @@ function LookbookCanvas() {
     if (!facesNode) { setMessage('Nối node "Ảnh khuôn mặt" vào Lookbook.'); return; }
     const files = facesNode.files ?? [];
     if (files.length < 1) { setMessage('Thêm ít nhất 1 ảnh khuôn mặt.'); return; }
-    if (outfits.length < 1) { setMessage('Nối ít nhất 1 node "Bộ đồ" có nội dung.'); return; }
+    if (outfits.length < 1) { setMessage('Nối ít nhất 1 node "Trang phục" có nội dung.'); return; }
     if (outfits.length > MAX_LOOKS) { setMessage(`Tối đa ${MAX_LOOKS} bộ đồ mỗi lookbook.`); return; }
+    if (!graph) return;
+    if (tooMany) { setMessage(`Tối đa ${LOOKBOOK_MAX_GENERATIONS} ảnh mỗi lookbook. Giảm bớt bảng hoặc bộ đồ.`); return; }
 
     try {
       setStatus('uploading');
@@ -430,7 +455,7 @@ function LookbookCanvas() {
           kind: 'image',
           prompt: `Lookbook ${outfits.length} bộ đồ`,
           aspectRatio: aspect,
-          lookbook: { outfits, faces: paths, aspectRatio: aspect },
+          lookbook: { graph, faces: paths, aspectRatio: aspect },
         }),
       });
       const data = await res.json();
@@ -457,22 +482,33 @@ function LookbookCanvas() {
   /* ── Vẽ đường nối ── */
 
   const sourceOf = (n: FlowNode) => ({ x: n.x + NODE_W, y: n.y + OUT_Y });
-  const genInput = (kind: Exclude<Kind, 'generator'>) => ({ x: genNode.x, y: genNode.y + IN_Y[kind] });
+  const genInput = (kind: CanvasKind) => ({ x: genNode.x, y: genNode.y + IN_Y[kind] });
 
   const edges = linked.map((n) => {
     const s = sourceOf(n);
-    const t = genInput(n.kind as Exclude<Kind, 'generator'>);
+    const t = genInput(n.kind as CanvasKind);
     return { id: n.id, kind: n.kind, d: edgePath(s.x, s.y, t.x, t.y) };
   });
 
-  const pendingPath = pending
-    ? edgePath(
-        sourceOf(nodes.find((n) => n.id === pending.from)!).x,
-        sourceOf(nodes.find((n) => n.id === pending.from)!).y,
-        pending.x,
-        pending.y,
-      )
+  const pendingNode = pending ? nodes.find((n) => n.id === pending.from) : null;
+  const pendingPath = pending && pendingNode
+    ? edgePath(sourceOf(pendingNode).x, sourceOf(pendingNode).y, pending.x, pending.y)
     : null;
+
+  /* ── Tiến độ ── */
+
+  const doneCount = items.filter((i) => i.url || i.error || i.skipped).length;
+  const expected = generations || items.length;
+  const stepIndex =
+    status === 'uploading' ? 0 : status === 'queued' ? 1 : status === 'running' ? 2 : status === 'done' || status === 'failed' ? 3 : -1;
+
+  const menuItems: Array<{ kind: CanvasKind; disabled: boolean; hint: string }> = [
+    { kind: 'faces', disabled: nodes.some((n) => n.kind === 'faces'), hint: 'Ảnh gốc, 1–3 ảnh' },
+    { kind: 'char', disabled: false, hint: 'Bảng toàn thân nhiều góc' },
+    { kind: 'face', disabled: false, hint: 'Lưới chân dung nhiều góc' },
+    { kind: 'outfit', disabled: outfitCount >= MAX_LOOKS, hint: 'Mỗi dòng 1 bộ đồ' },
+    { kind: 'settings', disabled: nodes.some((n) => n.kind === 'settings'), hint: 'Tỉ lệ khung' },
+  ];
 
   /* ── Giao diện ── */
 
@@ -483,33 +519,65 @@ function LookbookCanvas() {
       onPointerMove={onRootPointerMove}
       onPointerUp={onRootPointerUp}
       onPointerCancel={onRootPointerUp}
-      className="relative h-[calc(100vh-68px)] min-h-[600px] overflow-hidden bg-[#0B1220] text-[#F8FAFC] touch-none select-none"
+      className="relative h-[calc(100vh-68px)] min-h-[640px] overflow-hidden text-[#F8FAFC] touch-none select-none"
+      style={{
+        background:
+          'radial-gradient(circle at 1px 1px, rgba(148,163,184,0.12) 1px, transparent 0) 0 0 / 24px 24px, #0A1020',
+      }}
     >
       {/* Thanh công cụ */}
-      <div data-ui className="absolute top-3 left-3 right-3 z-10 flex flex-wrap items-center gap-2">
-        <h1 className="text-sm font-bold mr-2 px-3 py-1.5 rounded-full bg-[#121B2E] border border-[#26324D]">
-          Lookbook · Canvas
-        </h1>
+      <div data-ui className="absolute top-3 left-3 right-3 z-20 flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#111A2D]/90 backdrop-blur border border-[#26324D]">
+          <Sparkles className="w-4 h-4 text-[#34D399]" />
+          <h1 className="text-sm font-bold">Lookbook</h1>
+          <span className="text-[11px] text-[#64748B]">· canvas</span>
+        </div>
+
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setMenuOpen((v) => !v)}
+            disabled={busy}
+            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium bg-[#111A2D]/90 backdrop-blur border border-[#26324D] hover:border-[#34D399] hover:bg-[#162238] transition disabled:opacity-40"
+          >
+            <Plus className="w-3.5 h-3.5" /> Thêm node <ChevronDown className="w-3.5 h-3.5 opacity-70" />
+          </button>
+          {menuOpen && (
+            <div className="absolute top-full mt-2 left-0 w-64 rounded-xl bg-[#111A2D] border border-[#26324D] shadow-2xl shadow-black/60 p-1.5 z-30">
+              {menuItems.map((m) => {
+                const meta = KIND_META[m.kind];
+                const Icon = meta.icon;
+                return (
+                  <button
+                    key={m.kind}
+                    type="button"
+                    disabled={m.disabled}
+                    onClick={() => addNode(m.kind)}
+                    className="w-full flex items-center gap-3 px-2.5 py-2 rounded-lg text-left hover:bg-[#1A2540] disabled:opacity-35 disabled:hover:bg-transparent"
+                  >
+                    <span className="grid place-items-center w-7 h-7 rounded-md" style={{ background: `${meta.color}22`, color: meta.color }}>
+                      <Icon className="w-4 h-4" />
+                    </span>
+                    <span className="flex-1">
+                      <span className="block text-xs font-semibold">{meta.label}</span>
+                      <span className="block text-[11px] text-[#64748B]">{m.hint}</span>
+                    </span>
+                    {m.disabled && <Check className="w-3.5 h-3.5 text-[#64748B]" />}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
         <button
           type="button"
-          onClick={() => addNode('outfit')}
-          disabled={busy || outfitCount >= MAX_LOOKS}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs bg-[#121B2E] border border-[#26324D] hover:bg-[#1A2540] disabled:opacity-40"
+          onClick={() => { setNodes(INITIAL_NODES); setLinks(INITIAL_LINKS); setView(DEFAULT_VIEW); setMessage(null); }}
+          disabled={busy}
+          className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs bg-[#111A2D]/90 backdrop-blur border border-[#26324D] hover:bg-[#162238] transition disabled:opacity-40"
         >
-          <Plus className="w-3.5 h-3.5" /> Bộ đồ ({outfitCount}/{MAX_LOOKS})
+          <ImagePlus className="w-3.5 h-3.5" /> Mẫu mặc định
         </button>
-        {!hasFaces && (
-          <button type="button" onClick={() => addNode('faces')} disabled={busy}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs bg-[#121B2E] border border-[#26324D] hover:bg-[#1A2540] disabled:opacity-40">
-            <Plus className="w-3.5 h-3.5" /> Ảnh khuôn mặt
-          </button>
-        )}
-        {!hasSettings && (
-          <button type="button" onClick={() => addNode('settings')} disabled={busy}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs bg-[#121B2E] border border-[#26324D] hover:bg-[#1A2540] disabled:opacity-40">
-            <Plus className="w-3.5 h-3.5" /> Cấu hình
-          </button>
-        )}
       </div>
 
       {/* Lớp nội dung có zoom/pan */}
@@ -520,7 +588,7 @@ function LookbookCanvas() {
         <svg className="absolute left-0 top-0 overflow-visible" width={1} height={1}>
           {edges.map((e) => (
             <g key={e.id}>
-              <path d={e.d} fill="none" stroke={KIND_COLOR[e.kind]} strokeWidth={2} pointerEvents="none" opacity={0.85} />
+              <path d={e.d} fill="none" stroke={KIND_META[e.kind].color} strokeWidth={2.5} strokeLinecap="round" pointerEvents="none" opacity={0.9} />
               <path
                 data-ui
                 d={e.d}
@@ -546,47 +614,106 @@ function LookbookCanvas() {
               <NodeShell
                 key={n.id}
                 node={n}
-                width={NODE_W}
                 title="Ảnh khuôn mặt"
-                icon={User}
                 selected={selected === n.id}
                 onHeaderDown={(e) => startNodeDrag(e, n)}
                 onOutDown={(e) => startConnect(e, n.id)}
                 onDelete={busy ? undefined : () => removeNode(n)}
               >
                 <div className="p-3">
-                  <input
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp"
-                    multiple
-                    disabled={busy}
-                    onChange={(e) => pickFaces(e.target.files, n.id)}
-                    className="block w-full text-xs select-text file:mr-3 file:rounded-md file:border-0 file:bg-[#1A2540] file:px-3 file:py-1.5 file:text-[#F8FAFC]"
-                  />
-                  <p className="text-[11px] text-[#94A3B8] mt-1.5">
-                    1–3 ảnh, ảnh rõ nhất đặt đầu. Tối đa 10MB mỗi ảnh.
-                  </p>
+                  <label className={`flex flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-[#334155] py-4 text-center ${busy ? 'opacity-50' : 'hover:border-[#FF9F1C] cursor-pointer'}`}>
+                    <ImagePlus className="w-5 h-5 text-[#FF9F1C]" />
+                    <span className="text-xs text-[#CBD5E1]">Chọn 1–3 ảnh khuôn mặt</span>
+                    <span className="text-[10px] text-[#64748B]">PNG, JPEG, WebP · tối đa 10MB</span>
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      multiple
+                      disabled={busy}
+                      onChange={(e) => pickFaces(e.target.files, n.id)}
+                      className="sr-only"
+                    />
+                  </label>
                   {(n.previews ?? []).length > 0 && (
-                    <div className="grid grid-cols-3 gap-1.5 mt-2">
-                      {(n.previews ?? []).map((src) => (
+                    <div className="grid grid-cols-3 gap-1.5 mt-2.5">
+                      {(n.previews ?? []).map((src, i) => (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img key={src} src={src} alt="" className="aspect-square w-full object-cover rounded-md" />
+                        <img key={src} src={src} alt={`Khuôn mặt ${i + 1}`} className="aspect-square w-full object-cover rounded-md ring-1 ring-[#26324D]" />
                       ))}
                     </div>
                   )}
+                  <p className="text-[10px] text-[#64748B] mt-2">Ảnh rõ nhất đặt đầu tiên.</p>
+                </div>
+              </NodeShell>
+            );
+          }
+
+          if (n.kind === 'char') {
+            return (
+              <NodeShell
+                key={n.id}
+                node={n}
+                title="Bảng nhân vật"
+                selected={selected === n.id}
+                onHeaderDown={(e) => startNodeDrag(e, n)}
+                onOutDown={(e) => startConnect(e, n.id)}
+                onDelete={busy ? undefined : () => removeNode(n)}
+              >
+                <div className="p-3 space-y-2">
+                  <Caption>Góc hiển thị</Caption>
+                  <Segmented
+                    disabled={busy}
+                    value={n.views ?? 'front-side'}
+                    onChange={(v) => patchNode(n.id, { views: v as FlowNode['views'] })}
+                    options={[
+                      { value: 'front-side', label: 'Trước + bên' },
+                      { value: 'front-back-side', label: 'Trước + sau + bên' },
+                    ]}
+                    color={KIND_META.char.color}
+                  />
+                  <p className="text-[10px] text-[#64748B]">Toàn thân, nền trắng. Dùng làm danh tính cho mọi look.</p>
+                </div>
+              </NodeShell>
+            );
+          }
+
+          if (n.kind === 'face') {
+            return (
+              <NodeShell
+                key={n.id}
+                node={n}
+                title="Bảng góc mặt"
+                selected={selected === n.id}
+                onHeaderDown={(e) => startNodeDrag(e, n)}
+                onOutDown={(e) => startConnect(e, n.id)}
+                onDelete={busy ? undefined : () => removeNode(n)}
+              >
+                <div className="p-3 space-y-2">
+                  <Caption>Số ô trong lưới</Caption>
+                  <Segmented
+                    disabled={busy}
+                    value={String(n.grid ?? 6)}
+                    onChange={(v) => patchNode(n.id, { grid: Number(v) as 4 | 6 | 9 })}
+                    options={[
+                      { value: '4', label: '4 ô' },
+                      { value: '6', label: '6 ô' },
+                      { value: '9', label: '9 ô' },
+                    ]}
+                    color={KIND_META.face.color}
+                  />
+                  <p className="text-[10px] text-[#64748B]">Chân dung cận mặt nhiều góc, giữ cùng khuôn mặt.</p>
                 </div>
               </NodeShell>
             );
           }
 
           if (n.kind === 'outfit') {
+            const idx = allOutfitNodes.findIndex((o) => o.id === n.id) + 1;
             return (
               <NodeShell
                 key={n.id}
                 node={n}
-                width={NODE_W}
-                title={`Bộ đồ ${allOutfitNodes.findIndex((o) => o.id === n.id) + 1}`}
-                icon={Shirt}
+                title={`Trang phục ${idx}`}
                 selected={selected === n.id}
                 onHeaderDown={(e) => startNodeDrag(e, n)}
                 onOutDown={(e) => startConnect(e, n.id)}
@@ -599,10 +726,10 @@ function LookbookCanvas() {
                     disabled={busy}
                     onChange={(e) => patchNode(n.id, { outfit: e.target.value })}
                     placeholder="cream tweed blazer, A-line skirt, Mary Jane shoes"
-                    className="w-full h-24 resize-none select-text rounded-md bg-[#0B1220] border border-[#26324D] p-2 text-xs focus:outline-none focus:border-[#38BDF8]"
+                    className="w-full h-24 resize-none select-text rounded-lg bg-[#0A1020] border border-[#26324D] p-2.5 text-xs leading-relaxed placeholder:text-[#475569] focus:outline-none focus:border-[#38BDF8] focus:ring-2 focus:ring-[#38BDF8]/20"
                   />
-                  <div className="flex justify-between text-[11px] text-[#94A3B8] mt-1">
-                    <span>Tiếng Anh càng cụ thể càng tốt</span>
+                  <div className="flex justify-between text-[10px] text-[#64748B] mt-1.5">
+                    <span>Tiếng Anh, cụ thể càng tốt</span>
                     <span>{(n.outfit ?? '').length}/200</span>
                   </div>
                 </div>
@@ -615,125 +742,113 @@ function LookbookCanvas() {
               <NodeShell
                 key={n.id}
                 node={n}
-                width={NODE_W}
                 title="Cấu hình"
-                icon={SlidersHorizontal}
                 selected={selected === n.id}
                 onHeaderDown={(e) => startNodeDrag(e, n)}
                 onOutDown={(e) => startConnect(e, n.id)}
                 onDelete={busy ? undefined : () => removeNode(n)}
               >
-                <div className="p-3">
-                  <p className="text-[11px] text-[#94A3B8] mb-1.5">Tỉ lệ khung</p>
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {(Object.keys(RATIO_LABEL) as Ratio[]).map((r) => (
-                      <button
-                        key={r}
-                        type="button"
-                        disabled={busy}
-                        onClick={() => patchNode(n.id, { aspect: r })}
-                        className={`py-2 rounded-md text-xs border transition-colors ${
-                          (n.aspect ?? '9:16') === r
-                            ? 'border-[#A78BFA] bg-[#A78BFA]/15 text-[#F8FAFC]'
-                            : 'border-[#26324D] text-[#94A3B8] hover:text-[#F8FAFC]'
-                        }`}
-                      >
-                        {r}
-                      </button>
-                    ))}
-                  </div>
-                  <p className="text-[11px] text-[#94A3B8] mt-1.5">{RATIO_LABEL[n.aspect ?? '9:16']}</p>
+                <div className="p-3 space-y-2">
+                  <Caption>Tỉ lệ khung</Caption>
+                  <Segmented
+                    disabled={busy}
+                    value={n.aspect ?? '9:16'}
+                    onChange={(v) => patchNode(n.id, { aspect: v as Ratio })}
+                    options={(Object.keys(RATIO_LABEL) as Ratio[]).map((r) => ({ value: r, label: r }))}
+                    color={KIND_META.settings.color}
+                  />
+                  <p className="text-[10px] text-[#64748B]">{RATIO_LABEL[n.aspect ?? '9:16']}</p>
                 </div>
               </NodeShell>
             );
           }
 
           // Node Lookbook (đích của mọi đường nối)
-          const rows: Array<{ kind: Exclude<Kind, 'generator'>; label: string; ok: boolean; detail: string }> = [
-            {
-              kind: 'faces',
-              label: 'Ảnh khuôn mặt',
-              ok: Boolean(facesNode && (facesNode.files ?? []).length > 0),
-              detail: facesNode ? `${facesNode.files?.length ?? 0} ảnh` : 'Chưa nối',
-            },
-            {
-              kind: 'outfit',
-              label: 'Bộ đồ',
-              ok: outfits.length > 0,
-              detail: `${outfits.length} bộ`,
-            },
-            {
-              kind: 'settings',
-              label: 'Tỉ lệ',
-              ok: true,
-              detail: settingsNode ? RATIO_LABEL[aspect] : `${RATIO_LABEL[aspect]} (mặc định)`,
-            },
+          const rows: Array<{ kind: CanvasKind; label: string; ok: boolean; detail: string }> = [
+            { kind: 'faces', label: 'Ảnh khuôn mặt', ok: Boolean(facesNode && (facesNode.files ?? []).length > 0), detail: facesNode ? `${facesNode.files?.length ?? 0} ảnh` : 'Chưa nối' },
+            { kind: 'char', label: 'Bảng nhân vật', ok: charNodes.length > 0, detail: charNodes.length ? `${charNodes.length} bảng` : 'Tuỳ chọn' },
+            { kind: 'face', label: 'Bảng góc mặt', ok: faceNodes.length > 0, detail: faceNodes.length ? `${faceNodes.length} bảng` : 'Tuỳ chọn' },
+            { kind: 'outfit', label: 'Trang phục', ok: outfits.length > 0, detail: `${outfits.length} bộ` },
+            { kind: 'settings', label: 'Tỉ lệ', ok: true, detail: settingsNode ? RATIO_LABEL[aspect] : `${RATIO_LABEL[aspect]} (mặc định)` },
           ];
 
           return (
             <div
               key={n.id}
               data-node-id={n.id}
-              className={`absolute rounded-xl border-2 bg-[#121B2E] shadow-2xl shadow-black/50 ${selected === n.id ? "ring-2 ring-white/40" : ""}`}
-              style={{ left: n.x, top: n.y, width: GEN_W, borderColor: KIND_COLOR.generator }}
+              className={`absolute rounded-2xl bg-[#111A2D] shadow-2xl shadow-black/60 border transition-shadow ${selected === n.id ? 'ring-2 ring-[#34D399]/50' : ''}`}
+              style={{ left: n.x, top: n.y, width: GEN_W, borderColor: `${KIND_META.generator.color}66` }}
             >
               <div
                 onPointerDown={(e) => startNodeDrag(e, n)}
-                className="h-10 flex items-center gap-2 px-3 rounded-t-[10px] bg-[#0E1729] border-b border-[#26324D] cursor-grab active:cursor-grabbing"
+                className="h-10 flex items-center gap-2.5 px-3.5 rounded-t-2xl bg-gradient-to-r from-[#0F2A24] to-[#111A2D] border-b border-[#26324D] cursor-grab active:cursor-grabbing"
               >
-                <Wand2 className="w-4 h-4" style={{ color: KIND_COLOR.generator }} />
+                <span className="grid place-items-center w-6 h-6 rounded-md" style={{ background: `${KIND_META.generator.color}26`, color: KIND_META.generator.color }}>
+                  <Wand2 className="w-3.5 h-3.5" />
+                </span>
                 <span className="text-sm font-semibold flex-1">Lookbook</span>
-                <span className="text-[11px] text-[#94A3B8]">{STATUS_LABEL[status]}</span>
+                <StatusPill status={status} />
               </div>
 
               {rows.map((r) => (
-                <div key={r.kind} className="relative h-9 flex items-center justify-between pl-4 pr-3 text-xs border-b border-[#26324D]/60">
+                <div key={r.kind} className="relative h-9 flex items-center justify-between pl-5 pr-3.5 text-xs border-b border-[#1E293B]">
                   <span
-                    className="absolute -left-[7px] top-1/2 -translate-y-1/2 w-3 h-3 rounded-full border-2 border-[#121B2E]"
-                    style={{ background: r.ok ? KIND_COLOR[r.kind] : '#26324D' }}
+                    className="absolute -left-[7px] top-1/2 -translate-y-1/2 w-3 h-3 rounded-full ring-2 ring-[#111A2D]"
+                    style={{ background: r.ok ? KIND_META[r.kind].color : '#334155' }}
                   />
-                  <span className="text-[#F8FAFC]">{r.label}</span>
-                  <span className={r.ok ? 'text-[#94A3B8]' : 'text-[#FF9F1C]'}>{r.detail}</span>
+                  <span className="text-[#E2E8F0]">{r.label}</span>
+                  <span className={r.ok ? 'text-[#94A3B8]' : 'text-[#64748B]'}>{r.detail}</span>
                 </div>
               ))}
 
-              <div className="p-3 space-y-3">
-                <div className="flex items-center justify-between text-xs text-[#94A3B8]">
-                  <span>Chi phí ước tính</span>
-                  <span className="font-semibold text-[#FF9F1C]">{cost} credit</span>
+              <div className="p-3.5 space-y-3">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-[#94A3B8]">
+                    {generations > 0 ? `${generations} ảnh · tối đa ${generations} token` : 'Chưa đủ dữ liệu'}
+                  </span>
+                  <span className="font-semibold text-[#FF9F1C]">{cost} token</span>
                 </div>
+
+                {(busy || status === 'done' || status === 'failed') && (
+                  <div className="space-y-1.5">
+                    <div className="flex items-center gap-1 text-[10px] text-[#64748B]">
+                      {STEPS.map((s, i) => (
+                        <React.Fragment key={s}>
+                          <span className={`whitespace-nowrap ${i <= stepIndex ? 'text-[#34D399]' : ''}`}>{s}</span>
+                          {i < STEPS.length - 1 && <span className="flex-1 h-px bg-[#26324D]" />}
+                        </React.Fragment>
+                      ))}
+                    </div>
+                    <div className="h-1.5 rounded-full bg-[#1E293B] overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-[#34D399] to-[#2DD4BF] transition-all duration-500"
+                        style={{ width: `${expected ? Math.round((doneCount / expected) * 100) : status === 'done' ? 100 : 10}%` }}
+                      />
+                    </div>
+                    {jobId && <p className="text-[10px] text-[#475569]">Mã tác vụ: {jobId}</p>}
+                  </div>
+                )}
+
                 <button
                   type="button"
                   onClick={run}
-                  disabled={busy}
-                  className="btn-primary btn-sm w-full justify-center disabled:opacity-50"
+                  disabled={busy || tooMany}
+                  className="btn-primary btn-sm w-full justify-center gap-2 disabled:opacity-50"
                 >
+                  {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
                   {status === 'uploading' ? 'Đang tải ảnh…' : busy ? 'Đang tạo…' : 'Chạy lookbook'}
                 </button>
-                {message && <p className="text-xs text-[#FF9F1C]">{message}</p>}
-                {jobId && (
-                  <p className="text-[11px] text-[#94A3B8]">Mã tác vụ: {jobId}</p>
+
+                {message && (
+                  <p className="flex items-start gap-1.5 text-xs text-[#FBBF24]">
+                    <AlertTriangle className="w-3.5 h-3.5 mt-px shrink-0" /> {message}
+                  </p>
                 )}
+
                 {items.length > 0 && (
-                  <div className="grid grid-cols-3 gap-1.5">
+                  <div data-scroll className="grid grid-cols-2 gap-2 max-h-[420px] overflow-y-auto pr-1">
                     {items.map((it) => (
-                      <a
-                        key={it.id}
-                        href={it.url ?? undefined}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="block rounded-md overflow-hidden border border-[#26324D] bg-[#0B1220] hover:border-[#34D399]"
-                      >
-                        {it.url ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={it.url} alt={it.outfit ?? 'Bảng nhân vật'} className="w-full h-auto" loading="lazy" />
-                        ) : (
-                          <div className="p-2 text-[10px] text-red-300 aspect-square">Lỗi: {it.error ?? 'không rõ'}</div>
-                        )}
-                        <span className="block truncate text-[10px] text-[#94A3B8] p-1">
-                          {it.id === 'sheet' ? 'Bảng nhân vật' : it.outfit}
-                        </span>
-                      </a>
+                      <ResultCard key={it.id} item={it} onOpen={() => setPreview(it)} />
                     ))}
                   </div>
                 )}
@@ -744,7 +859,7 @@ function LookbookCanvas() {
       </div>
 
       {/* Điều khiển zoom */}
-      <div data-ui className="absolute bottom-3 right-3 z-10 flex items-center gap-1 rounded-full bg-[#121B2E] border border-[#26324D] p-1">
+      <div data-ui className="absolute bottom-3 right-3 z-20 flex items-center gap-1 rounded-full bg-[#111A2D]/90 backdrop-blur border border-[#26324D] p-1">
         <button type="button" onClick={() => zoomBy(0.85)} className="p-1.5 rounded-full hover:bg-[#1A2540]" aria-label="Thu nhỏ">
           <Minus className="w-4 h-4" />
         </button>
@@ -757,54 +872,160 @@ function LookbookCanvas() {
         </button>
       </div>
 
-      <p data-ui className="absolute bottom-3 left-3 z-10 max-w-[70%] text-[11px] text-[#94A3B8] pointer-events-none">
+      <p data-ui className="absolute bottom-3 left-3 z-10 max-w-[70%] text-[11px] text-[#64748B] pointer-events-none">
         Kéo chấm bên phải node sang Lookbook để nối · Chọn node rồi nhấn Delete để xóa · Ctrl/⌘+Enter để chạy · Cuộn để zoom
       </p>
+
+      {/* Xem ảnh phóng to */}
+      {preview?.url && (
+        <div
+          data-ui
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-6"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={() => setPreview(null)}
+        >
+          <div className="relative max-w-3xl w-full" onClick={(e) => e.stopPropagation()}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={preview.url} alt={labelOf(preview)} className="w-full max-h-[80vh] object-contain rounded-xl" />
+            <div className="mt-3 flex items-center justify-between gap-3">
+              <span className="text-sm text-[#CBD5E1] truncate">{labelOf(preview)}</span>
+              <div className="flex items-center gap-2">
+                <a href={preview.url} download className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs bg-[#111A2D] border border-[#26324D] hover:bg-[#1A2540]">
+                  <Download className="w-3.5 h-3.5" /> Tải về
+                </a>
+                <button type="button" onClick={() => setPreview(null)} className="p-1.5 rounded-full bg-[#111A2D] border border-[#26324D] hover:bg-[#1A2540]" aria-label="Đóng">
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
-/* ───────────────────────── Khung node ───────────────────────── */
+/* ───────────────────────── Thành phần con ───────────────────────── */
+
+function labelOf(it: Item): string {
+  if (it.kind === 'sheet') return 'Bảng nhân vật';
+  if (it.kind === 'face') return 'Bảng góc mặt';
+  if (it.kind === 'flat') return `Flat-lay · ${it.outfit ?? ''}`;
+  return it.outfit ?? 'Look';
+}
+
+function ResultCard({ item, onOpen }: { item: Item; onOpen: () => void }) {
+  const label = labelOf(item);
+  if (item.url) {
+    return (
+      <button
+        type="button"
+        onClick={onOpen}
+        className="group relative block rounded-lg overflow-hidden border border-[#26324D] bg-[#0A1020] text-left hover:border-[#34D399] transition"
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={item.url} alt={label} className="w-full aspect-[3/4] object-cover group-hover:scale-[1.02] transition-transform duration-300" loading="lazy" />
+        <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent px-2 pb-1.5 pt-6 text-[10px] text-white truncate">
+          {label}
+        </span>
+      </button>
+    );
+  }
+  return (
+    <div className="rounded-lg border border-[#3F1D1D] bg-[#1A0F14] p-2.5 aspect-[3/4] flex flex-col">
+      <span className="flex items-center gap-1 text-[10px] font-semibold text-[#FCA5A5]">
+        <AlertTriangle className="w-3 h-3" /> {item.skipped ? 'Bỏ qua' : 'Lỗi'}
+      </span>
+      <span className="mt-1 text-[10px] text-[#FECACA] leading-snug line-clamp-4">{item.error ?? 'Node nguồn lỗi'}</span>
+      <span className="mt-auto text-[10px] text-[#94A3B8] truncate">{label}</span>
+    </div>
+  );
+}
+
+function StatusPill({ status }: { status: RunStatus }) {
+  const map: Record<RunStatus, { text: string; cls: string }> = {
+    idle: { text: 'Sẵn sàng', cls: 'bg-[#1E293B] text-[#94A3B8]' },
+    uploading: { text: 'Đang tải ảnh', cls: 'bg-[#1E3A5F] text-[#93C5FD]' },
+    queued: { text: 'Đang chờ', cls: 'bg-[#3A2F12] text-[#FCD34D]' },
+    running: { text: 'Đang tạo', cls: 'bg-[#0F3A2E] text-[#6EE7B7]' },
+    done: { text: 'Hoàn tất', cls: 'bg-[#0F3A2E] text-[#6EE7B7]' },
+    failed: { text: 'Lỗi', cls: 'bg-[#3F1D1D] text-[#FCA5A5]' },
+  };
+  const m = map[status];
+  return <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full ${m.cls}`}>{m.text}</span>;
+}
+
+function Caption({ children }: { children: React.ReactNode }) {
+  return <p className="text-[10px] uppercase tracking-wider text-[#64748B]">{children}</p>;
+}
+
+function Segmented({
+  value, options, onChange, disabled, color,
+}: {
+  value: string;
+  options: Array<{ value: string; label: string }>;
+  onChange: (v: string) => void;
+  disabled?: boolean;
+  color: string;
+}) {
+  return (
+    <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
+      {options.map((o) => {
+        const on = value === o.value;
+        return (
+          <button
+            key={o.value}
+            type="button"
+            disabled={disabled}
+            onClick={() => onChange(o.value)}
+            className="py-1.5 px-1 rounded-md text-[11px] border transition-colors disabled:opacity-50"
+            style={
+              on
+                ? { borderColor: color, background: `${color}22`, color: '#F8FAFC' }
+                : { borderColor: '#26324D', color: '#94A3B8' }
+            }
+          >
+            {o.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 function NodeShell({
-  node,
-  selected,
-  width,
-  title,
-  icon: Icon,
-  onHeaderDown,
-  onOutDown,
-  onDelete,
-  children,
+  node, selected, title, onHeaderDown, onOutDown, onDelete, children,
 }: {
   node: FlowNode;
   selected: boolean;
-  width: number;
   title: string;
-  icon: LucideIcon;
   onHeaderDown: (e: React.PointerEvent) => void;
   onOutDown: (e: React.PointerEvent) => void;
   onDelete?: () => void;
   children: React.ReactNode;
 }) {
-  const color = KIND_COLOR[node.kind];
+  const meta = KIND_META[node.kind];
+  const Icon = meta.icon;
   return (
     <div
       data-node-id={node.id}
-      className={`absolute rounded-xl border border-[#26324D] bg-[#121B2E] shadow-xl shadow-black/40 ${selected ? "ring-2 ring-white/40" : ""}`}
-      style={{ left: node.x, top: node.y, width }}
+      className={`absolute rounded-2xl bg-[#111A2D] shadow-xl shadow-black/50 border border-[#26324D] transition-shadow ${selected ? 'ring-2 ring-white/25' : ''}`}
+      style={{ left: node.x, top: node.y, width: NODE_W }}
     >
       <div
         onPointerDown={onHeaderDown}
-        className="h-10 flex items-center gap-2 px-3 rounded-t-xl bg-[#0E1729] border-b border-[#26324D] cursor-grab active:cursor-grabbing"
+        className="h-10 flex items-center gap-2.5 px-3 rounded-t-2xl border-b border-[#26324D] cursor-grab active:cursor-grabbing"
+        style={{ background: `linear-gradient(90deg, ${meta.color}1F, #111A2D 70%)` }}
       >
-        <Icon className="w-4 h-4 shrink-0" style={{ color }} />
+        <span className="grid place-items-center w-6 h-6 rounded-md" style={{ background: `${meta.color}26`, color: meta.color }}>
+          <Icon className="w-3.5 h-3.5" />
+        </span>
         <span className="text-sm font-semibold truncate flex-1">{title}</span>
         {onDelete && (
           <button
             type="button"
             onClick={onDelete}
-            className="p-1 rounded text-[#94A3B8] hover:text-red-300 hover:bg-[#1A2540]"
+            className="p-1 rounded text-[#64748B] hover:text-red-300 hover:bg-[#1A2540]"
             aria-label="Xóa node"
           >
             <X className="w-3.5 h-3.5" />
@@ -815,9 +1036,10 @@ function NodeShell({
       <div
         onPointerDown={onOutDown}
         title="Kéo sang node Lookbook để nối"
-        className="absolute w-3.5 h-3.5 rounded-full bg-[#0B1220] border-2 cursor-crosshair hover:scale-125 transition-transform"
-        style={{ right: -7, top: OUT_Y - 7, borderColor: color }}
+        className="absolute w-3.5 h-3.5 rounded-full bg-[#0A1020] border-2 cursor-crosshair hover:scale-125 transition-transform"
+        style={{ right: -7, top: OUT_Y - 7, borderColor: meta.color }}
       />
     </div>
   );
 }
+

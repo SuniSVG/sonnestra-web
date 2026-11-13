@@ -1,0 +1,311 @@
+'use client';
+
+import React, { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { Sparkles, Download, Loader2, AlertTriangle, ImageIcon, RotateCcw } from 'lucide-react';
+import Navbar from '@/components/Navbar';
+import AuthGate from '@/components/AuthGate';
+import { imageCreditCost } from '@/config/pricing';
+import type { VideoJob } from '@/lib/types';
+
+type Ratio = '9:16' | '16:9' | '1:1';
+
+const RATIOS: Array<{ value: Ratio; label: string; hint: string }> = [
+  { value: '1:1', label: '1:1', hint: 'Vuông' },
+  { value: '9:16', label: '9:16', hint: 'Dọc' },
+  { value: '16:9', label: '16:9', hint: 'Ngang' },
+];
+
+const MIN_PROMPT = 10;
+const MAX_PROMPT = 1000;
+const TERMINAL = ['done', 'failed', 'cancelled', 'refunded'];
+
+const SUGGESTIONS = [
+  'Chân dung nữ châu Á, ánh sáng studio mềm, nền xám trung tính, phong cách tạp chí',
+  'Bộ đồ denim oversize trên phố Hà Nội buổi chiều, ánh vàng, phim nhựa',
+  'Sản phẩm serum trên bệ đá đen, giọt nước, ánh sáng từ bên trái, tối giản',
+];
+
+export default function ImagePage() {
+  return (
+    <>
+      <Navbar />
+      <AuthGate
+        next="/image"
+        title="Tạo ảnh FLUX"
+        description="Đăng nhập để tạo ảnh bằng FLUX 3 Klein."
+      >
+        <ImageGenerator />
+      </AuthGate>
+    </>
+  );
+}
+
+function ImageGenerator() {
+  const [prompt, setPrompt] = useState('');
+  const [aspect, setAspect] = useState<Ratio>('1:1');
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [job, setJob] = useState<VideoJob | null>(null);
+  const [history, setHistory] = useState<VideoJob[]>([]);
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const cost = imageCreditCost();
+  const trimmed = prompt.trim();
+  const promptOk = trimmed.length >= MIN_PROMPT && trimmed.length <= MAX_PROMPT;
+  const busy = submitting || (job !== null && !TERMINAL.includes(job.status));
+
+  const loadHistory = async () => {
+    try {
+      const res = await fetch('/api/jobs');
+      if (!res.ok) return;
+      const data = await res.json();
+      if (Array.isArray(data.jobs)) {
+        setHistory((data.jobs as VideoJob[]).filter((j) => j.kind === 'image').slice(0, 12));
+      }
+    } catch {
+      /* bỏ qua: lịch sử chỉ là phần phụ */
+    }
+  };
+
+  const stopPolling = () => {
+    if (pollRef.current) clearInterval(pollRef.current);
+    pollRef.current = null;
+  };
+
+  const poll = (id: string) => {
+    stopPolling();
+    const tick = async () => {
+      try {
+        const res = await fetch(`/api/jobs/${id}`);
+        if (!res.ok) return;
+        const data = await res.json();
+        const j = data.job as VideoJob;
+        setJob(j);
+        if (TERMINAL.includes(j.status)) {
+          stopPolling();
+          void loadHistory();
+        }
+      } catch {
+        /* thử lại ở lần tick sau */
+      }
+    };
+    void tick();
+    pollRef.current = setInterval(tick, 3000);
+  };
+
+  useEffect(() => {
+    void loadHistory();
+    return () => stopPolling();
+  }, []);
+
+  const submit = async () => {
+    setErrorMsg(null);
+    if (!promptOk) {
+      setErrorMsg(`Mô tả ảnh cần từ ${MIN_PROMPT} đến ${MAX_PROMPT} ký tự.`);
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const res = await fetch('/api/jobs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          kind: 'image',
+          imageService: 'flux',
+          prompt: trimmed,
+          aspectRatio: aspect,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMsg(data?.error?.message || 'Không tạo được ảnh. Thử lại sau.');
+        return;
+      }
+      setJob(data.job as VideoJob);
+      poll(data.job.id);
+    } catch {
+      setErrorMsg('Lỗi kết nối máy chủ khi gửi yêu cầu.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const reset = () => {
+    stopPolling();
+    setJob(null);
+    setErrorMsg(null);
+  };
+
+  const imageUrl = job?.status === 'done' ? `/api/videos/${job.id}` : null;
+
+  return (
+    <main className="min-h-[calc(100vh-68px)] bg-[#0A1020] text-[#F8FAFC]">
+      <div className="mx-auto max-w-6xl px-4 py-10 grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+        {/* Cột nhập liệu */}
+        <section className="space-y-6">
+          <div>
+            <div className="inline-flex items-center gap-2 rounded-full border border-[#26324D] bg-[#111A2D] px-3 py-1 text-xs text-[#94A3B8]">
+              <Sparkles className="w-3.5 h-3.5 text-[#34D399]" /> FLUX 3 Klein
+            </div>
+            <h1 className="mt-3 text-3xl font-bold tracking-tight">Tạo ảnh từ mô tả</h1>
+            <p className="mt-2 text-sm text-[#94A3B8]">
+              Viết mô tả rõ ràng: chủ thể, ánh sáng, nền, phong cách. Tiếng Anh thường cho kết quả tốt hơn.
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-[#26324D] bg-[#111A2D] p-5 space-y-4">
+            <label className="block">
+              <span className="text-xs font-medium text-[#94A3B8]">Mô tả ảnh</span>
+              <textarea
+                value={prompt}
+                onChange={(e) => setPrompt(e.target.value)}
+                disabled={busy}
+                maxLength={MAX_PROMPT}
+                rows={6}
+                placeholder="Ví dụ: studio portrait of a young woman in a cream tweed blazer, soft window light, neutral grey backdrop"
+                className="mt-1.5 w-full resize-none rounded-xl bg-[#0A1020] border border-[#26324D] p-3 text-sm leading-relaxed placeholder:text-[#475569] focus:outline-none focus:border-[#34D399] focus:ring-2 focus:ring-[#34D399]/20 disabled:opacity-60"
+              />
+              <span className="mt-1 flex justify-between text-[11px] text-[#64748B]">
+                <span>{trimmed.length < MIN_PROMPT ? `Tối thiểu ${MIN_PROMPT} ký tự` : 'Sẵn sàng'}</span>
+                <span>{prompt.length}/{MAX_PROMPT}</span>
+              </span>
+            </label>
+
+            <div>
+              <span className="text-xs font-medium text-[#94A3B8]">Gợi ý nhanh</span>
+              <div className="mt-1.5 flex flex-col gap-1.5">
+                {SUGGESTIONS.map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    disabled={busy}
+                    onClick={() => setPrompt(s)}
+                    className="text-left text-xs rounded-lg border border-[#26324D] px-3 py-2 text-[#CBD5E1] hover:border-[#34D399] hover:bg-[#162238] transition disabled:opacity-50"
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <span className="text-xs font-medium text-[#94A3B8]">Tỉ lệ khung</span>
+              <div className="mt-1.5 grid grid-cols-3 gap-2">
+                {RATIOS.map((r) => (
+                  <button
+                    key={r.value}
+                    type="button"
+                    disabled={busy}
+                    onClick={() => setAspect(r.value)}
+                    className={`rounded-xl border py-2.5 text-center transition disabled:opacity-50 ${
+                      aspect === r.value
+                        ? 'border-[#34D399] bg-[#34D399]/10 text-[#F8FAFC]'
+                        : 'border-[#26324D] text-[#94A3B8] hover:text-[#F8FAFC]'
+                    }`}
+                  >
+                    <span className="block text-sm font-semibold">{r.label}</span>
+                    <span className="block text-[10px] opacity-70">{r.hint}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between border-t border-[#1E293B] pt-4">
+              <span className="text-xs text-[#94A3B8]">Chi phí: <b className="text-[#FF9F1C]">{cost} token</b> / ảnh</span>
+              <button
+                type="button"
+                onClick={submit}
+                disabled={busy || !promptOk}
+                className="btn-primary btn-sm gap-2 disabled:opacity-50"
+              >
+                {submitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+                {submitting ? 'Đang gửi…' : 'Tạo ảnh'}
+              </button>
+            </div>
+
+            {errorMsg && (
+              <p className="flex items-start gap-1.5 text-xs text-[#FBBF24]">
+                <AlertTriangle className="w-3.5 h-3.5 mt-px shrink-0" /> {errorMsg}
+              </p>
+            )}
+          </div>
+        </section>
+
+        {/* Cột kết quả */}
+        <section className="space-y-6">
+          <div className="rounded-2xl border border-[#26324D] bg-[#111A2D] p-5 min-h-[420px] flex flex-col">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold">Kết quả</h2>
+              {job && (
+                <button type="button" onClick={reset} disabled={busy} className="flex items-center gap-1 text-xs text-[#94A3B8] hover:text-[#F8FAFC] disabled:opacity-40">
+                  <RotateCcw className="w-3.5 h-3.5" /> Ảnh mới
+                </button>
+              )}
+            </div>
+
+            <div className="mt-4 flex-1 grid place-items-center">
+              {!job && (
+                <div className="text-center text-[#64748B]">
+                  <ImageIcon className="w-10 h-10 mx-auto mb-2 opacity-60" />
+                  <p className="text-sm">Ảnh sẽ hiện ở đây sau khi tạo.</p>
+                </div>
+              )}
+
+              {job && !imageUrl && job.status !== 'failed' && job.status !== 'refunded' && job.status !== 'cancelled' && (
+                <div className="text-center space-y-3">
+                  <Loader2 className="w-8 h-8 mx-auto animate-spin text-[#34D399]" />
+                  <p className="text-sm text-[#CBD5E1]">
+                    {job.status === 'running' ? 'FLUX đang vẽ ảnh…' : 'Đang chờ trong hàng đợi…'}
+                  </p>
+                  <p className="text-[11px] text-[#475569]">Mã tác vụ: {job.id}</p>
+                </div>
+              )}
+
+              {imageUrl && (
+                <div className="w-full space-y-3">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={imageUrl} alt={job?.prompt ?? 'Ảnh FLUX'} className="w-full max-h-[70vh] object-contain rounded-xl bg-[#0A1020]" />
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="text-xs text-[#94A3B8] line-clamp-2">{job?.prompt}</p>
+                    <a href={imageUrl} download={`sonnestra_anh_${job?.id}.png`} className="shrink-0 flex items-center gap-1.5 rounded-full border border-[#26324D] px-3 py-1.5 text-xs hover:bg-[#1A2540]">
+                      <Download className="w-3.5 h-3.5" /> Tải PNG
+                    </a>
+                  </div>
+                </div>
+              )}
+
+              {job && (job.status === 'failed' || job.status === 'refunded' || job.status === 'cancelled') && (
+                <div className="text-center space-y-2 max-w-sm">
+                  <AlertTriangle className="w-8 h-8 mx-auto text-[#FBBF24]" />
+                  <p className="text-sm text-[#FCD34D]">
+                    {job.status === 'refunded' ? 'Tạo ảnh lỗi, token đã được hoàn.' : job.status === 'cancelled' ? 'Đã hủy tác vụ.' : 'Tạo ảnh lỗi.'}
+                  </p>
+                  {job.error && <p className="text-xs text-[#94A3B8]">{job.error}</p>}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {history.length > 0 && (
+            <div className="rounded-2xl border border-[#26324D] bg-[#111A2D] p-5">
+              <h2 className="text-sm font-semibold mb-3">Ảnh gần đây</h2>
+              <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                {history.map((h) => (
+                  <Link key={h.id} href={`/jobs/${h.id}`} className="group relative block aspect-square overflow-hidden rounded-lg border border-[#26324D] bg-[#0A1020] hover:border-[#34D399]">
+                    {h.status === 'done' ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={`/api/videos/${h.id}`} alt={h.prompt} loading="lazy" className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                    ) : (
+                      <span className="grid h-full place-items-center text-[10px] text-[#64748B] px-1 text-center">{h.status}</span>
+                    )}
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+      </div>
+    </main>
+  );
+}

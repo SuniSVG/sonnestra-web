@@ -206,13 +206,17 @@ export function videoCreditCost(
 }
 
 /**
- * Giá một ảnh FLUX (credit). ĐÂY LÀ GIÁ TẠM, chưa được chủ sở hữu duyệt.
- * Chỉnh tại đây; server và giao diện đều đọc từ hàm này.
+ * Giá một ảnh (1 token). Đây là giá chính thức: mỗi ảnh được tạo thành công trừ 1 token.
+ * Server, giao diện và worker VPS đều đọc giá này từ đây (VPS có bản sao trong lib/pricing.ts).
  */
-export const IMAGE_CREDIT_COST = 2;
-/** Lookbook: 1 bảng nhân vật + mỗi bộ đồ 1 ảnh. */
-export function lookbookCreditCost(looks: number): number {
-  return (looks + 1) * IMAGE_CREDIT_COST;
+export const IMAGE_CREDIT_COST = 1;
+/** Lookbook: mỗi ảnh (bảng, flat-lay, look) trừ IMAGE_CREDIT_COST. Ảnh lỗi được hoàn khi worker quyết toán. */
+export function lookbookCreditCost(images: number): number {
+  return images * IMAGE_CREDIT_COST;
+}
+/** Lookbook theo graph: tính theo số ảnh thực tế graph sẽ tạo (bảng, flat-lay, look). */
+export function lookbookGraphCreditCost(generations: number): number {
+  return generations * IMAGE_CREDIT_COST;
 }
 export function imageCreditCost(): number {
   return IMAGE_CREDIT_COST;

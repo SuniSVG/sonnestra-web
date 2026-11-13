@@ -4,6 +4,7 @@ import { runSepayWebhookTests } from '../tests/sepay-webhook.test.ts';
 import { runPricingTests } from '../tests/pricing.test.ts';
 import { runProfileTests } from '../tests/profile.test.ts';
 import { runFreeVideoTests } from '../tests/free-video.test.ts';
+import { runLookbookGraphTests } from '../tests/lookbook-graph.test.ts';
 
 async function main() {
   console.log('========================================');
@@ -12,11 +13,16 @@ async function main() {
 
   try {
     runValidationTests();
-    await runCreditDebitTests();
-    await runSepayWebhookTests();
+    if (process.env.RUN_DB_TESTS === '1') {
+      await runCreditDebitTests();
+      await runSepayWebhookTests();
+    } else {
+      console.log('\n⏭  Bỏ qua test DB (credit, webhook): cần Supabase thật. Chạy với RUN_DB_TESTS=1 để bật.');
+    }
     runPricingTests();
     runProfileTests();
     runFreeVideoTests();
+    runLookbookGraphTests();
 
     console.log('========================================');
     console.log('✅ ALL TEST SUITES PASSED SUCCESSFULLY');

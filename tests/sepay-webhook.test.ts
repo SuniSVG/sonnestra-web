@@ -1,3 +1,4 @@
+import { check } from './assert.ts';
 import {
   createOrder,
   getOrderById,
@@ -38,8 +39,8 @@ export async function runSepayWebhookTests() {
 
   const res1 = await sepayHandler(validReq);
   const data1 = await res1.json();
-  console.assert(res1.status === 200, 'Valid webhook should return 200');
-  console.assert(data1.success === true, 'Valid webhook should succeed');
+  check(res1.status === 200, 'Valid webhook should return 200');
+  check(data1.success === true, 'Valid webhook should succeed');
   console.log('✓ Scenario 1 (Valid Payment): Succeeded and returned 200 OK');
 
   // Scenario 2: Duplicate transaction ID (Idempotency)
@@ -60,8 +61,8 @@ export async function runSepayWebhookTests() {
 
   const res2 = await sepayHandler(duplicateReq);
   const data2 = await res2.json();
-  console.assert(res2.status === 200, 'Duplicate transaction should return 200');
-  console.assert(data2.success, 'Duplicate should be acknowledged with 200');
+  check(res2.status === 200, 'Duplicate transaction should return 200');
+  check(data2.success, 'Duplicate should be acknowledged with 200');
   console.log('✓ Scenario 2 (Duplicate Webhook): Safely handled without error');
 
   // Scenario 3: Underpaid transfer
@@ -84,11 +85,11 @@ export async function runSepayWebhookTests() {
 
   const res3 = await sepayHandler(underpaidReq);
   const data3 = await res3.json();
-  console.assert(res3.status === 200, 'Underpaid webhook returns 200 so provider does not fail');
-  console.assert(data3.warning === 'UNDERPAID', 'Must detect underpaid transfer');
+  check(res3.status === 200, 'Underpaid webhook returns 200 so provider does not fail');
+  check(data3.warning === 'UNDERPAID', 'Must detect underpaid transfer');
 
   const orderAfterUnderpaid = await getOrderById(orderUnderpaid.id);
-  console.assert(orderAfterUnderpaid?.status !== 'paid', 'Order must NOT be marked as paid when underpaid');
+  check(orderAfterUnderpaid?.status !== 'paid', 'Order must NOT be marked as paid when underpaid');
   console.log('✓ Scenario 3 (Underpaid Transfer): Detected underpayment and kept order pending');
 
   // Scenario 4: Unknown order code
@@ -110,8 +111,8 @@ export async function runSepayWebhookTests() {
 
   const res4 = await sepayHandler(unknownReq);
   const data4 = await res4.json();
-  console.assert(res4.status === 200, 'Unknown order code must return 200');
-  console.assert(data4.message.includes('không tồn tại') || data4.message.includes('Không tìm thấy'), 'Returns safe message');
+  check(res4.status === 200, 'Unknown order code must return 200');
+  check(data4.message.includes('không tồn tại') || data4.message.includes('Không tìm thấy'), 'Returns safe message');
   console.log('✓ Scenario 4 (Unknown Order Code): Handled safely without error');
 
   console.log('All SePay Webhook tests passed!\n');

@@ -1,3 +1,4 @@
+import { countLookGenerations, defaultLookGraph, LOOKBOOK_MAX_GENERATIONS } from '@/lib/lookbook-graph';
 import { NextRequest, NextResponse } from 'next/server';
 import { createJobSchema } from '@/lib/validations/api';
 import { checkRateLimit } from '@/lib/rate-limit';
@@ -9,7 +10,7 @@ import {
   promptProviderLabel,
   scriptCreditCost,
   scriptProviderLabel,
-  lookbookCreditCost,
+  lookbookGraphCreditCost,
   providerLabel,
   videoCreditCost,
 } from '@/config/pricing';
@@ -107,7 +108,15 @@ export async function POST(req: NextRequest) {
     // 4. Chi phí tính ở phía server theo dịch vụ. Pika luôn 768p nên được tính như 720p,
     //    người dùng không thể chọn 1080p cho Pika để trả giá cao hơn hoặc thấp hơn thực tế.
     const effectiveResolution = billingResolution(service, resolution);
-    const creditCost = lookbook ? lookbookCreditCost(lookbook.outfits.length) : kind === 'script' ? scriptCreditCost() : kind === 'prompt' ? promptCreditCost() : kind === 'image' ? imageCreditCost() : videoCreditCost(service, duration, resolution);
+    const lookbookGraph = lookbook ? (lookbook.graph ?? defaultLookGraph(lookbook.outfits ?? [])) : null;
+    const lookbookGenerations = lookbookGraph ? countLookGenerations(lookbookGraph) : 0;
+    if (lookbook && lookbookGenerations < 1) {
+      return NextResponse.json({ error: { code: 'INVALID_INPUT', message: 'Lookbook không có ảnh nào để tạo.' } }, { status: 400 });
+    }
+    if (lookbook && lookbookGenerations > LOOKBOOK_MAX_GENERATIONS) {
+      return NextResponse.json({ error: { code: 'INVALID_INPUT', message: `Tối đa ${LOOKBOOK_MAX_GENERATIONS} ảnh mỗi lookbook.` } }, { status: 400 });
+    }
+    const creditCost = lookbook ? lookbookGraphCreditCost(lookbookGenerations) : kind === 'script' ? scriptCreditCost() : kind === 'prompt' ? promptCreditCost() : kind === 'image' ? imageCreditCost() : videoCreditCost(service, duration, resolution);
 
     // 5. Kiểm tra số dư credit trước khi thực hiện
     const currentBalance = await getUserCreditBalance(user.id);

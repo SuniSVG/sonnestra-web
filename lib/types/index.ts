@@ -53,7 +53,7 @@ export interface JobOptions {
   style: string;
   pipeline?: string;
   referenceImages?: string[];
-  lookbook?: { outfits: string[]; faces: string[]; aspectRatio?: '16:9' | '9:16' | '1:1'; seed?: number };
+  lookbook?: { outfits?: string[]; graph?: import('@/lib/lookbook-graph').LookGraphInput; faces: string[]; aspectRatio?: '16:9' | '9:16' | '1:1'; seed?: number };
   service?: 'pika' | 'wan' | 'ltx';
   scriptOptions?: { parts: number; aspect: '9:16' | '16:9' | '1:1'; lang: 'vi' | 'en'; secondsPerPart: number };
   imageService?: 'flux' | 'qwen';
