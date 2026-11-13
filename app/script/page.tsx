@@ -76,6 +76,8 @@ export default function ScriptPage() {
       if (!res.ok) { setErrorMsg(data.error?.message || 'Không tạo được kịch bản.'); return; }
       setJob({ id: data.job.id, status: 'queued' });
       poll(data.job.id);
+      // Đã gửi: xóa ý tưởng để không vô tình gửi lại cùng một tác vụ
+      setIdea('');
     } catch { setErrorMsg('Lỗi kết nối máy chủ.'); }
     finally { setSubmitting(false); }
   };

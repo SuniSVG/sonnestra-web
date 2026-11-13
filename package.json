@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@chodev/analytics": "^1.1.1",
     "@google/genai": "^2.4.0",
     "@gradio/client": "^2.7.2",
     "@hookform/resolvers": "^5.2.1",

@@ -54,6 +54,8 @@ function ImageGenerator() {
   const trimmed = prompt.trim();
   const promptOk = trimmed.length >= MIN_PROMPT && trimmed.length <= MAX_PROMPT;
   const busy = submitting || (job !== null && !TERMINAL.includes(job.status));
+  // Tác vụ đã xong: không cho gửi lại cho đến khi bấm "Ảnh mới", tránh gửi trùng do bấm nhầm
+  const finished = job !== null && TERMINAL.includes(job.status);
 
   const loadHistory = async () => {
     try {
@@ -230,13 +232,17 @@ function ImageGenerator() {
               <button
                 type="button"
                 onClick={submit}
-                disabled={busy || !promptOk}
+                disabled={busy || !promptOk || finished}
                 className="btn-primary btn-sm gap-2 disabled:opacity-50"
               >
                 {submitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
                 {submitting ? 'Đang gửi…' : 'Tạo ảnh'}
               </button>
             </div>
+
+            {finished && (
+              <p className="text-xs text-[#94A3B8]">Ảnh đã xong. Bấm &quot;Ảnh mới&quot; để làm mới trước khi tạo tiếp, tránh gửi trùng.</p>
+            )}
 
             {errorMsg && (
               <p className="flex items-start gap-1.5 text-xs text-[#FBBF24]">
@@ -252,7 +258,7 @@ function ImageGenerator() {
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-semibold">Kết quả</h2>
               {job && (
-                <button type="button" onClick={reset} disabled={busy} className="flex items-center gap-1 text-xs text-[#94A3B8] hover:text-[#F8FAFC] disabled:opacity-40">
+                <button type="button" onClick={() => { reset(); setPrompt(''); }} disabled={busy} className="flex items-center gap-1 text-xs text-[#94A3B8] hover:text-[#F8FAFC] disabled:opacity-40">
                   <RotateCcw className="w-3.5 h-3.5" /> Ảnh mới
                 </button>
               )}

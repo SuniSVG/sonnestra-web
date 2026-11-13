@@ -64,7 +64,7 @@ Trong Supabase Dashboard:
    - Redirect URLs: thêm `https://ten-mien.com/auth/confirm`
 2. **Authentication → Email Templates → Magic Link**: đổi nội dung link thành
    ```html
-   <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email&next=/dashboard">Đăng nhập vào SONNESTRA</a>
+   <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email&next=/">Đăng nhập vào SONNESTRA</a>
    ```
    Sửa phần chữ sang tiếng Việt và đúng tên thương hiệu.
 3. **Authentication → SMTP Settings**: dùng SMTP riêng (ví dụ Resend) trước khi mở bán. SMTP mặc định của Supabase giới hạn số email rất thấp.

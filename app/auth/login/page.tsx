@@ -22,7 +22,7 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [successEmail, setSuccessEmail] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [nextPath, setNextPath] = useState<string>('/dashboard');
+  const [nextPath, setNextPath] = useState<string>('/');
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);

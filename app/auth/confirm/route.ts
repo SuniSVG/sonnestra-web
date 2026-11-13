@@ -6,15 +6,15 @@ import { publicOrigin } from '@/lib/http/origin';
 
 /**
  * Nhận link đăng nhập từ email. Hỗ trợ hai dạng:
- * - PKCE (mặc định của Supabase): /auth/confirm?code=...&next=/dashboard
- * - Token hash (template tùy chỉnh): /auth/confirm?token_hash=...&type=email&next=/dashboard
+ * - PKCE (mặc định của Supabase): /auth/confirm?code=...&next=/
+ * - Token hash (template tùy chỉnh): /auth/confirm?token_hash=...&type=email&next=/
  */
 
 const ALLOWED_TYPES: EmailOtpType[] = ['email', 'magiclink'];
 
 function safeNextPath(raw: string | null): string {
   // Chỉ cho phép đường dẫn nội bộ, chặn chuyển hướng ra ngoài
-  if (!raw || !raw.startsWith('/') || raw.startsWith('//')) return '/dashboard';
+  if (!raw || !raw.startsWith('/') || raw.startsWith('//')) return '/';
   return raw;
 }
 

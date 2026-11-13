@@ -3,6 +3,7 @@ import { Inter, Manrope } from 'next/font/google';
 import Script from 'next/script';
 import { GoogleTagManager } from '@next/third-parties/google';
 import CookieConsent from '@/components/CookieConsent';
+import { SiteAnalytics } from '@/components/SiteAnalytics';
 import './globals.css';
 
 const manrope = Manrope({ subsets: ['latin', 'vietnamese'], variable: '--font-heading', display: 'swap' });
@@ -80,6 +81,7 @@ gtag('js', new Date());`}
           strategy="beforeInteractive"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
+        <SiteAnalytics />
         {children}
         <CookieConsent />
       </body>

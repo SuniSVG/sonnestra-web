@@ -16,7 +16,6 @@ const PROTECTED_PREFIXES = [
   '/settings',
   '/dashboard',
   '/jobs',
-  '/lookbook',
   '/image',
 ];
 
@@ -29,7 +28,7 @@ export async function middleware(request: NextRequest) {
   if (loginCode && !pathname.startsWith('/auth/confirm')) {
     const confirmUrl = new URL('/auth/confirm', publicOrigin(request));
     confirmUrl.searchParams.set('code', loginCode);
-    confirmUrl.searchParams.set('next', pathname === '/auth/login' ? '/dashboard' : pathname);
+    confirmUrl.searchParams.set('next', pathname === '/auth/login' ? '/' : pathname);
     return NextResponse.redirect(confirmUrl);
   }
   const isProtected = PROTECTED_PREFIXES.some(

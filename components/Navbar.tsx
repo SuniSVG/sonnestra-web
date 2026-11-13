@@ -19,10 +19,9 @@ const REGEN_NOTICE_MS = 8000;
 /** Làm mới số dư token định kỳ để thấy token hồi trong ngày */
 const TOKEN_REFRESH_MS = 60_000;
 
-/** Thứ tự theo luồng làm việc: ảnh → lookbook → video, sau đó là gói dùng thử và thông tin. */
+/** Thứ tự theo luồng làm việc: ảnh → video, sau đó là gói dùng thử và thông tin. */
 const NAV_LINKS = [
   { href: '/image', label: 'Tạo ảnh' },
-  { href: '/lookbook', label: 'Lookbook' },
   { href: '/voice', label: 'Giọng nói' },
   { href: '/create', label: 'Tạo video' },
   { href: '/create/free', label: 'Miễn phí' },

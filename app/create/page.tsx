@@ -285,6 +285,8 @@ function CreateVideoContent() {
         if (data.job) {
           setJobs((prev) => [data.job, ...prev]);
         }
+        // Đã gửi thành công: xóa mô tả để không vô tình gửi lại cùng một tác vụ
+        setPrompt('');
       }
     } catch {
       setErrorMsg('Lỗi kết nối máy chủ khi gửi tác vụ.');
