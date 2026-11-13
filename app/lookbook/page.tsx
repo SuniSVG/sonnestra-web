@@ -134,6 +134,30 @@ function edgePath(x1: number, y1: number, x2: number, y2: number) {
   return `M ${x1} ${y1} C ${x1 + dx} ${y1} ${x2 - dx} ${y2} ${x2} ${y2}`;
 }
 
+/**
+ * Đường nối có dữ liệu chạy khi `flowing`: nét đứt chuyển động dọc đường và các chấm
+ * di chuyển từ đầu này sang đầu kia, cho thấy dữ liệu đang được truyền qua node.
+ */
+function FlowLine({
+  d, color, width = 2.5, dashed = false, flowing = false, opacity = 0.9,
+}: {
+  d: string; color: string; width?: number; dashed?: boolean; flowing?: boolean; opacity?: number;
+}) {
+  const dash = dashed ? '7 6' : flowing ? '8 6' : undefined;
+  return (
+    <g pointerEvents="none" opacity={opacity}>
+      <path d={d} fill="none" stroke={color} strokeWidth={width} strokeLinecap="round" strokeDasharray={dash}>
+        {flowing && <animate attributeName="stroke-dashoffset" from="14" to="0" dur="0.7s" repeatCount="indefinite" />}
+      </path>
+      {flowing && [0, 1, 2].map((i) => (
+        <circle key={i} r={4} fill={color}>
+          <animateMotion dur="1.8s" begin={`${-i * 0.6}s`} repeatCount="indefinite" path={d} />
+        </circle>
+      ))}
+    </g>
+  );
+}
+
 /* ───────────────────────── Trang ───────────────────────── */
 
 export default function LookbookPage() {
@@ -174,6 +198,7 @@ function LookbookCanvas() {
   const [requeued, setRequeued] = useState(false);
   const [attempts, setAttempts] = useState(0);
   const [offline, setOffline] = useState(false);
+  const [clearOpen, setClearOpen] = useState(false);
 
   // Hoàn tác: lưu ảnh chụp node/link trước mỗi thao tác xóa hoặc đặt lại
   const history = useRef<Array<{ nodes: FlowNode[]; links: string[] }>>([]);
@@ -213,7 +238,7 @@ function LookbookCanvas() {
   const keyActions = useRef<{ del: () => void; run: () => void; undo: () => void }>({ del: () => {}, run: () => {}, undo: () => {} });
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { setPreview(null); setMenuOpen(false); return; }
+      if (e.key === 'Escape') { setPreview(null); setMenuOpen(false); setClearOpen(false); return; }
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
         e.preventDefault();
         keyActions.current.run();
@@ -688,6 +713,59 @@ function LookbookCanvas() {
     return () => { cancelled = true; };
   }, []);
 
+  /** Dừng theo dõi job đang chạy trên canvas (job vẫn còn trên máy chủ, chỉ không hiển thị nữa). */
+  const stopPolling = () => {
+    if (pollRef.current) clearInterval(pollRef.current);
+    pollRef.current = null;
+  };
+
+  /** Xóa kết quả và job đang gắn với canvas, giữ nguyên các node và cách nối. */
+  const clearResults = () => {
+    stopPolling();
+    setItems([]);
+    setJobId(null);
+    setStatus('idle');
+    setRequeued(false);
+    setAttempts(0);
+    setOffline(false);
+    setMessage(null);
+    setPreview(null);
+    setClearOpen(false);
+  };
+
+  /**
+   * Xóa toàn bộ lookbook: đưa canvas về mẫu mặc định, bỏ kết quả và job đang gắn.
+   * Lưu ngay lên máy chủ (không chờ debounce) để bản lưu cũ bị ghi đè và không xung đột giữa các lần mở.
+   * Có thể hoàn tác bằng Ctrl+Z (chỉ khôi phục node và nối, không khôi phục kết quả).
+   */
+  const clearAll = () => {
+    stopPolling();
+    if (saveTimer.current) window.clearTimeout(saveTimer.current);
+    pushHistory();
+    setNodes(INITIAL_NODES);
+    setLinks(INITIAL_LINKS);
+    setView(DEFAULT_VIEW);
+    setItems([]);
+    setJobId(null);
+    setStatus('idle');
+    setRequeued(false);
+    setAttempts(0);
+    setOffline(false);
+    setMultiAngle(false);
+    setMessage(null);
+    setSelected(null);
+    setPreview(null);
+    setClearOpen(false);
+    fetch('/api/layouts/lookbook', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        layout: { nodes: INITIAL_NODES, links: INITIAL_LINKS, view: DEFAULT_VIEW, jobId: null, multiAngle: false },
+      }),
+    }).catch(() => { /* mất mạng: lần thay đổi sau sẽ lưu lại */ });
+    notifyUndo('Đã xóa toàn bộ lookbook');
+  };
+
   const run = async () => {
     setMessage(null);
     if (!facesNode) { setMessage('Nối node "Ảnh khuôn mặt" vào Lookbook.'); return; }
@@ -792,7 +870,7 @@ function LookbookCanvas() {
     return { id: n.id, kind: n.kind, d: edgePath(s.x, s.y, t.x, t.y) };
   });
   // Node video nối cố định từ đầu ra của Lookbook (không gỡ được bằng cách nhấp)
-  const postEdgePaths = [...videoNodes, ...sheetNodes].map((v) => ({ d: edgePath(genNode.x + GEN_W, genNode.y + OUT_Y, v.x, v.y + OUT_Y), kind: v.kind }));
+  const postEdgePaths = [...videoNodes, ...sheetNodes].map((v) => ({ id: v.id, d: edgePath(genNode.x + GEN_W, genNode.y + OUT_Y, v.x, v.y + OUT_Y), kind: v.kind }));
 
   const pendingNode = pending ? nodes.find((n) => n.id === pending.from) : null;
   const pendingPath = pending && pendingNode
@@ -812,7 +890,13 @@ function LookbookCanvas() {
   const resultGroups = groupResults(items);
   const boardX = genNode.x + GEN_W + 80 + NODE_W + 70;
   const boardPlacements = layoutBoards(resultGroups, boardX, genNode.y);
-  const boardEdges = boardPlacements.map((b) => ({ key: b.key, d: edgePath(genNode.x + GEN_W, genNode.y + OUT_Y, b.x, b.y + 17) }));
+  // Bảng Video nhận dữ liệu từ các node Tạo video (cổng ra bên phải), các bảng khác từ Lookbook
+  const boardEdges = boardPlacements.flatMap((b) => {
+    if (b.key === 'video' && videoNodes.length > 0) {
+      return videoNodes.map((v) => ({ key: `${b.key}-${v.id}`, kind: 'video' as Kind, d: edgePath(v.x + NODE_W, v.y + OUT_Y, b.x, b.y + 17) }));
+    }
+    return [{ key: b.key, kind: 'generator' as Kind, d: edgePath(genNode.x + GEN_W, genNode.y + OUT_Y, b.x, b.y + 17) }];
+  });
   const focusResults = () => {
     const el = rootRef.current;
     if (!el || boardPlacements.length === 0) return;
@@ -923,6 +1007,49 @@ function LookbookCanvas() {
           )}
         </div>
 
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setClearOpen((v) => !v)}
+            disabled={busy}
+            title={busy ? 'Chờ lookbook đang chạy xong rồi mới xóa' : 'Xóa kết quả hoặc xóa toàn bộ lookbook'}
+            aria-expanded={clearOpen}
+            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs bg-[#111A2D]/90 backdrop-blur border border-[#26324D] hover:bg-red-500/10 hover:text-red-300 hover:border-red-500/40 transition disabled:opacity-40"
+          >
+            <Trash2 className="w-3.5 h-3.5" /> Xóa
+            <ChevronDown className={`w-3 h-3 transition-transform ${clearOpen ? 'rotate-180' : ''}`} />
+          </button>
+          {clearOpen && (
+            <div className="absolute left-0 top-full mt-2 w-64 rounded-xl bg-[#111A2D] border border-[#26324D] shadow-2xl shadow-black/50 p-1.5 space-y-1">
+              <button
+                type="button"
+                onClick={clearResults}
+                className="w-full text-left rounded-lg px-3 py-2 hover:bg-[#162238]"
+              >
+                <span className="block text-xs font-semibold">Xóa kết quả</span>
+                <span className="block text-[11px] text-[#64748B]">Bỏ ảnh và video đã tạo, giữ nguyên node và cách nối</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (window.confirm('Xóa toàn bộ lookbook và dựng lại từ mẫu mặc định? Kết quả đã tạo sẽ không còn hiển thị trên canvas.')) clearAll();
+                }}
+                className="w-full text-left rounded-lg px-3 py-2 hover:bg-red-500/10"
+              >
+                <span className="block text-xs font-semibold text-red-300">Xóa toàn bộ và dựng lại</span>
+                <span className="block text-[11px] text-[#64748B]">Về mẫu mặc định, xóa node, kết quả và bản lưu cũ</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setClearOpen(false)}
+                className="w-full rounded-lg px-3 py-1.5 text-[11px] text-[#64748B] hover:text-[#CBD5E1]"
+              >
+                Hủy
+              </button>
+            </div>
+          )}
+        </div>
+
         <button
           type="button"
           onClick={() => {
@@ -975,7 +1102,7 @@ function LookbookCanvas() {
         <svg className="absolute left-0 top-0 overflow-visible" width={1} height={1}>
           {edges.map((e) => (
             <g key={e.id}>
-              <path d={e.d} fill="none" stroke={KIND_META[e.kind].color} strokeWidth={2.5} strokeLinecap="round" pointerEvents="none" opacity={0.9} />
+              <FlowLine d={e.d} color={KIND_META[e.kind].color} flowing={busy} />
               <path
                 data-ui
                 d={e.d}
@@ -990,11 +1117,19 @@ function LookbookCanvas() {
               </path>
             </g>
           ))}
-          {postEdgePaths.map((e, i) => (
-            <path key={i} d={e.d} fill="none" stroke={KIND_META[e.kind].color} strokeWidth={2.5} strokeLinecap="round" pointerEvents="none" opacity={0.9} />
+          {postEdgePaths.map((e) => (
+            <FlowLine key={`post-${e.id}`} d={e.d} color={KIND_META[e.kind].color} flowing={busy} />
           ))}
           {boardEdges.map((e) => (
-            <path key={`board-${e.key}`} d={e.d} fill="none" stroke={KIND_META.generator.color} strokeWidth={2} strokeDasharray="7 6" strokeLinecap="round" pointerEvents="none" opacity={0.75} />
+            <FlowLine
+              key={`board-${e.key}`}
+              d={e.d}
+              color={KIND_META[e.kind].color}
+              width={2}
+              dashed={!busy}
+              flowing={busy}
+              opacity={0.75}
+            />
           ))}
           {pendingPath && (
             <path d={pendingPath} fill="none" stroke="#94A3B8" strokeWidth={2} strokeDasharray="6 5" pointerEvents="none" />
@@ -1324,6 +1459,7 @@ function LookbookCanvas() {
                 selected={selected === n.id}
                 onHeaderDown={(e) => startNodeDrag(e, n)}
                 onDelete={busy ? undefined : () => removeNode(n)}
+                rightPort
               >
                 <div className="p-3 space-y-2">
                   <Caption>Thời lượng</Caption>
@@ -1626,7 +1762,7 @@ function Segmented({
 }
 
 function NodeShell({
-  node, selected, title, onHeaderDown, onOutDown, onDelete, children,
+  node, selected, title, onHeaderDown, onOutDown, onDelete, rightPort, children,
 }: {
   node: FlowNode;
   selected: boolean;
@@ -1634,6 +1770,8 @@ function NodeShell({
   onHeaderDown: (e: React.PointerEvent) => void;
   onOutDown?: (e: React.PointerEvent) => void;
   onDelete?: () => void;
+  /** Cổng ra bên phải: node nguồn của dữ liệu (ví dụ Tạo video → bảng Video) */
+  rightPort?: boolean;
   children: React.ReactNode;
 }) {
   const meta = KIND_META[node.kind];
@@ -1679,6 +1817,12 @@ function NodeShell({
         <span
           className="absolute w-3.5 h-3.5 rounded-full ring-2 ring-[#111A2D]"
           style={{ left: -7, top: OUT_Y - 7, background: meta.color }}
+        />
+      )}
+      {rightPort && (
+        <span
+          className="absolute w-3.5 h-3.5 rounded-full ring-2 ring-[#111A2D]"
+          style={{ right: -7, top: OUT_Y - 7, background: meta.color }}
         />
       )}
     </div>
