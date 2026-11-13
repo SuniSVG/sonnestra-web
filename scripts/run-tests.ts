@@ -12,6 +12,7 @@ import { runVideoDurationTests } from '../tests/video-duration.test.ts';
 import { runVieneuTests } from '../tests/vieneu.test.ts';
 import { runVieneuWorkerTests } from '../tests/vieneu-worker.test.ts';
 import { runTokenMeterTests } from '../tests/token-meter.test.ts';
+import { runRegenNoticeTests } from '../tests/regen-notice.test.ts';
 
 async function main() {
   console.log('========================================');
@@ -37,6 +38,7 @@ async function main() {
     await runVieneuTests();
     await runVieneuWorkerTests();
     runTokenMeterTests();
+    runRegenNoticeTests();
 
     console.log('========================================');
     console.log('✅ ALL TEST SUITES PASSED SUCCESSFULLY');

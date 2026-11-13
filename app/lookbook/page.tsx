@@ -25,7 +25,7 @@ import {
 
 /* ───────────────────────── Kiểu dữ liệu ───────────────────────── */
 
-type Kind = 'faces' | 'char' | 'face' | 'outfit' | 'settings' | 'scene' | 'video' | 'sheet' | 'frame' | 'voice' | 'generator';
+type Kind = 'faces' | 'char' | 'face' | 'outfit' | 'settings' | 'scene' | 'video' | 'sheet' | 'frame' | 'voice' | 'prompt' | 'generator';
 type CanvasKind = Exclude<Kind, 'generator'>;
 type Ratio = '9:16' | '16:9' | '1:1';
 type RunStatus = 'idle' | 'uploading' | 'queued' | 'running' | 'done' | 'failed';
@@ -66,6 +66,10 @@ type FlowNode = {
   duration?: VideoDuration;
   resolution?: '720p' | '1080p';
   motion?: string;
+  /** Node Prompt: mô tả, chế độ (ảnh/video) và job đang theo dõi (chỉ lưu id, không lưu link ký). */
+  promptText?: string;
+  promptMode?: 'image' | 'video';
+  jobId?: string | null;
   /** Node Giọng VieNeu: lời đọc và mã giọng (file âm thanh không lưu trong bố cục). */
   text?: string;
   voiceId?: string;
@@ -89,7 +93,7 @@ const NODE_W = 260;
 const GEN_W = 400;
 const OUT_Y = 22;
 /** Vị trí chấm đầu vào của node Lookbook, tính từ đỉnh node (mỗi hàng 36px, sau thanh tiêu đề 40px) */
-type InputKind = Exclude<CanvasKind, 'video' | 'sheet' | 'frame' | 'voice'>;
+type InputKind = Exclude<CanvasKind, 'video' | 'sheet' | 'frame' | 'voice' | 'prompt'>;
 const IN_Y: Record<InputKind, number> = { faces: 58, char: 94, face: 130, outfit: 166, settings: 202, scene: 238 };
 
 const KIND_META: Record<Kind, { color: string; label: string; icon: LucideIcon }> = {
@@ -100,6 +104,7 @@ const KIND_META: Record<Kind, { color: string; label: string; icon: LucideIcon }
   settings: { color: '#A78BFA', label: 'Cấu hình', icon: SlidersHorizontal },
   scene: { color: '#FB923C', label: 'Bối cảnh', icon: MapPin },
   video: { color: '#F87171', label: 'Tạo video', icon: Film },
+  prompt: { color: '#FACC15', label: 'Prompt', icon: Sparkles },
   voice: { color: '#A3E635', label: 'Giọng VieNeu', icon: Mic },
   generator: { color: '#34D399', label: 'Lookbook', icon: Wand2 },
   sheet: { color: '#E8C36A', label: 'Bảng tổng (lưới look)', icon: Grid3x3 },
@@ -117,7 +122,7 @@ const INITIAL_NODES: FlowNode[] = [
   { id: GEN_ID, kind: 'generator', x: 700, y: 60 },
   { id: 'faces', kind: 'faces', x: 40, y: 60, files: [], previews: [] },
   { id: 'char-1', kind: 'char', x: 40, y: 300, views: 'front-side' },
-  { id: 'face-1', kind: 'face', x: 40, y: 540, grid: 6 },
+  { id: 'face-1', kind: 'face', x: 40, y: 660, grid: 6 },
   { id: 'settings', kind: 'settings', x: 40, y: 780, aspect: '9:16' },
   { id: 'outfit-1', kind: 'outfit', x: 340, y: 60, outfit: 'cream tweed blazer with pearl buttons, A-line skirt, Mary Jane shoes' },
   { id: 'outfit-2', kind: 'outfit', x: 340, y: 300, outfit: 'black cropped jacket, wide-leg silver denim, black boots' },
@@ -223,8 +228,8 @@ function LookbookCanvas() {
     if (!hydrated) return;
     if (saveTimer.current) window.clearTimeout(saveTimer.current);
     saveTimer.current = window.setTimeout(() => {
-      const slim = nodes.map(({ id, kind, x, y, outfit, scene, aspect, views, grid, duration, resolution, motion, cols, width, labels, title, tint, w, h, text, voiceId }) => ({
-        id, kind, x, y, outfit, scene, aspect, views, grid, duration, resolution, motion, cols, width, labels, title, tint, w, h, text, voiceId,
+      const slim = nodes.map(({ id, kind, x, y, outfit, scene, aspect, views, grid, duration, resolution, motion, cols, width, labels, title, tint, w, h, text, voiceId, promptText, promptMode, jobId }) => ({
+        id, kind, x, y, outfit, scene, aspect, views, grid, duration, resolution, motion, cols, width, labels, title, tint, w, h, text, voiceId, promptText, promptMode, jobId,
       }));
       fetch('/api/layouts/lookbook', {
         method: 'PUT',
@@ -433,7 +438,8 @@ function LookbookCanvas() {
 
   const startNodeDrag = (e: React.PointerEvent, n: FlowNode) => {
     if (e.button !== 0) return;
-    if ((e.target as Element).closest('button,input,textarea,select')) return;
+    // Không kéo khi bấm vào nút, ô nhập, nhãn (nhãn mở hộp chọn file) hoặc phần tử đánh dấu không kéo
+    if ((e.target as Element).closest('button,input,textarea,select,label,a,audio,[data-no-drag]')) return;
     e.stopPropagation();
     setSelected(n.id);
     // Kéo khung nhóm thì các node nằm trong khung đi cùng
@@ -446,8 +452,9 @@ function LookbookCanvas() {
     rootRef.current?.setPointerCapture(e.pointerId);
   };
 
+  // Nối node chỉ đổi bố cục trên canvas, không ảnh hưởng job đang chạy, nên cho phép cả khi đang tạo
   const startConnect = (e: React.PointerEvent, from: string) => {
-    if (e.button !== 0 || busy) return;
+    if (e.button !== 0) return;
     e.stopPropagation();
     e.preventDefault();
     const w = toWorld(e.clientX, e.clientY);
@@ -564,6 +571,10 @@ function LookbookCanvas() {
     setNodes((prev) => {
       if (kind === 'video') {
         return [...prev, { id, kind, x: genNode.x + GEN_W + 80, y: genNode.y, duration: '5s', resolution: '720p', motion: '' }];
+      }
+      if (kind === 'prompt') {
+        const k = prev.filter((n) => n.kind === 'prompt').length;
+        return [...prev, { id, kind, x: genNode.x + GEN_W + 80, y: genNode.y + 700 + k * 260, promptText: '', promptMode: 'image' }];
       }
       if (kind === 'sheet') {
         const k = prev.filter((n) => n.kind === 'sheet').length;
@@ -887,7 +898,22 @@ function LookbookCanvas() {
   const doneNote = status === 'done' ? finishSummary(itemSummary) : null;
 
   /* ── Bảng kết quả trên canvas: cột bên phải, sau cột node Tạo video và Bảng tổng ── */
-  const resultGroups = groupResults(items);
+  /* ── Gắn kết quả vào đúng node tạo ra nó (hiện ngay trên node). Mỗi kết quả chỉ gắn một lần. ── */
+  const inlineByNode = new Map<string, Item[]>();
+  const claimed = new Set<string>();
+  const claim = (nodeId: string, pick: (it: Item) => boolean) => {
+    const got = items.filter((it) => !claimed.has(it.id) && pick(it));
+    got.forEach((it) => claimed.add(it.id));
+    inlineByNode.set(nodeId, got);
+  };
+  // Id trong graph: char-N, face-N, video-N theo thứ tự node (khớp buildGraph)
+  charNodes.forEach((n, i) => claim(n.id, (it) => it.kind === 'sheet' && it.nodeId === `char-${i + 1}`));
+  faceNodes.forEach((n, i) => claim(n.id, (it) => it.kind === 'face' && it.nodeId === `face-${i + 1}`));
+  // Flat-lay: khớp theo nội dung trang phục của node
+  outfitNodes.forEach((n) => claim(n.id, (it) => it.kind === 'flat' && (it.outfit ?? '').trim() === (n.outfit ?? '').trim()));
+  videoNodes.forEach((n, i) => claim(n.id, (it) => it.kind === 'video' && it.nodeId === `video-${i + 1}`));
+  // Kết quả không khớp node nào (ví dụ đã sửa trang phục sau khi chạy) vẫn hiện ở bảng chung
+  const resultGroups = groupResults(items.filter((it) => !claimed.has(it.id)));
   const boardX = genNode.x + GEN_W + 80 + NODE_W + 70;
   const boardPlacements = layoutBoards(resultGroups, boardX, genNode.y);
   // Bảng Video nhận dữ liệu từ các node Tạo video (cổng ra bên phải), các bảng khác từ Lookbook
@@ -914,6 +940,7 @@ function LookbookCanvas() {
     { kind: 'settings', disabled: false, hint: 'Tỉ lệ khung' },
     { kind: 'scene', disabled: false, hint: 'Địa điểm: chữ mô tả và ảnh tham chiếu' },
     { kind: 'video', disabled: false, hint: 'Video cho mỗi look, lấy từ Lookbook' },
+    { kind: 'prompt', disabled: false, hint: 'Mô tả ý tưởng, tạo ảnh hoặc video ngay tại node' },
     { kind: 'voice', disabled: false, hint: 'Đọc văn bản tiếng Việt, tải WAV' },
     { kind: 'sheet', disabled: false, hint: 'Ghép các look thành một ảnh lưới' },
     { kind: 'frame', disabled: false, hint: 'Khung bao quanh một nhóm node' },
@@ -1201,6 +1228,7 @@ function LookbookCanvas() {
                   />
                   <p className="text-[10px] text-[#64748B]">Toàn thân, nền trắng. Dùng làm danh tính cho mọi look.</p>
                 </div>
+                <InlineResults items={inlineByNode.get(n.id) ?? []} onOpen={(it) => setPreview(it)} />
               </NodeShell>
             );
           }
@@ -1231,6 +1259,7 @@ function LookbookCanvas() {
                   />
                   <p className="text-[10px] text-[#64748B]">Chân dung cận mặt nhiều góc, giữ cùng khuôn mặt.</p>
                 </div>
+                <InlineResults items={inlineByNode.get(n.id) ?? []} onOpen={(it) => setPreview(it)} />
               </NodeShell>
             );
           }
@@ -1264,6 +1293,7 @@ function LookbookCanvas() {
                     <span>{(n.outfit ?? '').length}/200</span>
                   </div>
                 </div>
+                <InlineResults items={inlineByNode.get(n.id) ?? []} onOpen={(it) => setPreview(it)} />
               </NodeShell>
             );
           }
@@ -1290,6 +1320,21 @@ function LookbookCanvas() {
                   />
                   <p className="text-[10px] text-[#64748B]">{RATIO_LABEL[n.aspect ?? '9:16']}</p>
                 </div>
+              </NodeShell>
+            );
+          }
+
+          if (n.kind === 'prompt') {
+            return (
+              <NodeShell
+                key={n.id}
+                node={n}
+                title="Prompt"
+                selected={selected === n.id}
+                onHeaderDown={(e) => startNodeDrag(e, n)}
+                onDelete={() => removeNode(n)}
+              >
+                <PromptBody node={n} onPatch={(patch) => patchNode(n.id, patch)} onOpen={(it) => setPreview(it)} />
               </NodeShell>
             );
           }
@@ -1482,7 +1527,11 @@ function LookbookCanvas() {
                   <p className="text-[10px] text-[#64748B]">
                     {outfits.length > 0 ? `Mỗi look 1 video 720p · ${outfits.length} video` : 'Nối trang phục trước khi chạy'}
                   </p>
+                  <p className="text-[10px] leading-relaxed text-[#FCD34D] bg-[#FCD34D]/10 border border-[#FCD34D]/25 rounded-lg px-2 py-1.5">
+                    Ghi chú: cần ghép nhiều ảnh thì chọn <b>Wan + Flux</b>. Chỉ từ 1 ảnh thì chọn <b>Pika</b>.
+                  </p>
                 </div>
+                <InlineResults items={inlineByNode.get(n.id) ?? []} onOpen={(it) => setPreview(it)} />
               </NodeShell>
             );
           }
@@ -1710,6 +1759,138 @@ function ResultCard({ item, onOpen }: { item: Item; onOpen: () => void }) {
   );
 }
 
+/**
+ * Node Prompt: tạo ảnh hoặc video trực tiếp từ mô tả, không đi qua node Lookbook.
+ * Job được theo dõi bằng jobId lưu trên node, nên tải lại trang vẫn tiếp tục theo dõi.
+ */
+function PromptBody({ node, onPatch, onOpen }: { node: FlowNode; onPatch: (p: Partial<FlowNode>) => void; onOpen: (it: Item) => void }) {
+  const mode = node.promptMode ?? 'image';
+  const text = node.promptText ?? '';
+  const jobId = node.jobId ?? null;
+  const [job, setJob] = useState<{ status: string; error: string | null; url: string | null } | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+
+  useEffect(() => {
+    if (!jobId) { setJob(null); return; }
+    let stopped = false;
+    let timer: number | undefined;
+    const tick = async () => {
+      try {
+        const res = await fetch(`/api/jobs/${jobId}`, { cache: 'no-store' });
+        if (stopped) return;
+        if (!res.ok) {
+          setJob({ status: 'failed', error: 'Không tải được tác vụ', url: null });
+          return;
+        }
+        const data = (await res.json()) as { job: { status: string; error?: string | null }; downloadUrl?: string | null };
+        if (stopped) return;
+        setJob({ status: data.job.status, error: data.job.error ?? null, url: data.downloadUrl ?? null });
+        if (['done', 'failed', 'cancelled', 'refunded'].includes(data.job.status)) return;
+        timer = window.setTimeout(tick, 4000);
+      } catch {
+        if (!stopped) timer = window.setTimeout(tick, 6000);
+      }
+    };
+    void tick();
+    return () => {
+      stopped = true;
+      if (timer) window.clearTimeout(timer);
+    };
+  }, [jobId]);
+
+  const run = async () => {
+    setErr(null);
+    const prompt = text.trim();
+    if (prompt.length < 10) { setErr('Mô tả cần ít nhất 10 ký tự.'); return; }
+    setSending(true);
+    try {
+      const body = mode === 'image'
+        ? { kind: 'image', prompt, aspectRatio: '9:16', imageService: 'flux' }
+        : { kind: 'video', prompt, duration: '5s', aspectRatio: '9:16', resolution: '720p', service: 'wan', pipeline: 'text_to_video', referenceImages: [] };
+      const res = await fetch('/api/jobs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (!res.ok) { setErr(data?.error?.message ?? 'Không tạo được tác vụ'); return; }
+      onPatch({ jobId: data.job.id });
+      setJob({ status: 'queued', error: null, url: null });
+    } catch {
+      setErr('Mất kết nối, thử lại sau.');
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const working = job?.status === 'queued' || job?.status === 'running';
+  const statusText = !job ? null
+    : working ? (mode === 'video' ? 'Đang tạo video…' : 'Đang tạo ảnh…')
+    : job.status === 'done' ? 'Xong'
+    : null;
+
+  return (
+    <div className="p-3 space-y-2">
+      <Caption>Chế độ</Caption>
+      <Segmented
+        disabled={sending || working}
+        value={mode}
+        onChange={(v) => onPatch({ promptMode: v as 'image' | 'video' })}
+        options={[{ value: 'image', label: 'Tạo ảnh' }, { value: 'video', label: 'Tạo video' }]}
+        color={KIND_META.prompt.color}
+      />
+      <textarea
+        value={text}
+        maxLength={1000}
+        disabled={sending || working}
+        onChange={(e) => onPatch({ promptText: e.target.value })}
+        placeholder="Mô tả cảnh, nhân vật, ánh sáng, chuyển động…"
+        className="w-full h-24 resize-none select-text rounded-lg bg-[#0A1020] border border-[#26324D] p-2.5 text-xs leading-relaxed placeholder:text-[#475569] focus:outline-none focus:border-[#FACC15] focus:ring-2 focus:ring-[#FACC15]/20"
+      />
+      <button
+        type="button"
+        onClick={run}
+        disabled={sending || working}
+        className="w-full flex items-center justify-center gap-1.5 rounded-lg bg-[#FACC15] text-[#0B1220] text-xs font-semibold py-2 disabled:opacity-50"
+      >
+        {sending || working ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+        {working ? 'Đang tạo…' : 'Tạo ngay'}
+      </button>
+      {err && <p className="text-[11px] text-[#FCA5A5]">{err}</p>}
+      {statusText && <p className="text-[11px] text-[#94A3B8]">{statusText}</p>}
+      {job?.status === 'failed' && (
+        <p className="text-[11px] text-[#FCA5A5]">{job.error ?? 'Tạo lỗi, token đã được hoàn.'}</p>
+      )}
+      {job?.status === 'done' && job.url && (
+        <button
+          type="button"
+          onClick={() => onOpen({ id: jobId ?? node.id, nodeId: node.id, kind: mode === 'video' ? 'video' : 'look', outfit: text, url: job.url, error: null, skipped: false })}
+          className="block w-full rounded-lg overflow-hidden border border-[#26324D] bg-[#0A1020]"
+        >
+          {mode === 'video' ? (
+            <video src={job.url} muted loop playsInline autoPlay preload="metadata" className="w-full aspect-[3/4] object-cover pointer-events-none" />
+          ) : (
+            <img src={job.url} alt="" className="w-full aspect-[3/4] object-cover" />
+          )}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Kết quả hiện ngay trên node tạo ra nó (ảnh hoặc video). Ô lỗi cũng hiện để biết node nào hỏng. */
+function InlineResults({ items, onOpen }: { items: Item[]; onOpen: (it: Item) => void }) {
+  if (items.length === 0) return null;
+  return (
+    <div className="px-3 pb-3 pt-2 grid grid-cols-3 gap-1.5 border-t border-[#26324D]">
+      {items.map((it) => (
+        <ResultCard key={it.id} item={it} onOpen={() => onOpen(it)} />
+      ))}
+    </div>
+  );
+}
+
 function StatusPill({ status }: { status: RunStatus }) {
   const map: Record<RunStatus, { text: string; cls: string }> = {
     idle: { text: 'Sẵn sàng', cls: 'bg-[#1E293B] text-[#94A3B8]' },
@@ -1779,7 +1960,8 @@ function NodeShell({
   return (
     <div
       data-node-id={node.id}
-      className={`absolute rounded-2xl bg-[#111A2D] shadow-xl shadow-black/50 border border-[#26324D] transition-shadow ${selected ? 'ring-2 ring-white/25' : ''}`}
+      onPointerDown={onHeaderDown}
+      className={`absolute rounded-2xl bg-[#111A2D] shadow-xl shadow-black/50 border border-[#26324D] transition-shadow cursor-grab active:cursor-grabbing ${selected ? 'ring-2 ring-white/25' : ''}`}
       style={{ left: node.x, top: node.y, width: NODE_W }}
     >
       <div

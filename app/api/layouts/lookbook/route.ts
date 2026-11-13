@@ -4,8 +4,8 @@ import { requireServerUser, getSupabaseAdmin } from '@/lib/supabase/server';
 const KEY = 'lookbook-canvas';
 const MAX_NODES = 200;
 const MAX_BYTES = 256 * 1024;
-const KINDS = new Set(['generator', 'faces', 'char', 'face', 'outfit', 'settings', 'scene', 'video', 'sheet', 'frame', 'voice']);
-const ALLOWED = ['id', 'kind', 'x', 'y', 'outfit', 'scene', 'aspect', 'views', 'grid', 'duration', 'resolution', 'motion', 'cols', 'width', 'labels', 'title', 'tint', 'w', 'h', 'text', 'voiceId'] as const;
+const KINDS = new Set(['generator', 'faces', 'char', 'face', 'outfit', 'settings', 'scene', 'video', 'sheet', 'frame', 'voice', 'prompt']);
+const ALLOWED = ['id', 'kind', 'x', 'y', 'outfit', 'scene', 'aspect', 'views', 'grid', 'duration', 'resolution', 'motion', 'cols', 'width', 'labels', 'title', 'tint', 'w', 'h', 'text', 'voiceId', 'promptText', 'promptMode', 'jobId'] as const;
 
 /** Chỉ giữ các trường hợp lệ của bố cục; bỏ mọi thứ khác (kể cả dữ liệu ảnh). */
 function sanitize(raw: unknown) {
@@ -20,6 +20,9 @@ function sanitize(raw: unknown) {
       for (const k of ALLOWED) if (n[k] !== undefined) o[k] = n[k];
       if (typeof o.text === 'string') o.text = o.text.slice(0, 300);
       if (typeof o.voiceId === 'string') o.voiceId = o.voiceId.slice(0, 60);
+      if (typeof o.promptText === 'string') o.promptText = o.promptText.slice(0, 1000);
+      if (typeof o.jobId !== 'string' || o.jobId.length > 80) o.jobId = null;
+      if (o.promptMode !== 'image' && o.promptMode !== 'video') delete o.promptMode;
       o.x = Number(n.x) || 0;
       o.y = Number(n.y) || 0;
       return o;

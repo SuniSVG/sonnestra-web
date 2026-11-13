@@ -11,6 +11,10 @@ import { CREDITS_EVENT } from '@/lib/credits-events';
 import TokenMeter from '@/components/tokens/TokenMeter';
 import { isTokenBreakdown, type TokenBreakdown } from '@/lib/tokens/types';
 import { clearTokenSnapshot, readTokenSnapshot, writeTokenSnapshot } from '@/lib/tokens/cache';
+import { readRegenSeen, regenGain, writeRegenSeen } from '@/lib/tokens/regen';
+
+/** Thời gian hiện thông báo token hồi trước khi tự tắt (ms) */
+const REGEN_NOTICE_MS = 8000;
 
 /** Làm mới số dư token định kỳ để thấy token hồi trong ngày */
 const TOKEN_REFRESH_MS = 60_000;
@@ -54,6 +58,7 @@ export default function Navbar({ currentCredits }: NavbarProps = {}) {
   const { user, loading } = useSession();
   const [tokens, setTokens] = useState<TokenBreakdown | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [regenNotice, setRegenNotice] = useState<{ amount: number; key: number } | null>(null);
 
   const userId = user?.id ?? null;
   const balance = tokens?.balance ?? currentCredits ?? null;
@@ -77,6 +82,10 @@ export default function Navbar({ currentCredits }: NavbarProps = {}) {
         appliedRef.current = issued;
         setTokens(d);
         writeTokenSnapshot(uid, d);
+        // Báo khi token hồi tăng so với lần xem trước (mỗi đợt hồi chỉ báo một lần)
+        const { gain, next } = regenGain(readRegenSeen(), uid, d.plan);
+        if (next) writeRegenSeen(next);
+        if (gain > 0) setRegenNotice({ amount: gain, key: Date.now() });
       })
       .catch(() => undefined); // lỗi mạng: giữ số đang hiện, không xóa về trống
   }, []);
@@ -117,6 +126,13 @@ export default function Navbar({ currentCredits }: NavbarProps = {}) {
 
   const closeMobile = () => setMobileOpen(false);
 
+  // Tự tắt thông báo hồi token sau một lúc
+  useEffect(() => {
+    if (!regenNotice) return;
+    const t = window.setTimeout(() => setRegenNotice(null), REGEN_NOTICE_MS);
+    return () => window.clearTimeout(t);
+  }, [regenNotice]);
+
   const meter = user
     ? balance !== null
       ? <TokenMeter balance={balance} plan={tokens?.plan ?? null} permanent={tokens?.permanent ?? null} />
@@ -124,8 +140,9 @@ export default function Navbar({ currentCredits }: NavbarProps = {}) {
     : null;
 
   return (
+    <>
     <header className="sticky top-0 z-50 bg-[#0D1421]/95 backdrop-blur-md border-b border-white/[0.06]">
-      <div className="max-w-[1400px] mx-auto px-4 sm:px-6 xl:px-8 h-16 flex items-center justify-between gap-6">
+      <div className="max-w-[1600px] mx-auto px-4 sm:px-6 xl:px-8 h-16 flex items-center justify-between gap-4">
         <Link href="/" aria-label={`${BRAND.name} - Trang chủ`} className="flex items-center shrink-0 rounded-lg p-1 focus-visible:ring-2 focus-visible:ring-[#FF9F1C] hover:opacity-90 transition-opacity">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/brand/logo-full.png" alt="" className="hidden sm:block h-8 w-auto" />
@@ -133,7 +150,7 @@ export default function Navbar({ currentCredits }: NavbarProps = {}) {
           <img src="/brand/logo-mark.png" alt="" className="sm:hidden h-9 w-auto" />
         </Link>
 
-        <nav className="hidden xl:flex items-center gap-1 text-[13px] font-medium whitespace-nowrap">
+        <nav className="hidden xl:flex items-center gap-0.5 2xl:gap-1 text-[13px] font-medium whitespace-nowrap min-w-0">
           {NAV_LINKS.map((link) => {
             const active = isActive(pathname, link.href);
             return (
@@ -141,7 +158,7 @@ export default function Navbar({ currentCredits }: NavbarProps = {}) {
                 key={link.href}
                 href={link.href}
                 aria-current={active ? 'page' : undefined}
-                className={`whitespace-nowrap px-3 py-2 rounded-lg transition-colors ${
+                className={`whitespace-nowrap px-2 2xl:px-3 py-2 rounded-lg transition-colors ${
                   active
                     ? 'text-[#FF9F1C] bg-[#FF9F1C]/10 ring-1 ring-inset ring-[#FF9F1C]/25'
                     : 'text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-white/[0.05]'
@@ -153,11 +170,11 @@ export default function Navbar({ currentCredits }: NavbarProps = {}) {
           })}
         </nav>
 
-        <div className="hidden xl:flex items-center gap-3 shrink-0">
+        <div className="hidden xl:flex items-center gap-2 2xl:gap-3 shrink-0">
           {meter}
-          <Link href="/create" className="btn-primary btn-sm whitespace-nowrap">
+          <Link href="/create" title="Tạo video ngay" aria-label="Tạo video ngay" className="btn-primary btn-sm whitespace-nowrap">
             <Sparkles className="w-4 h-4" />
-            <span>Tạo video ngay</span>
+            <span className="hidden 2xl:inline">Tạo video ngay</span>
           </Link>
           <AuthMenu />
         </div>
@@ -202,5 +219,32 @@ export default function Navbar({ currentCredits }: NavbarProps = {}) {
         </div>
       )}
     </header>
+    {regenNotice && (
+      <div
+        key={regenNotice.key}
+        role="status"
+        aria-live="polite"
+        className="fixed bottom-5 right-5 z-[60] flex items-start gap-3 max-w-[340px] rounded-xl bg-[#111A2D] border border-[#34D399]/40 shadow-2xl shadow-black/50 pl-4 pr-2 py-3"
+      >
+        <Sparkles className="w-4 h-4 mt-0.5 shrink-0 text-[#34D399]" />
+        <div className="flex-1 min-w-0">
+          <p className="text-sm font-semibold text-[#34D399]">
+            +{regenNotice.amount.toLocaleString('vi-VN')} token hồi
+          </p>
+          <p className="text-xs text-[#94A3B8] mt-0.5">
+            Đã cộng vào số dư. Token hồi được dùng trước token nạp thêm.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setRegenNotice(null)}
+          aria-label="Đóng thông báo"
+          className="p-1 rounded-md text-[#64748B] hover:text-[#F8FAFC] hover:bg-white/[0.05]"
+        >
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+    )}
+    </>
   );
 }
