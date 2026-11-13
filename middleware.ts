@@ -23,14 +23,14 @@ const PROTECTED_PREFIXES = [
 export async function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
 
-  // Mã đăng nhập (PKCE) lạc sang trang khác /auth/confirm: chuyển đúng về /auth/confirm để đổi thành phiên.
-  // Xảy ra khi Supabase không chấp nhận redirect URL và rơi về trang gốc hoặc trang khác.
-  const loginCode = request.nextUrl.searchParams.get('code');
-  if (loginCode && !pathname.startsWith('/auth/confirm')) {
-    const confirmUrl = new URL('/auth/confirm', publicOrigin(request));
-    confirmUrl.searchParams.set('code', loginCode);
-    confirmUrl.searchParams.set('next', pathname === '/auth/login' ? '/' : pathname);
-    return NextResponse.redirect(confirmUrl);
+  // Mã đăng nhập lạc sang trang khác /auth/confirm: chỉ bỏ tham số code khỏi URL rồi chuyển về đúng đường dẫn đó.
+  // Không đưa lại về /auth/confirm, nên không thể tạo vòng lặp chuyển hướng. Phiên đăng nhập được xử lý ở /auth/confirm.
+  if (request.nextUrl.searchParams.has('code') && !pathname.startsWith('/auth/confirm')) {
+    const clean = new URL(pathname, publicOrigin(request));
+    request.nextUrl.searchParams.forEach((value, key) => {
+      if (key !== 'code') clean.searchParams.append(key, value);
+    });
+    return NextResponse.redirect(clean);
   }
   const isProtected = PROTECTED_PREFIXES.some(
     (p) => pathname === p || pathname.startsWith(`${p}/`)
