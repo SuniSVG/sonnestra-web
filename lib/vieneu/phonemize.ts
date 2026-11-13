@@ -152,9 +152,20 @@ export async function isG2pInstalled(): Promise<boolean> {
   }
 }
 
+/** Giải nén gzip bằng API có sẵn trong trình duyệt (DecompressionStream). */
+async function gunzip(buf: ArrayBuffer): Promise<ArrayBuffer> {
+  if (typeof DecompressionStream === 'undefined') {
+    throw new Error('Trình duyệt chưa hỗ trợ giải nén gzip. Hãy dùng Chrome, Edge, Firefox hoặc Safari bản mới.');
+  }
+  const stream = new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return new Response(stream).arrayBuffer();
+}
+
 /** Tải wasm và từ điển, khởi tạo sea-g2p. Gọi một lần, kết quả được tái sử dụng. */
 export async function loadSeaG2p(onProgress?: ProgressFn): Promise<G2PBackend> {
-  const dictPromise = fetchBytes(G2P_DICT_URL, onProgress);
+  const dictPromise = fetchBytes(G2P_DICT_URL, onProgress).then((b) =>
+    G2P_DICT_URL.endsWith('.gz') ? gunzip(b) : b,
+  );
   dictPromise.catch(() => undefined); // nếu wasm lỗi trước, tránh unhandled rejection; lỗi vẫn được ném ở dưới
   const wasmBytes = await fetchBytes(G2P_WASM_URL);
   const { instance } = await WebAssembly.instantiate(wasmBytes, {});

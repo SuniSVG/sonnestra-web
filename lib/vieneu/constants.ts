@@ -25,8 +25,11 @@ export const CODEC_BASE_URL: string =
 export const ORT_WASM_BASE = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
 
 /** Bộ phonemizer sea-g2p (WASM + từ điển), do scripts build_wasm.sh tạo ra. */
-export const G2P_WASM_URL = '/vieneu/sea_g2p.wasm';
-export const G2P_DICT_URL = '/vieneu/sea_g2p.bin';
+/** Thư mục chứa sea_g2p.wasm và sea_g2p.bin.gz. Mặc định là public/vieneu (chạy local),
+ *  đặt NEXT_PUBLIC_VIENEU_G2P_BASE để trỏ tới Supabase Storage khi deploy. */
+const G2P_BASE: string = process.env.NEXT_PUBLIC_VIENEU_G2P_BASE || '/vieneu';
+export const G2P_WASM_URL = `${G2P_BASE}/sea_g2p.wasm`;
+export const G2P_DICT_URL = `${G2P_BASE}/sea_g2p.bin.gz`;
 export const VOICES_URL = '/vieneu/voices.json';
 
 export const GRAPH_FILES = {
