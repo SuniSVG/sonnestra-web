@@ -30,7 +30,11 @@ export default function LoginPage() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const code = params.get('error');
-    if (code) setErrorMessage(ERROR_TEXT[code] ?? 'Đăng nhập không thành công.');
+    const detail = params.get('detail');
+    if (code) {
+      const base = ERROR_TEXT[code] ?? 'Đăng nhập không thành công.';
+      setErrorMessage(detail ? `${base} (Mã lỗi: ${detail})` : base);
+    }
     const next = params.get('next');
     if (next && next.startsWith('/') && !next.startsWith('//')) setNextPath(next);
     if (params.get('mode') === 'register') setMode('register');

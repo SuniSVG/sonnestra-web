@@ -84,9 +84,10 @@ export async function POST(req: NextRequest) {
 
     // Ảnh: chỉ tạo từ chữ, không có ảnh tham chiếu và giọng đọc
     if (kind === 'image') {
-      if (referenceImages.length > 0) {
+      // Ảnh tham chiếu chỉ dùng được với FLUX 3 Klein (Qwen chưa hỗ trợ)
+      if (referenceImages.length > 0 && imageService !== 'flux') {
         return NextResponse.json(
-          { error: { code: 'INVALID_INPUT', message: 'Tạo ảnh hiện chỉ hỗ trợ từ chữ, không dùng ảnh tham chiếu.' } },
+          { error: { code: 'INVALID_INPUT', message: 'Ảnh tham chiếu chỉ dùng được với FLUX 3 Klein.' } },
           { status: 400 }
         );
       }
@@ -147,7 +148,7 @@ export async function POST(req: NextRequest) {
         : kind === 'prompt'
         ? { duration: '5s', aspectRatio, resolution: '720p', style, pipeline: 'text_to_video', referenceImages: [], promptOptions: promptOptions ?? { target: 'video', lang: 'en' } }
         : kind === 'image'
-        ? { duration: '5s', aspectRatio, resolution: '720p', style, pipeline: 'text_to_video', referenceImages: [], imageService }
+        ? { duration: '5s', aspectRatio, resolution: '720p', style, pipeline: 'text_to_video', referenceImages, imageService }
         : {
             duration,
             aspectRatio,

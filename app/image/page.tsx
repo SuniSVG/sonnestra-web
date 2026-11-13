@@ -2,11 +2,15 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Sparkles, Download, Loader2, AlertTriangle, ImageIcon, RotateCcw } from 'lucide-react';
+import { Sparkles, Download, Loader2, AlertTriangle, ImageIcon, RotateCcw, Upload, X } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import AuthGate from '@/components/AuthGate';
 import { imageCreditCost } from '@/config/pricing';
 import type { VideoJob } from '@/lib/types';
+import { createSupabaseStorageClient } from '@/lib/supabase/browser';
+
+const MAX_REFERENCES = 3;
+const MAX_REFERENCE_BYTES = 10 * 1024 * 1024;
 
 type Ratio = '9:16' | '16:9' | '1:1';
 
@@ -48,6 +52,8 @@ function ImageGenerator() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [job, setJob] = useState<VideoJob | null>(null);
   const [history, setHistory] = useState<VideoJob[]>([]);
+  const [referencePreviews, setReferencePreviews] = useState<string[]>([]);
+  const [referenceFiles, setReferenceFiles] = useState<File[]>([]);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const cost = imageCreditCost();
@@ -101,6 +107,71 @@ function ImageGenerator() {
     return () => stopPolling();
   }, []);
 
+  const handleReferenceUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+    e.target.value = '';
+    if (referenceFiles.length + files.length > MAX_REFERENCES) {
+      setErrorMsg(`Bạn chỉ có thể tải lên tối đa ${MAX_REFERENCES} ảnh tham chiếu.`);
+      return;
+    }
+    const newPreviews: string[] = [];
+    const newFiles: File[] = [];
+    for (const file of Array.from(files)) {
+      if (file.size > MAX_REFERENCE_BYTES) {
+        setErrorMsg(`Tệp "${file.name}" vượt quá kích thước 10MB.`);
+        return;
+      }
+      if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+        setErrorMsg(`Tệp "${file.name}" không đúng định dạng JPG/PNG/WebP.`);
+        return;
+      }
+      newPreviews.push(URL.createObjectURL(file));
+      newFiles.push(file);
+    }
+    setErrorMsg(null);
+    setReferencePreviews((prev) => [...prev, ...newPreviews]);
+    setReferenceFiles((prev) => [...prev, ...newFiles]);
+  };
+
+  const removeReference = (index: number) => {
+    setReferencePreviews((prev) => {
+      const url = prev[index];
+      if (url) URL.revokeObjectURL(url);
+      return prev.filter((_, i) => i !== index);
+    });
+    setReferenceFiles((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  /** Tải ảnh tham chiếu lên Storage bằng signed URL do server cấp. Trả về đường dẫn trong bucket. */
+  const uploadReferences = async (files: File[]): Promise<string[]> => {
+    if (files.length === 0) return [];
+    let prep: Response;
+    try {
+      prep = await fetch('/api/uploads/reference', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ files: files.map((f) => ({ mime: f.type, size: f.size })) }),
+      });
+    } catch {
+      throw new Error('Không kết nối được máy chủ để tải ảnh lên.');
+    }
+    const prepData = await prep.json().catch(() => ({}));
+    if (!prep.ok) throw new Error(prepData.error?.message || 'Không chuẩn bị được việc tải ảnh lên.');
+
+    const supabase = createSupabaseStorageClient();
+    const paths: string[] = [];
+    for (let i = 0; i < files.length; i++) {
+      const { path, token } = prepData.uploads[i];
+      const { error } = await supabase.storage
+        .from('reference-images')
+        .uploadToSignedUrl(path, token, files[i], { contentType: files[i].type });
+      if (error) throw new Error(`Tải ảnh "${files[i].name}" thất bại: ${error.message}`);
+      paths.push(path);
+    }
+    return paths;
+  };
+
   const submit = async () => {
     setErrorMsg(null);
     if (!promptOk) {
@@ -109,6 +180,13 @@ function ImageGenerator() {
     }
     setSubmitting(true);
     try {
+      let referencePaths: string[];
+      try {
+        referencePaths = await uploadReferences(referenceFiles);
+      } catch (err) {
+        setErrorMsg(err instanceof Error ? err.message : 'Không tải được ảnh tham chiếu.');
+        return;
+      }
       const res = await fetch('/api/jobs', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -117,6 +195,7 @@ function ImageGenerator() {
           imageService: 'flux',
           prompt: trimmed,
           aspectRatio: aspect,
+          referenceImages: referencePaths,
         }),
       });
       const data = await res.json();
@@ -187,6 +266,49 @@ function ImageGenerator() {
                 <span>{prompt.length}/{MAX_PROMPT}</span>
               </span>
             </label>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-[#94A3B8] flex items-center gap-1.5">
+                  <Upload className="w-3.5 h-3.5 text-[#34D399]" /> Ảnh tham chiếu (tùy chọn)
+                </span>
+                <span className="text-[11px] text-[#64748B]">{referenceFiles.length} / {MAX_REFERENCES} ảnh</span>
+              </div>
+              <p className="text-[11px] text-[#64748B] leading-relaxed">
+                FLUX sẽ bám theo ảnh này để giữ nhân vật, trang phục hoặc phong cách. JPG, PNG hoặc WebP, tối đa 10MB mỗi ảnh.
+              </p>
+              <div className="grid grid-cols-3 gap-3">
+                {referencePreviews.map((url, idx) => (
+                  <div key={url} className="relative aspect-square overflow-hidden rounded-xl border border-[#26324D] bg-[#0A1020]">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={url} alt={`Ảnh tham chiếu ${idx + 1}`} className="h-full w-full object-cover" />
+                    <button
+                      type="button"
+                      onClick={() => removeReference(idx)}
+                      disabled={busy}
+                      title="Xóa ảnh này"
+                      className="absolute top-1.5 right-1.5 rounded-full bg-black/70 p-1 text-white hover:bg-[#F87171] disabled:opacity-50"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+                {referenceFiles.length < MAX_REFERENCES && (
+                  <label className="flex aspect-square cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#26324D] bg-[#0A1020]/50 p-3 text-center hover:border-[#34D399] hover:bg-[#162238] transition-colors">
+                    <Upload className="mb-1 h-5 w-5 text-[#94A3B8]" />
+                    <span className="text-[11px] text-[#94A3B8]">Thêm ảnh</span>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      multiple
+                      disabled={busy}
+                      onChange={handleReferenceUpload}
+                      className="hidden"
+                    />
+                  </label>
+                )}
+              </div>
+            </div>
 
             <div>
               <span className="text-xs font-medium text-[#94A3B8]">Gợi ý nhanh</span>

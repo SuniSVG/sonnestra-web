@@ -33,6 +33,12 @@ const nextConfig: NextConfig = {
     ],
   },
   transpilePackages: ['motion'],
+  // Chuyển tiếp yêu cầu xác thực từ /_sb sang Supabase, để trình duyệt chỉ thấy domain của site.
+  async rewrites() {
+    const upstream = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    if (!upstream) return [];
+    return [{ source: '/_sb/:path*', destination: `${upstream.replace(/\/$/, '')}/:path*` }];
+  },
   async headers() {
     return [
       {

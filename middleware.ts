@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { publicOrigin } from '@/lib/http/origin';
+import { SUPABASE_AUTH_COOKIE } from '@/lib/supabase/config';
 
 /**
  * Chặn các trang cần đăng nhập ngay ở tầng máy chủ.
@@ -44,6 +45,7 @@ export async function middleware(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
 
   const supabase = createServerClient(url, key, {
+    cookieOptions: { name: SUPABASE_AUTH_COOKIE },
     cookies: {
       getAll: () => request.cookies.getAll(),
       setAll: (cookiesToSet: Array<{ name: string; value: string; options?: CookieOptions }>) => {

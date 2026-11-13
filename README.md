@@ -137,3 +137,10 @@ Bucket `reference-images` riêng tư, tối đa 10MB, chỉ PNG/JPEG/WebP. Ngư�
   - Chưa port: nhân bản giọng từ file mẫu (speaker encoder, denoiser), streaming, và kiểm tra babble (thử lại khi sinh hỏng). Với văn bản dài, mỗi đoạn được sinh riêng rồi ghép.
 - Giấy phép: model và giọng VieNeu-TTS theo CC BY-NC 4.0 của pnnbao-ump. Cần ghi nguồn khi dùng. Nếu sản phẩm thương mại, phải có quyền thương mại từ tác giả.
 - Test: `tests/vieneu.test.ts` (đối chiếu với Python bằng `tests/fixtures/vieneu-parity.json`, binding WASM với bộ nhớ giả, luồng engine với model giả).
+
+## Đăng nhập không lộ Supabase
+- Trình duyệt gọi Auth qua `/_sb/...` trên cùng domain. `next.config.ts` chuyển tiếp sang `NEXT_PUBLIC_SUPABASE_URL`. Không cần biến mới, nhưng phải deploy lại sau khi cập nhật code.
+- Cookie phiên đặt tên cố định `sn-auth` (`lib/supabase/config.ts`), không chứa tên dự án. Người dùng cũ cần đăng nhập lại một lần.
+- Email Magic Link phải dùng template `token_hash` ở mục "Cấu hình Supabase Auth" phía trên, để link trong thư trỏ về domain của site.
+- Hạn chế: đăng nhập Google vẫn chuyển qua `<project-ref>.supabase.co/auth/v1/callback` và màn hình Google có thể hiện tên Supabase. Muốn ẩn hoàn toàn cần Custom Domain của Supabase (gói trả phí).
+- Tải file ảnh tham chiếu đi thẳng tới Supabase (`createSupabaseStorageClient`), không qua proxy của Netlify.

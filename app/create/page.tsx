@@ -9,7 +9,7 @@ import AuthGate from '@/components/AuthGate';
 import { hasFixedResolution, imageCreditCost, videoCreditCost, VIDEO_DURATIONS, videoChunksOf, type VideoDuration, type VideoService } from '@/config/pricing';
 import { SONNESTRA_PRESETS, SonnestraPreset, PipelineMode } from '@/config/presets';
 import type { VideoJob } from '@/lib/types';
-import { createSupabaseBrowserClient } from '@/lib/supabase/browser';
+import { createSupabaseStorageClient } from '@/lib/supabase/browser';
 import { emitCredits } from '@/lib/credits-events';
 import {
   Sparkles,
@@ -207,7 +207,7 @@ function CreateVideoContent() {
     const prepData = await prep.json().catch(() => ({}));
     if (!prep.ok) throw new Error(prepData.error?.message || 'Không chuẩn bị được việc tải ảnh lên.');
 
-    const supabase = createSupabaseBrowserClient();
+    const supabase = createSupabaseStorageClient();
     const paths: string[] = [];
     for (let i = 0; i < files.length; i++) {
       const { path, token } = prepData.uploads[i];
@@ -567,7 +567,7 @@ function CreateVideoContent() {
             </div>
 
             {/* Reference Images Upload (Required if Image-to-Video) */}
-            {!isImage && (
+            {(!isImage || imageService === 'flux') && (
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold uppercase tracking-wider text-[#F8FAFC] flex items-center gap-1.5">

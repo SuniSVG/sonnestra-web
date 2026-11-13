@@ -3,6 +3,7 @@ import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import type { EmailOtpType } from '@supabase/supabase-js';
 import { env } from '@/lib/env';
 import { publicOrigin } from '@/lib/http/origin';
+import { SUPABASE_AUTH_COOKIE } from '@/lib/supabase/config';
 
 /**
  * Nhận link đăng nhập từ email. Hỗ trợ hai dạng:
@@ -29,7 +30,13 @@ function classifyAuthError(error: { code?: string; message: string }): string {
   if (code === 'otp_expired' || code === 'flow_state_expired' || /expired/i.test(error.message)) {
     return 'link_expired';
   }
-  if (code === 'flow_state_not_found' || code === 'bad_code_verifier' || /flow state/i.test(error.message)) {
+  // pkce_code_verifier_not_found: link được mở ở trình duyệt khác với lúc yêu cầu (cookie PKCE không có)
+  if (
+    code === 'pkce_code_verifier_not_found' ||
+    code === 'flow_state_not_found' ||
+    code === 'bad_code_verifier' ||
+    /code verifier|flow state/i.test(error.message)
+  ) {
     return 'other_browser';
   }
   return 'invalid_link';
@@ -52,7 +59,11 @@ export async function GET(req: NextRequest) {
   const next = safeNextPath(searchParams.get('next') ?? decodedCookieNext);
 
   const origin = publicOrigin(req);
-  const loginUrl = (reason: string) => new URL(`/auth/login?error=${reason}`, origin);
+  const loginUrl = (reason: string, detail?: string) => {
+    const url = new URL(`/auth/login?error=${reason}`, origin);
+    if (detail) url.searchParams.set('detail', detail.slice(0, 80));
+    return url;
+  };
 
   const hasCode = !!code;
   const hasTokenHash = !!tokenHash && !!type && ALLOWED_TYPES.includes(type);
@@ -65,6 +76,7 @@ export async function GET(req: NextRequest) {
   const response = NextResponse.redirect(new URL(next, origin));
 
   const supabase = createServerClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {
+    cookieOptions: { name: SUPABASE_AUTH_COOKIE },
     cookies: {
       getAll: () => req.cookies.getAll(),
       setAll: (cookiesToSet: Array<{ name: string; value: string; options?: CookieOptions }>) => {
@@ -80,9 +92,14 @@ export async function GET(req: NextRequest) {
     : await supabase.auth.verifyOtp({ token_hash: tokenHash!, type: type! });
 
   if (error) {
+    // Đã có phiên hợp lệ sẵn (link mở lần hai, hoặc trình quét email đã dùng link trước): coi như thành công
+    const { data: current } = await supabase.auth.getUser();
+    if (current.user) return response;
+
+    const errCode = (error as { code?: string }).code ?? 'unknown';
     const reason = classifyAuthError(error as { code?: string; message: string });
-    console.error('[auth/confirm] lỗi xác thực:', reason, (error as { code?: string }).code, error.message);
-    return NextResponse.redirect(loginUrl(reason));
+    console.error('[auth/confirm] lỗi xác thực:', reason, errCode, error.message);
+    return NextResponse.redirect(loginUrl(reason, errCode));
   }
 
   // Xóa cookie "next" sau khi đăng nhập thành công
