@@ -160,7 +160,7 @@ export default function ContactPage() {
 
                 <button
                   type="submit"
-                  className="w-full bg-[#FF9F1C] hover:bg-[#FFB347] text-[#0B1220] py-3 rounded-full font-bold text-xs transition-colors flex items-center justify-center gap-2 shadow-md shadow-[#FF9F1C]/20"
+                  className="w-full bg-[#FF9F1C] hover:bg-[#FFB347] text-[#0B1220] py-3 rounded-full font-bold text-xs transition-colors flex items-center justify-center gap-2 shadow-md"
                 >
                   <Send className="w-3.5 h-3.5" />
                   <span>Gửi tin nhắn hỗ trợ</span>

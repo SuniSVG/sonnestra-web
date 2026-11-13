@@ -32,7 +32,7 @@ export default function AuthGate({ next, title, description, children }: AuthGat
   return (
     <div className="min-h-[70vh] flex items-center justify-center px-4 py-16 bg-dots">
       <div className="glass animate-fade-up max-w-md w-full text-center rounded-3xl p-8 sm:p-10">
-        <div className="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-[#FF9F1C] to-[#FFB347] text-[#0B1220] flex items-center justify-center shadow-lg shadow-[#FF9F1C]/25">
+        <div className="w-14 h-14 mx-auto rounded-2xl bg-[#FF9F1C] text-[#0B1220] flex items-center justify-center shadow-lg">
           <ShieldCheck className="w-7 h-7" />
         </div>
         <h1 className="mt-6 text-2xl font-bold">{title}</h1>

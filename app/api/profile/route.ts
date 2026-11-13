@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireServerUser, getSupabaseAdmin } from '@/lib/supabase/server';
-import { getUserCreditBalance } from '@/lib/db';
+import { getTokenBreakdown, getRecentTokenLedger } from '@/lib/db';
 import { profilePatchSchema, resolveSettings, sanitizeSettings } from '@/lib/validations/profile';
 import { checkRateLimit } from '@/lib/rate-limit';
 
@@ -77,7 +77,10 @@ export async function GET(req: NextRequest) {
       created_at: row.created_at as string,
     }));
 
-    const balance = await getUserCreditBalance(user.id);
+    const [breakdown, ledger] = await Promise.all([
+      getTokenBreakdown(user.id),
+      getRecentTokenLedger(user.id, 12),
+    ]);
 
     return NextResponse.json({
       profile: {
@@ -91,7 +94,9 @@ export async function GET(req: NextRequest) {
       resolvedSettings: resolveSettings(profile.settings),
       stats,
       recent,
-      balance,
+      balance: breakdown.balance,
+      breakdown,
+      ledger,
     });
   } catch (err: unknown) {
     console.error('[api/profile GET]', err);

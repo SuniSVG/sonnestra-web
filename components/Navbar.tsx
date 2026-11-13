@@ -3,11 +3,16 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Sparkles, Video, Coins, Menu, X } from 'lucide-react';
+import { Sparkles, Menu, X } from 'lucide-react';
 import { BRAND } from '@/config/brand';
 import AuthMenu from '@/components/AuthMenu';
 import { useSession } from '@/hooks/use-session';
 import { CREDITS_EVENT } from '@/lib/credits-events';
+import TokenMeter from '@/components/tokens/TokenMeter';
+import type { TokenBreakdown } from '@/lib/tokens/types';
+
+/** Làm mới số dư token định kỳ để thấy token hồi trong ngày */
+const TOKEN_REFRESH_MS = 60_000;
 
 const NAV_LINKS = [
   { href: '/', label: 'Trang chủ' },
@@ -34,17 +39,19 @@ interface NavbarProps {
 export default function Navbar({ currentCredits }: NavbarProps = {}) {
   const pathname = usePathname();
   const { user } = useSession();
-  const [credits, setCredits] = useState<number | null>(currentCredits ?? null);
+  const [tokens, setTokens] = useState<TokenBreakdown | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  // Số dư credit chỉ tải khi đã đăng nhập
+  const balance = tokens?.balance ?? currentCredits ?? null;
+
+  // Tải tổng hợp token khi đã đăng nhập và khi đổi trang
   useEffect(() => {
     if (!user) return;
     let cancelled = false;
-    fetch('/api/jobs')
+    fetch('/api/tokens')
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (!cancelled && d && typeof d.balance === 'number') setCredits(d.balance);
+      .then((d: TokenBreakdown | null) => {
+        if (!cancelled && d && typeof d.balance === 'number') setTokens(d);
       })
       .catch(() => undefined);
     return () => {
@@ -52,53 +59,39 @@ export default function Navbar({ currentCredits }: NavbarProps = {}) {
     };
   }, [user, pathname]);
 
-  // Nhận số dư mới ngay khi có tác vụ được tạo hoặc hoàn credit
-  useEffect(() => {
-    const onChange = (e: Event) => setCredits((e as CustomEvent<number>).detail);
-    window.addEventListener(CREDITS_EVENT, onChange);
-    return () => window.removeEventListener(CREDITS_EVENT, onChange);
-  }, []);
-
-  // Tải lại số dư khi quay lại tab (ví dụ sau khi nạp tiền ở tab khác)
+  // Làm mới khi có tác vụ mới, khi quay lại tab, và định kỳ
   useEffect(() => {
     if (!user) return;
     const refresh = () => {
-      fetch('/api/jobs')
+      fetch('/api/tokens')
         .then((r) => (r.ok ? r.json() : null))
-        .then((d) => {
-          if (d && typeof d.balance === 'number') setCredits(d.balance);
+        .then((d: TokenBreakdown | null) => {
+          if (d && typeof d.balance === 'number') setTokens(d);
         })
         .catch(() => undefined);
     };
+    window.addEventListener(CREDITS_EVENT, refresh);
     window.addEventListener('focus', refresh);
-    return () => window.removeEventListener('focus', refresh);
+    const timer = window.setInterval(refresh, TOKEN_REFRESH_MS);
+    return () => {
+      window.removeEventListener(CREDITS_EVENT, refresh);
+      window.removeEventListener('focus', refresh);
+      window.clearInterval(timer);
+    };
   }, [user]);
 
   const closeMobile = () => setMobileOpen(false);
 
-  const creditPill = user && credits !== null && (
-    <Link
-      href="/pricing"
-      className="flex items-center gap-2 bg-[#121B2E] hover:bg-[#1A2540] border border-[#26324D] px-3 py-1.5 rounded-full text-sm transition-colors group"
-      title="Số dư credit hiện tại. Nhấn để nạp thêm."
-    >
-      <Coins className="w-4 h-4 text-[#FF9F1C]" />
-      <span className="font-semibold text-[#FF9F1C]">{credits}</span>
-      <span className="text-xs text-[#94A3B8] hidden xl:inline">credits</span>
-    </Link>
-  );
+  const meter = user && balance !== null && <TokenMeter balance={balance} plan={tokens?.plan ?? null} />;
 
   return (
-    <header className="sticky top-0 z-50 bg-[#0B1220]/80 backdrop-blur-xl border-b border-[#26324D]/80">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-        <Link href="/" className="flex items-center gap-2.5 group rounded-lg p-1 shrink-0 focus-visible:ring-2 focus-visible:ring-[#FF9F1C]">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#FF9F1C] to-[#FFB347] flex items-center justify-center text-[#0B1220] shadow-lg shadow-[#FF9F1C]/20 group-hover:scale-105 transition-transform">
-            <Video className="w-5 h-5 fill-current" />
-          </div>
-          <div className="flex flex-col">
-            <span className="font-bold text-xl tracking-tight text-[#F8FAFC] leading-tight">{BRAND.name}</span>
-            <span className="text-[10px] uppercase tracking-wider text-[#94A3B8] font-medium -mt-0.5">AI Video Platform</span>
-          </div>
+    <header className="sticky top-0 z-50 bg-[#0D1421] border-b border-[#263449]">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[68px] flex items-center justify-between gap-4">
+        <Link href="/" aria-label={`${BRAND.name} - Trang chủ`} className="flex items-center shrink-0 rounded-lg p-1 focus-visible:ring-2 focus-visible:ring-[#FF9F1C] hover:opacity-90 transition-opacity">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/logo-full.png" alt="" className="hidden sm:block h-9 xl:h-11 w-auto" />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/logo-mark.png" alt="" className="sm:hidden h-9 w-auto" />
         </Link>
 
         <nav className="hidden lg:flex items-center gap-1 text-sm font-medium">
@@ -122,7 +115,7 @@ export default function Navbar({ currentCredits }: NavbarProps = {}) {
         </nav>
 
         <div className="hidden lg:flex items-center gap-2.5">
-          {creditPill}
+          {meter}
           <Link href="/create" className="btn-primary btn-sm">
             <Sparkles className="w-4 h-4" />
             <span>Tạo video ngay</span>
@@ -131,7 +124,7 @@ export default function Navbar({ currentCredits }: NavbarProps = {}) {
         </div>
 
         <div className="flex lg:hidden items-center gap-2">
-          {creditPill}
+          {meter}
           <button
             onClick={() => setMobileOpen((v) => !v)}
             className="p-2 text-[#94A3B8] hover:text-[#F8FAFC] rounded-lg focus:outline-none"
@@ -144,7 +137,7 @@ export default function Navbar({ currentCredits }: NavbarProps = {}) {
       </div>
 
       {mobileOpen && (
-        <div className="lg:hidden border-t border-[#26324D] bg-[#0B1220]/95 backdrop-blur-xl px-4 pt-3 pb-6 space-y-2">
+        <div className="lg:hidden border-t border-[#26324D] bg-[#0D1421] px-4 pt-3 pb-6 space-y-2">
           {NAV_LINKS.map((link) => {
             const active = isActive(pathname, link.href);
             return (

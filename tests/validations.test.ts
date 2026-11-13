@@ -49,7 +49,7 @@ export function runValidationTests() {
   const validSepay = sepayWebhookSchema.safeParse({
     id: 10099,
     content: 'Thanh toan don hang SN102938',
-    transferAmount: 299000,
+    transferAmount: 260000,
     gateway: 'MBBank',
   });
   console.assert(validSepay.success, 'Valid SePay webhook payload should pass');
@@ -57,7 +57,7 @@ export function runValidationTests() {
   const emptyContentSepay = sepayWebhookSchema.safeParse({
     id: 10099,
     content: '',
-    transferAmount: 299000,
+    transferAmount: 260000,
   });
   console.assert(!emptyContentSepay.success, 'Empty content should fail');
   console.log('✓ sepayWebhookSchema passed');

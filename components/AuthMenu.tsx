@@ -159,7 +159,7 @@ export function Avatar({ name, size = 'md' }: { name: string; size?: 'sm' | 'md'
   return (
     <div
       aria-hidden="true"
-      className={`${sizeClass} shrink-0 rounded-full bg-gradient-to-br from-[#FF9F1C] to-[#FFB347] text-[#0B1220] font-bold flex items-center justify-center shadow-md shadow-[#FF9F1C]/20`}
+      className={`${sizeClass} shrink-0 rounded-full bg-[#FF9F1C] text-[#0B1220] font-bold flex items-center justify-center shadow-md`}
     >
       {initialsOf(name)}
     </div>

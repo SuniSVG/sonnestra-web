@@ -136,7 +136,7 @@ function SettingsContent() {
                   onClick={() => setDraft((d) => ({ ...d, defaultRatio: opt.value }))}
                   className={`text-left rounded-2xl border p-4 transition-all ${
                     selected
-                      ? 'border-[#FF9F1C] bg-[#FF9F1C]/10 shadow-md shadow-[#FF9F1C]/10'
+                      ? 'border-[#FF9F1C] bg-[#FF9F1C]/10 shadow-md'
                       : 'border-[#26324D] bg-[#0B1220]/50 hover:border-[#3a4b73]'
                   }`}
                 >

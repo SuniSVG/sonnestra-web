@@ -3,11 +3,17 @@ export interface CreditPack {
   name: string;
   credits: number;
   priceVnd: number;
+  /** Số phút video tương ứng với số credit (ước tính, hiển thị cho người dùng) */
+  videoMinutes?: number;
+  /** Giá quy đổi trên mỗi phút video (VND) */
+  pricePerMinuteVnd?: number;
   popular?: boolean;
   description: string;
   features: string[];
   kind: 'credits' | 'plan';
   validityDays?: number;
+  /** Gói thành viên: token hồi mỗi ngày trong kỳ (không tính token chính) */
+  dailyRegenTokens?: number;
   maxConcurrent?: number;
 }
 
@@ -16,7 +22,9 @@ export const CREDIT_PACKS: CreditPack[] = [
     id: 'pack_trial',
     name: 'Dùng Thử',
     credits: 30,
-    priceVnd: 49000,
+    priceVnd: 15000,
+    videoMinutes: 0.25,
+    pricePerMinuteVnd: 60000,
     kind: 'credits',
     maxConcurrent: 1,
     description: 'Trải nghiệm lần đầu cho người mới, mỗi tài khoản mua 1 lần.',
@@ -31,156 +39,86 @@ export const CREDIT_PACKS: CreditPack[] = [
   {
     id: 'pack_topup',
     name: 'Nạp Nhanh',
-    credits: 50,
-    priceVnd: 59000,
+    credits: 60,
+    priceVnd: 30000,
+    videoMinutes: 0.5,
+    pricePerMinuteVnd: 60000,
     kind: 'credits',
     maxConcurrent: 1,
     description: 'Mua thêm linh hoạt khi cần nạp nhanh ít credit.',
     features: [
-      '50 Credits sử dụng ngay',
-      'Tạo 5 đoạn video 5s hoặc 2 video 10s',
+      '60 Credits sử dụng ngay',
+      'Tạo 6 đoạn video 5s hoặc 3 video 10s (720p)',
       'Đầy đủ tỉ lệ 16:9, 9:16, 1:1',
       'Lưu trữ video trên máy chủ VPS tốc độ cao',
       'Không giới hạn thời gian hết hạn credit',
     ],
   },
   {
-    id: 'pack_starter',
+    id: 'member_starter',
     name: 'Gói Khởi Đầu',
-    credits: 100,
-    priceVnd: 99000,
-    kind: 'credits',
+    credits: 80,
+    priceVnd: 110000,
+    kind: 'plan',
+    validityDays: 30,
+    dailyRegenTokens: 20,
     maxConcurrent: 1,
-    description: 'Thích hợp cho cá nhân làm quen với mô hình video Wan 2.2 và FLUX.',
-    features: [
-      '100 Credits sử dụng linh hoạt',
-      'Tương đương 10 đoạn video 5s (720p)',
-      'Hỗ trợ Text-to-Video & Image-to-Video',
-      'Đầy đủ 3 tỉ lệ khung hình (16:9, 9:16, 1:1)',
-      'Lưu trữ video 30 ngày trên máy chủ VPS tốc độ cao',
-      'Hoàn credit tự động khi tác vụ lỗi',
-    ],
+    description: '80 token chính khi đăng ký, hồi thêm 20 token mỗi ngày.',
+    features: [],
   },
   {
-    id: 'pack_creator',
+    id: 'member_creator',
     name: 'Gói Sáng Tạo',
-    credits: 350,
-    priceVnd: 299000,
-    popular: true,
-    kind: 'credits',
-    maxConcurrent: 2,
-    description: 'Dành cho nhà sáng tạo nội dung TikTok, Reels cần video chuẩn điện ảnh.',
-    features: [
-      '350 Credits (+16% tiết kiệm chi phí)',
-      'Tạo tới 35 đoạn video 5s hoặc 17 video 10s',
-      'Chạy đồng thời 2 tác vụ render',
-      'Hỗ trợ chế độ chuỗi nối dài (Chain Long Video)',
-      'Chất lượng Full HD 1080p sắc nét',
-      'Lưu trữ video 30 ngày trên máy chủ VPS tốc độ cao',
-      'Tải về trực tiếp MP4 không watermark',
-    ],
-  },
-  {
-    id: 'pack_agency',
-    name: 'Gói Doanh Nghiệp',
-    credits: 1000,
-    priceVnd: 799000,
-    kind: 'credits',
-    maxConcurrent: 3,
-    description: 'Tối ưu cho nhà bán hàng Shopee/Lazada và agency sản xuất quảng cáo hàng loạt.',
-    features: [
-      '1.000 Credits (+25% ưu đãi theo gói)',
-      'Tạo tới 100 đoạn video 5s tiêu chuẩn',
-      'Chạy đồng thời 3 tác vụ render',
-      'Ưu tiên phân bổ trong pool GPU Wan 2.2',
-      'Thời gian lưu trữ video mở rộng 90 ngày trên VPS',
-      'Hỗ trợ xuất hóa đơn VAT theo yêu cầu',
-      'Quyền thương mại hóa nội dung',
-    ],
-  },
-  {
-    id: 'pack_bulk',
-    name: 'Gói Sản Xuất',
-    credits: 3000,
-    priceVnd: 1999000,
-    kind: 'credits',
-    maxConcurrent: 3,
-    description: 'Giá mỗi credit thấp nhất, tối đa lợi nhuận cho sản xuất quy mô lớn.',
-    features: [
-      '3.000 Credits giá ưu đãi nhất',
-      'Tương đương 300 đoạn video 5s tiêu chuẩn',
-      'Chạy đồng thời 3 tác vụ render',
-      'Kênh hỗ trợ kỹ thuật ưu tiên 24/7',
-      'Lưu trữ video 180 ngày trên máy chủ VPS',
-      'Phù hợp studio quảng cáo và dropshipping',
-    ],
-  },
-  {
-    id: 'pack_token_200',
-    name: 'Token 200',
     credits: 200,
-    priceVnd: 198000,
-    kind: 'credits',
+    priceVnd: 260000,
+    kind: 'plan',
+    validityDays: 30,
+    dailyRegenTokens: 40,
     maxConcurrent: 2,
-    description: 'Mua thêm credit, không phí duy trì, không hết hạn.',
-    features: ['200 Credits', 'Không phí duy trì', 'Không hết hạn'],
+    popular: true,
+    description: '200 token chính khi đăng ký, hồi thêm 40 token mỗi ngày.',
+    features: [],
   },
   {
-    id: 'pack_token_500',
-    name: 'Token 500',
+    id: 'member_agency',
+    name: 'Gói Doanh Nghiệp',
     credits: 500,
-    priceVnd: 449000,
-    kind: 'credits',
-    maxConcurrent: 3,
-    description: 'Mua thêm credit cho nhu cầu vừa, không phí duy trì, không hết hạn.',
-    features: ['500 Credits', 'Không phí duy trì', 'Không hết hạn'],
-  },
-  {
-    id: 'pack_token_1000',
-    name: 'Token 1000',
-    credits: 1000,
-    priceVnd: 849000,
-    kind: 'credits',
-    maxConcurrent: 3,
-    description: 'Mua thêm credit khối lượng lớn, không phí duy trì, không hết hạn.',
-    features: ['1.000 Credits', 'Không phí duy trì', 'Không hết hạn'],
-  },
-  {
-    id: 'plan_pro',
-    name: 'Pro Tháng',
-    credits: 400,
-    priceVnd: 349000,
+    priceVnd: 600000,
     kind: 'plan',
     validityDays: 30,
+    dailyRegenTokens: 80,
     maxConcurrent: 3,
-    description: 'Gói tháng mở khóa giới hạn cao hơn: đồng thời 3 job, 400 credit, 30 ngày.',
-    features: [
-      '400 Credits cấp ngay trong kỳ',
-      'Chạy đồng thời 3 tác vụ song song',
-      'Thời hạn hiệu lực gói 30 ngày',
-      'Hỗ trợ toàn bộ tính năng 1080p & Chain video',
-      'Lưu trữ video 60 ngày trên VPS',
-    ],
+    description: '500 token chính khi đăng ký, hồi thêm 80 token mỗi ngày.',
+    features: [],
   },
   {
-    id: 'plan_business',
-    name: 'Business Tháng',
-    credits: 1500,
-    priceVnd: 1099000,
+    id: 'member_bulk',
+    name: 'Gói Sản Xuất',
+    credits: 1333,
+    priceVnd: 1500000,
     kind: 'plan',
     validityDays: 30,
-    maxConcurrent: 5,
-    description: 'Gói tháng công suất cao: đồng thời 5 job, 1.500 credit, 30 ngày.',
-    features: [
-      '1.500 Credits mỗi kỳ',
-      'Chạy đồng thời 5 tác vụ video cùng lúc',
-      'Thời hạn hiệu lực gói 30 ngày',
-      'Hàng đợi GPU chuyên biệt độ trễ thấp',
-      'Lưu trữ video không giới hạn thời gian trên VPS',
-      'Hỗ trợ xuất hóa đơn tài chính VAT',
-    ],
+    dailyRegenTokens: 150,
+    maxConcurrent: 3,
+    description: '1.333 token chính khi đăng ký, hồi thêm 150 token mỗi ngày.',
+    features: [],
   },
 ];
+
+/** Số ngày của một kỳ gói thành viên (dùng để quy đổi token hồi theo tháng) */
+export const REGEN_WINDOW_DAYS = 30;
+/** Quy đổi: 10 token = 1 video 5 giây (720p) */
+export const TOKENS_PER_5S_VIDEO = 10;
+
+/** Tổng token trong một kỳ gói = token chính + token hồi trong 30 ngày */
+export function planMonthlyTotal(p: CreditPack): number {
+  return p.credits + (p.dailyRegenTokens ?? 0) * REGEN_WINDOW_DAYS;
+}
+
+/** Số video 5 giây có thể tạo trong một kỳ gói */
+export function videosPerMonth(p: CreditPack): number {
+  return Math.floor(planMonthlyTotal(p) / TOKENS_PER_5S_VIDEO);
+}
 
 export interface CreditCostRule {
   duration: '5s' | '10s' | '15s';

@@ -1,6 +1,6 @@
 import React from 'react';
 import Link from 'next/link';
-import { Video, ShieldCheck, Mail, Phone, MapPin } from 'lucide-react';
+import { ShieldCheck, Mail, Phone, MapPin } from 'lucide-react';
 import { BRAND } from '@/config/brand';
 
 export default function Footer() {
@@ -10,14 +10,10 @@ export default function Footer() {
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-12">
           {/* Brand Info */}
           <div className="space-y-4 md:col-span-1">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#FF9F1C] to-[#FFB347] flex items-center justify-center text-[#0B1220]">
-                <Video className="w-4 h-4 fill-current" />
-              </div>
-              <span className="font-bold text-lg text-[#F8FAFC] tracking-tight">
-                {BRAND.name}
-              </span>
-            </div>
+            <Link href="/" aria-label={`${BRAND.name} - Trang chủ`} className="inline-block">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/brand/logo-full.png" alt={BRAND.name} className="h-10 w-auto" />
+            </Link>
             <p className="text-xs leading-relaxed text-[#94A3B8]">
               {BRAND.tagline}. Giải pháp sản xuất video ngắn tự động bằng trí tuệ nhân tạo thế hệ mới.
             </p>

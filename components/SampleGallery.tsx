@@ -141,7 +141,7 @@ function SampleVideoCard({
 
         {/* Hover overlay hint: chỉ hiện với mẫu có video */}
         {sample.videoPreviewUrl && !isHovered && (
-          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/30 flex items-center justify-center pointer-events-none">
+          <div className="absolute inset-0 bg-black/40 flex items-center justify-center pointer-events-none">
             <div className="w-12 h-12 rounded-full bg-black/60 border border-white/20 flex items-center justify-center text-white backdrop-blur-sm shadow-md">
               <Play className="w-5 h-5 ml-1 fill-current" />
             </div>

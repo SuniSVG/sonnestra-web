@@ -1,0 +1,52 @@
+/** Kiểu dữ liệu token dùng chung giữa máy chủ và giao diện (không import module máy chủ). */
+
+export interface PlanBreakdown {
+  id: string;
+  name: string;
+  expires_at: string;
+  period_days: number;
+  days_left: number;
+  daily: number;
+  main_tokens: number;
+  /** Tổng token dự kiến cho cả kỳ = token chính + token hồi mỗi ngày × số ngày kỳ */
+  planned_total: number;
+  /** Token gói đã được cấp trong kỳ (chính + hồi) */
+  period_granted: number;
+  /** Token gói còn lại chưa dùng */
+  period_remaining: number;
+  /** Token hồi được cấp trong ngày hôm nay (giờ Hà Nội) */
+  regen_today: number;
+  /** Token hồi đã được cấp từ đầu kỳ */
+  regen_period_total: number;
+  next_regen_at: string;
+}
+
+export interface TokenBreakdown {
+  /** Tổng token có thể dùng ngay (token gói + token nạp thêm) */
+  balance: number;
+  /** Token nạp thêm, không hết hạn */
+  permanent: number;
+  plan: PlanBreakdown | null;
+}
+
+export interface TokenLedgerEntry {
+  id: string;
+  delta: number;
+  balance_after: number;
+  reason: string;
+  created_at: string;
+}
+
+const LEDGER_LABEL: Record<string, string> = {
+  order_payment: 'Nạp token',
+  plan_regen: 'Hồi token hằng ngày',
+  expired: 'Token hết hạn',
+  job_creation: 'Tạo tác vụ',
+  job_cancelled: 'Hủy tác vụ (hoàn token)',
+};
+
+export function ledgerLabel(reason: string): string {
+  if (LEDGER_LABEL[reason]) return LEDGER_LABEL[reason];
+  if (reason.startsWith('job_')) return 'Hoàn token tác vụ lỗi';
+  return reason;
+}

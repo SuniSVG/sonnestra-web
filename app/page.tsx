@@ -26,6 +26,7 @@ import {
   LayoutGrid,
   CloudUpload,
   Wand2,
+  ChevronRight,
 } from 'lucide-react';
 
 const FEATURE_HIGHLIGHTS = [
@@ -61,6 +62,42 @@ const FEATURE_HIGHLIGHTS = [
   },
 ];
 
+/** Ba bước tạo video (ảnh minh họa cắt từ thiết kế gốc) */
+const HOW_STEPS = [
+  {
+    n: '01',
+    title: 'Nhập ý tưởng kịch bản',
+    desc: 'Mô tả bối cảnh, chủ thể, góc máy và hành động bằng tiếng Việt tự nhiên. Tùy chọn tải lên tối đa 3 ảnh sản phẩm để AI giữ đúng nhận diện mẫu.',
+    img: '/images/how/step-1.webp',
+    badge: 'bg-[#8B5CF6]',
+    glow: '#8B5CF6',
+  },
+  {
+    n: '02',
+    title: 'Chọn thời lượng và tỉ lệ',
+    desc: 'Tùy chọn thời lượng 5 giây hoặc 10 giây. Lựa chọn khung hình chuẩn: 9:16 (TikTok/Reels), 16:9 (YouTube) hoặc 1:1 (vuông) cùng độ phân giải tiêu chuẩn hoặc Full HD.',
+    img: '/images/how/step-2.webp',
+    badge: 'bg-[#3B82F6]',
+    glow: '#3B82F6',
+  },
+  {
+    n: '03',
+    title: 'Nhận video trong 60 giây',
+    desc: 'Cụm máy chủ GPU tiên tiến sẽ xử lý video của bạn chỉ trong khoảng 60 giây, hỗ trợ MP4 độ nét cao qua liên kết bảo mật hoặc chỉnh sửa tạo phiên bản mới.',
+    img: '/images/how/step-3.webp',
+    badge: 'bg-[#22C55E]',
+    glow: '#22C55E',
+  },
+];
+
+/** Dải ưu điểm dưới ba bước */
+const HOW_PERKS = [
+  { icon: '/images/how/feat-bolt.png', title: 'Nhanh chóng', sub: 'Chỉ 60 giây' },
+  { icon: '/images/how/feat-shield.png', title: 'Bảo mật', sub: 'An toàn tuyệt đối' },
+  { icon: '/images/how/feat-gem.png', title: 'Chất lượng cao', sub: 'Video Full HD' },
+  { icon: '/images/how/feat-heart.png', title: 'Dễ sử dụng', sub: 'Thân thiện mọi người' },
+];
+
 export default function LandingPage() {
   const [heroRatio, setHeroRatio] = useState<'16:9' | '9:16'>('16:9');
 
@@ -81,17 +118,15 @@ export default function LandingPage() {
             className="absolute inset-0 w-full h-full object-cover object-[70%_center] md:object-right pointer-events-none select-none"
           />
           {/* Lớp tối phía trái để chữ dễ đọc, không che nhân vật */}
-          <div className="absolute inset-0 bg-gradient-to-r from-[#050A1A] via-[#050A1A]/85 md:via-[#050A1A]/50 to-transparent pointer-events-none" />
-          <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-[#0B1220] to-transparent pointer-events-none" />
+          <div className="absolute inset-0 bg-[#050A1A]/70 md:bg-[#050A1A]/50 pointer-events-none" />
 
           {/* Glow nền phía sau khung video */}
-          <div className="animate-glow absolute top-1/3 right-0 w-[520px] h-[420px] bg-gradient-to-br from-[#3B82F6]/30 via-[#8B5CF6]/25 to-transparent rounded-full blur-[140px] pointer-events-none" />
 
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+          <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
             <div className="grid grid-cols-1 gap-12 items-center">
               {/* Cột trái: nội dung */}
               <div className="text-center lg:text-left space-y-6 lg:max-w-[560px]">
-                <div className="inline-flex items-center gap-2 bg-[#121B2E]/80 backdrop-blur border border-[#8B5CF6]/30 px-3.5 py-1.5 rounded-full text-xs font-semibold text-[#F8FAFC] shadow-lg shadow-[#8B5CF6]/10">
+                <div className="inline-flex items-center gap-2 bg-[#121B2E]/80 backdrop-blur border border-[#8B5CF6]/30 px-3.5 py-1.5 rounded-full text-xs font-semibold text-[#F8FAFC] shadow-lg">
                   <Zap className="w-3.5 h-3.5 text-[#FF9F1C] fill-[#FF9F1C]" />
                   <span>Nền tảng Video AI thế hệ mới tại Việt Nam</span>
                   <span className="text-base leading-none" aria-hidden>🇻🇳</span>
@@ -153,7 +188,7 @@ export default function LandingPage() {
                       onClick={() => setHeroRatio('16:9')}
                       className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all ${
                         heroRatio === '16:9'
-                          ? 'bg-gradient-to-r from-[#FF9F1C] to-[#F472B6] text-[#0B1220] shadow-md'
+                          ? 'bg-[#FF9F1C] text-[#0B1220] shadow-md'
                           : 'text-[#94A3B8] hover:text-[#F8FAFC]'
                       }`}
                     >
@@ -163,7 +198,7 @@ export default function LandingPage() {
                       onClick={() => setHeroRatio('9:16')}
                       className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all ${
                         heroRatio === '9:16'
-                          ? 'bg-gradient-to-r from-[#FF9F1C] to-[#F472B6] text-[#0B1220] shadow-md'
+                          ? 'bg-[#FF9F1C] text-[#0B1220] shadow-md'
                           : 'text-[#94A3B8] hover:text-[#F8FAFC]'
                       }`}
                     >
@@ -248,7 +283,7 @@ export default function LandingPage() {
                         )}
 
                         {/* Thanh điều khiển giả lập */}
-                        <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/70 to-transparent pointer-events-none" />
+                        <div className="absolute inset-x-0 bottom-0 h-16 bg-black/30 pointer-events-none" />
                         <div className="absolute bottom-3 left-3 right-3 flex items-center gap-2 text-[11px] text-white/80 pointer-events-none">
                           <Play className="w-3.5 h-3.5 fill-current" />
                           <span className="font-mono">0:00 / 0:15</span>
@@ -290,70 +325,78 @@ export default function LandingPage() {
         {/* ========================================================= */}
         {/* 2. CÁCH HOẠT ĐỘNG (3 BƯỚC ĐƠN GIẢN) */}
         {/* ========================================================= */}
-        <section id="features" className="relative py-24 border-t border-[#1E293B] bg-[#0E1628]/60">
+        <section id="features" className="relative py-24 border-t border-[#1E293B] bg-[#0E1628]/60 overflow-hidden">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="text-center max-w-2xl mx-auto mb-16">
-              <span className="text-xs uppercase tracking-widest text-[#C4B5FD] font-bold bg-[#8B5CF6]/10 px-3 py-1 rounded-full border border-[#8B5CF6]/30">
-                Quy trình 3 bước
+            <div className="text-center max-w-3xl mx-auto mb-14">
+              <span className="inline-flex items-center gap-2 text-xs font-semibold text-[#E9D5FF] bg-[#8B5CF6]/15 px-4 py-1.5 rounded-full border border-[#8B5CF6]/40">
+                <Play className="w-3 h-3 fill-current text-[#C084FC]" />
+                Chỉ 3 bước đơn giản
               </span>
-              <h2 className="text-3xl sm:text-4xl font-extrabold text-[#F8FAFC] mt-4">
-                Cách tạo video với <span className="gradient-text-hero">SONNESTRA</span>
-              </h2>
-              <p className="text-[#94A3B8] text-sm sm:text-base mt-3">
+              <h2 className="mt-5 text-3xl sm:text-4xl font-extrabold text-[#F8FAFC]">Cách tạo video với</h2>
+              <p className="gradient-text-hero mt-1 text-5xl sm:text-6xl font-black italic tracking-tight">SONNESTRA</p>
+              <p className="text-[#94A3B8] text-sm sm:text-base mt-4">
                 Từ ý tưởng đến sản phẩm video sẵn sàng đăng tải chỉ trong 3 thao tác đơn giản.
               </p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8">
-              {[
-                {
-                  n: '01',
-                  title: 'Nhập ý tưởng kịch bản',
-                  desc: 'Mô tả bối cảnh, chủ thể, góc máy và hành động bằng tiếng Việt tự nhiên. Tùy chọn tải lên tối đa 3 ảnh sản phẩm để AI giữ đúng nhận diện mẫu.',
-                  footIcon: Sparkles,
-                  foot: 'Hỗ trợ gợi ý prompt thông minh',
-                  color: '#A78BFA',
-                  footColor: 'text-[#C4B5FD]',
-                },
-                {
-                  n: '02',
-                  title: 'Chọn thời lượng và tỉ lệ',
-                  desc: 'Tùy chọn thời lượng 5 giây hoặc 10 giây. Lựa chọn khung hình chuẩn: 9:16 (TikTok/Reels), 16:9 (YouTube) hoặc 1:1 (vuông) cùng độ phân giải tiêu chuẩn hoặc Full HD.',
-                  footIcon: Layers,
-                  foot: 'Chi phí credit minh bạch theo thông số',
-                  color: '#60A5FA',
-                  footColor: 'text-[#93C5FD]',
-                },
-                {
-                  n: '03',
-                  title: 'Nhận video trong 60 giây',
-                  desc: 'Cụm máy chủ GPU tiến hành kết xuất tự động. Bạn có thể xem trước, tải về tệp MP4 độ nét cao qua liên kết bảo mật hoặc chỉnh sửa tạo phiên bản mới.',
-                  footIcon: Zap,
-                  foot: 'Tải về trực tiếp không gắn watermark',
-                  color: '#34D399',
-                  footColor: 'text-[#6EE7B7]',
-                },
-              ].map((step) => {
-                const FootIcon = step.footIcon;
-                return (
-                  <div key={step.n} className="glass-card p-7 flex flex-col justify-between">
-                    <div>
-                      <div
-                        className="icon-glow w-12 h-12 mb-5 font-extrabold text-lg"
-                        style={{ color: step.color, ['--glow' as string]: `${step.color}66` }}
+            <div className="flex flex-col md:flex-row items-stretch gap-6 lg:gap-4">
+              {HOW_STEPS.map((step, i) => (
+                <React.Fragment key={step.n}>
+                  <article
+                    className="relative flex-1 min-w-0 rounded-3xl border border-[#8B5CF6]/25 bg-[#141B3D]/80 backdrop-blur p-6 sm:p-7 flex flex-col"
+                    style={{ boxShadow: `0 20px 60px -30px ${step.glow}` }}
+                  >
+                    <div className="flex items-center gap-3">
+                      <span
+                        className={`w-11 h-11 rounded-full ${step.badge} text-white font-extrabold text-sm flex items-center justify-center shadow-lg`}
                       >
                         {step.n}
-                      </div>
-                      <h3 className="text-lg font-bold text-[#F8FAFC] mb-2">{step.title}</h3>
-                      <p className="text-sm text-[#94A3B8] leading-relaxed">{step.desc}</p>
+                      </span>
+                      <h3 className="text-lg font-bold text-[#F8FAFC]">{step.title}</h3>
                     </div>
-                    <div className={`mt-6 pt-4 border-t border-white/5 text-xs ${step.footColor} flex items-center gap-2`}>
-                      <FootIcon className="w-3.5 h-3.5" />
-                      <span>{step.foot}</span>
+                    <p className="mt-4 text-sm text-[#94A3B8] leading-relaxed">{step.desc}</p>
+                    <div className="mt-auto pt-6 flex items-center justify-center h-44">
+                      {/* Ảnh cắt từ thiết kế gốc; mask làm mờ mép để hòa vào nền thẻ */}
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={step.img}
+                        alt=""
+                        aria-hidden
+                        loading="lazy"
+                        className="max-h-full w-auto max-w-full object-contain"
+                        style={{
+                          maskImage: 'radial-gradient(closest-side, #000 72%, transparent 100%)',
+                          WebkitMaskImage: 'radial-gradient(closest-side, #000 72%, transparent 100%)',
+                        }}
+                      />
                     </div>
+                  </article>
+
+                  {i < HOW_STEPS.length - 1 && (
+                    <div className="hidden md:flex items-center justify-center shrink-0 w-6 lg:w-8" aria-hidden>
+                      <span className="w-9 h-9 rounded-full border border-[#8B5CF6]/60 bg-[#121B2E] text-[#C084FC] flex items-center justify-center">
+                        <ChevronRight className="w-4 h-4" />
+                      </span>
+                    </div>
+                  )}
+                </React.Fragment>
+              ))}
+            </div>
+
+            <div className="mt-12 rounded-2xl border border-[#8B5CF6]/25 bg-[#0B1020]/70 backdrop-blur px-4 sm:px-6 py-5 grid grid-cols-2 lg:grid-cols-4 gap-y-5">
+              {HOW_PERKS.map((perk, i) => (
+                <div
+                  key={perk.title}
+                  className={`flex items-center gap-3 px-3 sm:px-5 ${i > 0 ? 'lg:border-l lg:border-[#26324D]' : ''}`}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={perk.icon} alt="" aria-hidden className="w-9 h-9 object-contain shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-[#F8FAFC] truncate">{perk.title}</p>
+                    <p className="text-xs text-[#94A3B8] truncate">{perk.sub}</p>
                   </div>
-                );
-              })}
+                </div>
+              ))}
             </div>
           </div>
         </section>
@@ -468,17 +511,17 @@ export default function LandingPage() {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-5xl mx-auto">
-              {CREDIT_PACKS.map((pack) => (
+              {CREDIT_PACKS.filter((p) => p.kind === 'credits').map((pack) => (
                 <div
                   key={pack.id}
                   className={`relative flex flex-col justify-between rounded-2xl p-6 transition-all duration-300 ${
                     pack.popular
-                      ? 'bg-gradient-to-b from-[#1E1B4B]/80 to-[#0F172A]/90 border border-[#8B5CF6]/60 shadow-2xl shadow-[#8B5CF6]/25 md:-translate-y-3'
+                      ? 'bg-[#1E1B4B]/80 border border-[#8B5CF6]/60 shadow-2xl md:-translate-y-3'
                       : 'glass-card'
                   }`}
                 >
                   {pack.popular && (
-                    <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-gradient-to-r from-[#FF9F1C] to-[#F472B6] text-[#0B1220] text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wider shadow-lg">
+                    <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-[#FF9F1C] text-[#0B1220] text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wider shadow-lg">
                       Phổ biến nhất
                     </div>
                   )}
@@ -490,7 +533,7 @@ export default function LandingPage() {
                     <div className="mt-4 mb-6">
                       <div className="text-3xl font-extrabold text-[#F8FAFC]">{formatVnd(pack.priceVnd)}</div>
                       <div className="text-xs font-semibold text-[#FF9F1C] mt-1">
-                        Nhận {pack.credits} Credits (~{Math.round(pack.priceVnd / pack.credits)} đ / credit)
+                        Nhận {pack.credits} Credits (≈ {pack.videoMinutes} phút video · {formatVnd(pack.pricePerMinuteVnd ?? 0)}/phút)
                       </div>
                     </div>
 

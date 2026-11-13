@@ -1,8 +1,12 @@
 import type { Metadata } from 'next';
+import { Inter, Manrope } from 'next/font/google';
 import Script from 'next/script';
 import { GoogleTagManager } from '@next/third-parties/google';
 import CookieConsent from '@/components/CookieConsent';
 import './globals.css';
+
+const manrope = Manrope({ subsets: ['latin', 'vietnamese'], variable: '--font-heading', display: 'swap' });
+const inter = Inter({ subsets: ['latin', 'vietnamese'], variable: '--font-body', display: 'swap' });
 import { BRAND } from '@/config/brand';
 
 export const metadata: Metadata = {
@@ -47,7 +51,7 @@ export default function RootLayout({
     applicationCategory: 'MultimediaApplication',
     offers: {
       '@type': 'Offer',
-      price: '99000',
+      price: '15000',
       priceCurrency: 'VND',
     },
     description:
@@ -56,7 +60,7 @@ export default function RootLayout({
 
   return (
     // translate="no": trình duyệt không tự dịch chữ Việt, tránh thay đổi DOM làm lệch hydration
-    <html lang="vi" translate="no" className="scroll-smooth">
+    <html lang="vi" translate="no" className={`scroll-smooth ${manrope.variable} ${inter.variable}`}>
       <head>
         <meta name="google" content="notranslate" />
         {/* Khởi tạo dataLayer trước khi GTM tải (mã từ Google Tag Manager) */}

@@ -405,7 +405,7 @@ function CreateVideoContent() {
                     onClick={() => handleApplyPreset(p)}
                     className={`p-3 rounded-xl border text-left transition-all ${
                       isActive
-                        ? 'bg-[#1A2540] border-[#FF9F1C] shadow-md shadow-[#FF9F1C]/10'
+                        ? 'bg-[#1A2540] border-[#FF9F1C] shadow-md'
                         : 'bg-[#0B1220] border-[#26324D] hover:border-[#3a4b73]'
                     }`}
                   >
@@ -751,7 +751,7 @@ function CreateVideoContent() {
               <button
                 type="submit"
                 disabled={submitting || !hasEnoughCredits}
-                className="w-full sm:w-auto bg-[#FF9F1C] hover:bg-[#FFB347] disabled:opacity-40 disabled:cursor-not-allowed text-[#0B1220] px-8 py-3 rounded-full font-bold text-sm transition-all shadow-lg shadow-[#FF9F1C]/20 flex items-center justify-center gap-2 hover:scale-[1.02] active:scale-[0.98]"
+                className="w-full sm:w-auto bg-[#FF9F1C] hover:bg-[#FFB347] disabled:opacity-40 disabled:cursor-not-allowed text-[#0B1220] px-8 py-3 rounded-full font-bold text-sm transition-all shadow-lg flex items-center justify-center gap-2 hover:scale-[1.02] active:scale-[0.98]"
               >
                 {submitting ? (
                   <>

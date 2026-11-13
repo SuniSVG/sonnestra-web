@@ -12,7 +12,7 @@ export async function runSepayWebhookTests() {
   console.log('\n--- 3. Testing SePay Webhook Handler Scenarios ---');
 
   const testUserId = `usr_webhook_test_${Date.now()}`;
-  const order = await createOrder(testUserId, 'pack_starter'); // 99.000 VND, 100 credits
+  const order = await createOrder(testUserId, 'member_starter'); // 110.000 VND, 80 token chính
   const initialBalance = await getUserCreditBalance(testUserId);
 
   console.log(`Created test order ${order.code} for ${order.amount_vnd} VND`);
@@ -65,7 +65,7 @@ export async function runSepayWebhookTests() {
   console.log('✓ Scenario 2 (Duplicate Webhook): Safely handled without error');
 
   // Scenario 3: Underpaid transfer
-  const orderUnderpaid = await createOrder(testUserId, 'pack_agency'); // 799.000 VND
+  const orderUnderpaid = await createOrder(testUserId, 'member_agency'); // 600.000 VND
   const txUnderpaidId = `tx_under_${Date.now()}`;
   const underpaidReq = new NextRequest('http://localhost:3000/api/webhooks/sepay', {
     method: 'POST',
@@ -78,7 +78,7 @@ export async function runSepayWebhookTests() {
       gateway: 'MBBank',
       transferType: 'in',
       content: `Thanh toan don hang ${orderUnderpaid.code}`,
-      transferAmount: 10000, // Transferred only 10.000 VND instead of 799.000 VND
+      transferAmount: 10000, // Transferred only 10.000 VND instead of 600.000 VND
     }),
   });
 

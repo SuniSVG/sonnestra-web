@@ -3,7 +3,14 @@ import Link from 'next/link';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import FaqSection from '@/components/FaqSection';
-import { CREDIT_PACKS, CREDIT_COST_MATRIX, formatVnd } from '@/config/pricing';
+import {
+  CREDIT_PACKS,
+  CREDIT_COST_MATRIX,
+  REGEN_WINDOW_DAYS,
+  formatVnd,
+  planMonthlyTotal,
+  videosPerMonth,
+} from '@/config/pricing';
 import { CheckCircle2, Coins, ArrowRight, ShieldCheck, Sparkles, Layers, Zap } from 'lucide-react';
 import type { Metadata } from 'next';
 
@@ -50,7 +57,7 @@ export default function PricingPage() {
                   key={pack.id}
                   className={`bg-[#121B2E] border rounded-2xl p-6 sm:p-7 flex flex-col justify-between relative transition-all ${
                     pack.popular
-                      ? 'border-[#FF9F1C] shadow-2xl shadow-[#FF9F1C]/15 lg:-translate-y-2'
+                      ? 'border-[#FF9F1C] shadow-2xl lg:-translate-y-2'
                       : 'border-[#26324D] hover:border-[#3a4b73]'
                   }`}
                 >
@@ -79,7 +86,10 @@ export default function PricingPage() {
                       <div className="text-xs font-semibold text-[#FF9F1C] mt-1 flex items-center gap-1.5">
                         <span>+{pack.credits} Credits</span>
                         <span>•</span>
-                        <span>~{Math.round(pack.priceVnd / pack.credits)} đ / credit</span>
+                        <span>≈ {pack.videoMinutes} phút video</span>
+                      </div>
+                      <div className="text-xs text-[#94A3B8] mt-1">
+                        Giá/phút: <span className="font-semibold text-[#F8FAFC]">{formatVnd(pack.pricePerMinuteVnd ?? 0)}</span>
                       </div>
                     </div>
 
@@ -99,7 +109,7 @@ export default function PricingPage() {
                     href={`/checkout?pack=${pack.id}`}
                     className={`w-full py-3 rounded-full text-center font-bold text-xs transition-all flex items-center justify-center gap-2 ${
                       pack.popular
-                        ? 'bg-[#FF9F1C] hover:bg-[#FFB347] text-[#0B1220] shadow-md shadow-[#FF9F1C]/25 hover:scale-[1.02]'
+                        ? 'bg-[#FF9F1C] hover:bg-[#FFB347] text-[#0B1220] shadow-md hover:scale-[1.02]'
                         : 'bg-[#1A2540] hover:bg-[#26324D] text-[#F8FAFC]'
                     }`}
                   >
@@ -111,78 +121,72 @@ export default function PricingPage() {
             </div>
           </div>
 
-          {/* Section 2: Gói Đăng Ký Tháng (Plans) */}
-          <div className="mb-20">
-            <div className="flex items-center gap-2 mb-3">
-              <Layers className="w-5 h-5 text-[#34D399]" />
-              <h2 className="text-xl sm:text-2xl font-bold text-[#F8FAFC]">
-                Gói Đăng Ký Tháng (Mở rộng công suất xử lý đồng thời)
-              </h2>
+          {/* Section 2: Gói thành viên (token chính + token hồi mỗi ngày) */}
+          {monthlyPlans.length > 0 && (
+            <div id="goi-thanh-vien" className="mb-20 scroll-mt-24">
+              <div className="flex items-center gap-2 mb-3">
+                <Layers className="w-5 h-5 text-[#34D399]" />
+                <h2 className="text-xl sm:text-2xl font-bold text-[#F8FAFC]">
+                  Gói Thành Viên (hiệu lực 30 ngày)
+                </h2>
+              </div>
+              <p className="text-xs sm:text-sm text-[#94A3B8] mb-6">
+                Gói cấp token chính khi đăng ký và hồi thêm token mỗi ngày trong kỳ. Token của gói hết hạn khi kết thúc kỳ. Token nạp thêm bên trên không hết hạn.
+              </p>
+
+              <div className="overflow-x-auto rounded-2xl border border-[#26324D] bg-[#121B2E]">
+                <table className="w-full min-w-[760px] text-sm text-left">
+                  <thead className="text-[11px] uppercase tracking-wider text-[#94A3B8] bg-[#0E1729]">
+                    <tr>
+                      <th className="px-4 py-3">Gói</th>
+                      <th className="px-4 py-3 text-right">Token chính</th>
+                      <th className="px-4 py-3 text-right">Hồi/ngày</th>
+                      <th className="px-4 py-3 text-right">Hồi/{REGEN_WINDOW_DAYS} ngày</th>
+                      <th className="px-4 py-3 text-right">Tổng token/tháng</th>
+                      <th className="px-4 py-3 text-right">Video 5s/tháng</th>
+                      <th className="px-4 py-3 text-right">Giá/tháng</th>
+                      <th className="px-4 py-3" />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {monthlyPlans.map((plan) => (
+                      <tr key={plan.id} className="border-t border-[#1A2540] hover:bg-[#1A2540]/40">
+                        <td className="px-4 py-4">
+                          <div className="font-bold text-[#F8FAFC]">{plan.name}</div>
+                          <div className="text-xs text-[#94A3B8]">
+                            Tối đa {plan.maxConcurrent} tác vụ chạy song song
+                          </div>
+                        </td>
+                        <td className="px-4 py-4 text-right tabular-nums">{plan.credits.toLocaleString('vi-VN')}</td>
+                        <td className="px-4 py-4 text-right tabular-nums">{(plan.dailyRegenTokens ?? 0).toLocaleString('vi-VN')}</td>
+                        <td className="px-4 py-4 text-right tabular-nums">
+                          {((plan.dailyRegenTokens ?? 0) * REGEN_WINDOW_DAYS).toLocaleString('vi-VN')}
+                        </td>
+                        <td className="px-4 py-4 text-right tabular-nums font-semibold text-[#F8FAFC]">
+                          {planMonthlyTotal(plan).toLocaleString('vi-VN')}
+                        </td>
+                        <td className="px-4 py-4 text-right tabular-nums">{videosPerMonth(plan).toLocaleString('vi-VN')}</td>
+                        <td className="px-4 py-4 text-right tabular-nums font-semibold text-[#34D399]">
+                          {formatVnd(plan.priceVnd)}
+                        </td>
+                        <td className="px-4 py-4 text-right">
+                          <Link
+                            href={`/checkout?pack=${plan.id}`}
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#34D399] hover:bg-[#34D399]/90 text-[#0B1220] font-bold text-xs whitespace-nowrap"
+                          >
+                            Đăng ký <ArrowRight className="w-3.5 h-3.5" />
+                          </Link>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="text-xs text-[#94A3B8] mt-3">
+                Quy đổi: 10 token = 1 video 5 giây (720p). Video 5s/tháng tính trên tổng token của một kỳ.
+              </p>
             </div>
-            <p className="text-xs sm:text-sm text-[#94A3B8] mb-6">
-              Dành cho đội ngũ sản xuất nội dung tần suất cao: mở khóa giới hạn chạy đồng thời nhiều video và hàng đợi ưu tiên.
-            </p>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto">
-              {monthlyPlans.map((plan) => (
-                <div
-                  key={plan.id}
-                  className="bg-[#121B2E] border-2 border-[#34D399]/40 hover:border-[#34D399] rounded-2xl p-6 sm:p-8 flex flex-col justify-between relative shadow-xl shadow-[#34D399]/5 transition-all"
-                >
-                  <div className="absolute -top-3 right-6 bg-[#34D399] text-[#0B1220] text-[11px] font-bold px-3 py-0.5 rounded-full uppercase tracking-wider">
-                    Hiệu lực 30 ngày
-                  </div>
-
-                  <div>
-                    <div className="flex items-center justify-between">
-                      <h3 className="text-xl font-bold text-[#F8FAFC]">{plan.name}</h3>
-                      <span className="p-2.5 rounded-xl bg-[#34D399]/15 text-[#34D399]">
-                        <Sparkles className="w-5 h-5" />
-                      </span>
-                    </div>
-
-                    <p className="text-xs text-[#94A3B8] mt-2 min-h-[34px] leading-relaxed">
-                      {plan.description}
-                    </p>
-
-                    <div className="mt-5 mb-6">
-                      <div className="text-3xl sm:text-4xl font-extrabold text-[#F8FAFC]">
-                        {formatVnd(plan.priceVnd)}
-                        <span className="text-sm font-normal text-[#94A3B8]"> / tháng</span>
-                      </div>
-                      <div className="text-xs font-semibold text-[#34D399] mt-1.5 flex items-center gap-1.5">
-                        <span>Cấp {plan.credits} Credits / kỳ</span>
-                        <span>•</span>
-                        <span>Tối đa {plan.maxConcurrent} tác vụ chạy song song</span>
-                      </div>
-                    </div>
-
-                    <div className="border-t border-[#1A2540] pt-5 mb-8">
-                      <span className="text-xs font-semibold text-[#94A3B8] uppercase tracking-wider block mb-3">
-                        Đặc quyền gói hội viên:
-                      </span>
-                      <ul className="space-y-3 text-xs text-[#94A3B8]">
-                        {plan.features.map((feature, idx) => (
-                          <li key={idx} className="flex items-start gap-2.5">
-                            <CheckCircle2 className="w-4 h-4 text-[#34D399] shrink-0 mt-0.5" />
-                            <span className="leading-tight">{feature}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  </div>
-
-                  <Link
-                    href={`/checkout?pack=${plan.id}`}
-                    className="w-full py-3.5 rounded-full text-center font-bold text-sm transition-all flex items-center justify-center gap-2 bg-[#34D399] hover:bg-[#34D399]/90 text-[#0B1220] shadow-md shadow-[#34D399]/25 hover:scale-[1.02]"
-                  >
-                    <span>Đăng ký {plan.name}</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </Link>
-                </div>
-              ))}
-            </div>
-          </div>
+          )}
 
           {/* Credit Cost Matrix Table */}
           <div className="max-w-4xl mx-auto bg-[#121B2E] border border-[#26324D] rounded-2xl p-6 sm:p-8 mb-20 shadow-xl">

@@ -11,6 +11,7 @@ import type {
   AuditLogEntry,
   JobOptions,
 } from '../types';
+import type { TokenBreakdown, TokenLedgerEntry } from '@/lib/tokens/types';
 
 /**
  * Checks whether live Supabase Postgres credentials have been supplied
@@ -43,11 +44,45 @@ export async function getUserProfile(userId: string): Promise<UserProfile | null
   return data as UserProfile;
 }
 
+
+/**
+ * Tổng hợp token cho giao diện: số dư, token nạp thêm, trạng thái gói và tiến độ kỳ.
+ * RPC get_token_breakdown đồng bộ hết hạn và token hồi trước khi đọc.
+ */
+export async function getTokenBreakdown(userId: string): Promise<TokenBreakdown> {
+  const supabase = getSupabaseAdmin();
+  if (isSupabaseConfigured()) {
+    const { data, error } = await supabase.rpc('get_token_breakdown', { p_user_id: userId });
+    if (!error && data && typeof data === 'object') {
+      return data as TokenBreakdown;
+    }
+  }
+  const balance = await getUserCreditBalance(userId);
+  return { balance, permanent: balance, plan: null };
+}
+
+/** Lịch sử biến động token gần nhất (sổ cái, mới nhất trước). */
+export async function getRecentTokenLedger(userId: string, limit = 12): Promise<TokenLedgerEntry[]> {
+  const supabase = getSupabaseAdmin();
+  const { data, error } = await supabase
+    .from('credit_ledger')
+    .select('id, delta, balance_after, reason, created_at')
+    .eq('user_id', userId)
+    .order('seq', { ascending: false })
+    .limit(limit);
+  if (error) {
+    console.error('[db] getRecentTokenLedger:', error.message);
+    return [];
+  }
+  return (data ?? []) as TokenLedgerEntry[];
+}
+
 export async function getUserCreditBalance(userId: string): Promise<number> {
   const supabase = getSupabaseAdmin();
 
   if (isSupabaseConfigured()) {
-    const { data, error } = await supabase.rpc('get_user_credit_balance', {
+    // refresh_token_balance: hết hạn token quá hạn và cấp token hồi trước khi đọc số dư
+    const { data, error } = await supabase.rpc('refresh_token_balance', {
       p_user_id: userId,
     });
     if (!error && typeof data === 'number') {

@@ -413,3 +413,152 @@ body {
 @media (max-width: 768px) {
   .film-strip { display: none; }
 }
+
+/* ============================================================
+   DESIGN SYSTEM v2 — Premium minimal (ghi đè các lớp ở trên)
+   Quy tắc: nền phẳng, không gradient, không glow/neon, viền 1px.
+   Chuyển động: 120–350ms, tôn trọng prefers-reduced-motion.
+   ============================================================ */
+:root {
+  --ds-bg: #0B101A;
+  --ds-header: #0D1421;
+  --ds-card: #141D2B;
+  --ds-card-hover: #192538;
+  --ds-border: #263449;
+  --ds-border-hover: #33425E;
+  --ds-text: #F1F5F9;
+  --ds-text-2: #94A3B8;
+  --ds-accent: #FFA51E;
+  --ds-accent-hover: #FFB340;
+  --ds-radius: 12px;
+  --ds-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+html,
+body {
+  background-color: var(--ds-bg) !important;
+  color: var(--ds-text);
+}
+
+body {
+  font-family: var(--font-body, system-ui), -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-heading, system-ui), -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  letter-spacing: -0.02em;
+}
+
+/* Bỏ trang trí nền: chấm, ánh sáng lan tỏa, hiệu ứng lặp */
+.bg-dots,
+.aurora-bg,
+.neon-frame,
+.float-card,
+.animate-float,
+.animate-float-delayed {
+  background-image: none !important;
+  box-shadow: none !important;
+  animation: none !important;
+}
+.animate-glow {
+  display: none !important;
+}
+
+/* Thẻ: nền đặc, viền 1px, bo 12px, hover nâng nhẹ 2px */
+.glass,
+.glass-card,
+.card,
+.engine-card,
+.credit-tile {
+  background: var(--ds-card) !important;
+  border: 1px solid var(--ds-border) !important;
+  border-radius: var(--ds-radius);
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  transition:
+    transform 180ms var(--ds-ease),
+    border-color 180ms var(--ds-ease),
+    background-color 180ms var(--ds-ease);
+}
+.glass-card:hover,
+.card:hover,
+.engine-card:hover {
+  transform: translateY(-2px);
+  background: var(--ds-card-hover) !important;
+  border-color: var(--ds-border-hover) !important;
+}
+
+/* Nút: màu cam đặc, không gradient, không glow; nhấn xuống nhẹ */
+.btn-primary,
+.btn-glow {
+  background: var(--ds-accent) !important;
+  background-image: none !important;
+  color: #0B101A !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  transition: background-color 150ms var(--ds-ease), transform 120ms var(--ds-ease);
+}
+.btn-primary:hover,
+.btn-glow:hover {
+  background: var(--ds-accent-hover) !important;
+}
+.btn-primary:active,
+.btn-glow:active {
+  transform: scale(0.98);
+}
+.btn-secondary,
+.btn-ghost {
+  background: var(--ds-card) !important;
+  background-image: none !important;
+  border: 1px solid var(--ds-border) !important;
+  color: var(--ds-text) !important;
+  box-shadow: none !important;
+  transition: background-color 150ms var(--ds-ease), border-color 150ms var(--ds-ease), transform 120ms var(--ds-ease);
+}
+.btn-secondary:hover,
+.btn-ghost:hover {
+  background: var(--ds-card-hover) !important;
+  border-color: var(--ds-border-hover) !important;
+}
+.btn-secondary:active,
+.btn-ghost:active {
+  transform: scale(0.98);
+}
+
+/* Chữ "gradient" trở thành màu cam đặc */
+.gradient-text,
+.gradient-text-hero {
+  background: none !important;
+  -webkit-background-clip: border-box !important;
+  background-clip: border-box !important;
+  -webkit-text-fill-color: currentColor !important;
+  color: var(--ds-accent) !important;
+}
+
+/* Icon: nền đặc, viền mảnh, không phát sáng */
+.icon-glow {
+  background: var(--ds-card-hover) !important;
+  border: 1px solid var(--ds-border) !important;
+  box-shadow: none !important;
+}
+
+/* Chuyển động thống nhất */
+@keyframes ds-fade-up {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+.animate-fade-up {
+  animation: ds-fade-up 350ms var(--ds-ease) both !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}

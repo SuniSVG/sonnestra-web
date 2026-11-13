@@ -101,7 +101,7 @@ export default function ProductsPage() {
 
         {/* ===== HERO ===== */}
         <section className="relative max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 pb-10 text-center animate-fade-up">
-          <span className="inline-flex items-center gap-2 text-xs font-semibold text-[#F8FAFC] bg-[#121B2E]/80 backdrop-blur border border-[#8B5CF6]/30 px-3.5 py-1.5 rounded-full shadow-lg shadow-[#8B5CF6]/10">
+          <span className="inline-flex items-center gap-2 text-xs font-semibold text-[#F8FAFC] bg-[#121B2E]/80 backdrop-blur border border-[#8B5CF6]/30 px-3.5 py-1.5 rounded-full shadow-lg">
             <Zap className="w-3.5 h-3.5 text-[#FF9F1C] fill-[#FF9F1C]" />
             Đa dạng công cụ AI mạnh mẽ
           </span>
@@ -129,14 +129,6 @@ export default function ProductsPage() {
                   } as CSSProperties
                 }
               >
-                {/* Glow góc trên phải */}
-                <div
-                  className="pointer-events-none absolute inset-0 opacity-70"
-                  style={{
-                    background: `radial-gradient(90% 55% at 100% 0%, ${engine.accent}40, transparent 65%)`,
-                  }}
-                  aria-hidden
-                />
 
                 <div className="relative flex items-start justify-between gap-3">
                   <div className="engine-icon">{engine.letter}</div>
@@ -273,7 +265,7 @@ export default function ProductsPage() {
 
         {/* ===== CTA ===== */}
         <section className="relative max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-24">
-          <div className="relative overflow-hidden rounded-3xl border border-[#8B5CF6]/30 bg-gradient-to-br from-[#1E1B4B]/70 via-[#0F172A]/80 to-[#0B1220] p-8 sm:p-10 flex flex-col sm:flex-row items-center justify-between gap-6 text-center sm:text-left shadow-2xl shadow-[#8B5CF6]/15">
+          <div className="relative overflow-hidden rounded-3xl border border-[#8B5CF6]/30 bg-[#1E1B4B]/70 p-8 sm:p-10 flex flex-col sm:flex-row items-center justify-between gap-6 text-center sm:text-left shadow-2xl">
             <div className="absolute -top-20 -right-20 w-72 h-72 rounded-full bg-[#8B5CF6]/25 blur-[90px] pointer-events-none" aria-hidden />
             <div className="relative">
               <h2 className="text-2xl sm:text-3xl font-extrabold">Sẵn sàng tạo video đầu tiên?</h2>

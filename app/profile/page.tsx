@@ -7,6 +7,9 @@ import Footer from '@/components/Footer';
 import AuthGate from '@/components/AuthGate';
 import { useSession, displayNameOf } from '@/hooks/use-session';
 import { createSupabaseBrowserClient } from '@/lib/supabase/browser';
+import PlanOverview from '@/components/tokens/PlanOverview';
+import TokenLedger from '@/components/tokens/TokenLedger';
+import type { TokenBreakdown, TokenLedgerEntry } from '@/lib/tokens/types';
 import {
   AVATAR_COLORS,
   MAX_BIO_LENGTH,
@@ -56,6 +59,8 @@ interface ProfileData {
   stats: { total: number; done: number; active: number; failed: number };
   recent: RecentJob[];
   balance: number;
+  breakdown: TokenBreakdown;
+  ledger: TokenLedgerEntry[];
 }
 
 /** Phần cá nhân hóa có thể sửa trên trang này. */
@@ -72,7 +77,7 @@ const STATUS_LABEL: Record<JobStatus, { label: string; tone: string }> = {
   done: { label: 'Hoàn thành', tone: 'text-[#34D399] bg-[#34D399]/10' },
   failed: { label: 'Lỗi', tone: 'text-[#F87171] bg-[#F87171]/10' },
   cancelled: { label: 'Đã hủy', tone: 'text-[#94A3B8] bg-[#94A3B8]/10' },
-  refunded: { label: 'Đã hoàn credit', tone: 'text-[#60A5FA] bg-[#60A5FA]/10' },
+  refunded: { label: 'Đã hoàn token', tone: 'text-[#60A5FA] bg-[#60A5FA]/10' },
 };
 
 const RATIO_LABEL: Record<string, string> = { '9:16': 'Dọc 9:16', '16:9': 'Ngang 16:9', '1:1': 'Vuông 1:1' };
@@ -85,7 +90,7 @@ export default function ProfilePage() {
         <AuthGate
           next="/profile"
           title="Đăng nhập để xem hồ sơ"
-          description="Hồ sơ, số dư credit và thống kê tác vụ chỉ hiển thị cho chủ tài khoản."
+          description="Hồ sơ, gói token và thống kê tác vụ chỉ hiển thị cho chủ tài khoản."
         >
           <ProfileContent />
         </AuthGate>
@@ -228,7 +233,7 @@ function ProfileContent() {
   const successRate = data && finished > 0 ? `${Math.round((data.stats.done / finished) * 100)}%` : '—';
 
   const stats = [
-    { label: 'Số dư credit', value: data?.balance ?? '—', icon: Coins, tone: 'text-[#FF9F1C]' },
+    { label: 'Số dư token', value: data?.balance?.toLocaleString('vi-VN') ?? '—', icon: Coins, tone: 'text-[#FF9F1C]' },
     { label: 'Video hoàn thành', value: data?.stats.done ?? '—', icon: CheckCircle2, tone: 'text-[#34D399]' },
     { label: 'Tỷ lệ thành công', value: successRate, icon: TrendingUp, tone: 'text-[#60A5FA]' },
     { label: 'Đang xử lý', value: data?.stats.active ?? '—', icon: Loader2, tone: 'text-[#FBBF24]' },
@@ -308,7 +313,7 @@ function ProfileContent() {
             aria-label="Mức hoàn thiện hồ sơ"
           >
             <div
-              className="h-full rounded-full bg-gradient-to-r from-[#FF9F1C] to-[#FFB347] transition-all duration-500"
+              className="h-full rounded-full bg-[#FF9F1C] transition-all duration-500"
               style={{ width: `${completePercent}%` }}
             />
           </div>
@@ -328,6 +333,9 @@ function ProfileContent() {
           </ul>
         </div>
       </section>
+
+      {/* Gói & token */}
+      <PlanOverview breakdown={data?.breakdown ?? null} />
 
       {/* Thống kê */}
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -534,7 +542,7 @@ function ProfileContent() {
             <h2 className="text-base font-bold mb-1">Bắt đầu nhanh</h2>
             <QuickLink href="/create" icon={Sparkles} title="Tạo video mới" desc="Chọn dịch vụ và bắt đầu" />
             <QuickLink href="/dashboard" icon={LayoutDashboard} title="Bảng điều khiển" desc="Theo dõi tác vụ đang chạy" />
-            <QuickLink href="/pricing" icon={Coins} title="Nạp thêm credit" desc="Xem các gói credit" />
+            <QuickLink href="/pricing" icon={Coins} title="Nạp thêm token" desc="Gói nạp và gói thành viên" />
             <QuickLink href="/products" icon={Film} title="Sản phẩm & động cơ" desc="So sánh các động cơ tạo video" />
             <QuickLink href="/settings" icon={Settings} title="Cài đặt" desc="Mặc định video và bảo mật" />
           </section>
@@ -593,7 +601,7 @@ function ProfileContent() {
                           minute: '2-digit',
                         })}
                         {' · '}
-                        {job.credit_cost} credit
+                        {job.credit_cost} token
                       </p>
                     </div>
                     <span className={`text-[11px] font-semibold px-2.5 py-1 rounded-full whitespace-nowrap ${status.tone}`}>
@@ -606,6 +614,9 @@ function ProfileContent() {
           </ul>
         )}
       </section>
+
+      {/* Biến động token */}
+      <TokenLedger entries={data ? data.ledger : null} />
     </div>
   );
 }

@@ -243,7 +243,7 @@ function CheckoutContent() {
               disabled={loadingOrder}
               className={`p-3.5 rounded-xl border text-left transition-all relative ${
                 isSelected
-                  ? 'bg-[#1A2540] border-[#FF9F1C] shadow-lg shadow-[#FF9F1C]/10'
+                  ? 'bg-[#1A2540] border-[#FF9F1C] shadow-lg'
                   : 'bg-[#121B2E] border-[#26324D] hover:border-[#3a4b73]'
               }`}
             >
@@ -290,7 +290,7 @@ function CheckoutContent() {
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4">
             <Link
               href="/create"
-              className="w-full sm:w-auto bg-[#FF9F1C] hover:bg-[#FFB347] text-[#0B1220] px-8 py-3 rounded-full font-bold text-sm transition-all shadow-lg shadow-[#FF9F1C]/20 flex items-center justify-center gap-2"
+              className="w-full sm:w-auto bg-[#FF9F1C] hover:bg-[#FFB347] text-[#0B1220] px-8 py-3 rounded-full font-bold text-sm transition-all shadow-lg flex items-center justify-center gap-2"
             >
               <Sparkles className="w-4 h-4" />
               <span>Tạo video ngay</span>
