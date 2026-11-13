@@ -154,6 +154,20 @@ function ImageGenerator() {
             </p>
           </div>
 
+          {/* Phần miễn phí: đi tới trang tạo ảnh miễn phí riêng */}
+          <Link
+            href="/create/free/image"
+            className="flex items-center justify-between gap-4 rounded-2xl border border-[#34D399]/40 bg-[#34D399]/5 p-4 hover:border-[#34D399] transition-colors"
+          >
+            <div>
+              <p className="text-sm font-bold text-[#F8FAFC]">Dùng thử miễn phí</p>
+              <p className="mt-0.5 text-xs text-[#94A3B8]">Tạo 5 ảnh mỗi ngày, không tốn token. Cần xác nhận email.</p>
+            </div>
+            <span className="shrink-0 inline-flex items-center gap-1.5 rounded-lg bg-[#34D399] px-3 py-2 text-xs font-bold text-[#0A1020]">
+              <Sparkles className="w-3.5 h-3.5" /> Tạo ảnh miễn phí
+            </span>
+          </Link>
+
           <div className="rounded-2xl border border-[#26324D] bg-[#111A2D] p-5 space-y-4">
             <label className="block">
               <span className="text-xs font-medium text-[#94A3B8]">Mô tả ảnh</span>

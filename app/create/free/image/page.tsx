@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import AuthGate from '@/components/AuthGate';
+import CreateModeSwitch from '@/components/CreateModeSwitch';
 import { FREE_IMAGE } from '@/config/free-image';
 import { generateFreeImage } from '@/lib/free-image/generate';
 import { AlertCircle, ArrowLeft, Download, Image as ImageIcon, Sparkles } from 'lucide-react';
@@ -77,10 +78,12 @@ function FreeImageContent() {
 
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8 md:py-12">
-      <Link href="/create/free" className="inline-flex items-center gap-2 text-sm text-[#94A3B8] hover:text-[#F8FAFC]">
+      <Link href="/image" className="inline-flex items-center gap-2 text-sm text-[#94A3B8] hover:text-[#F8FAFC]">
         <ArrowLeft className="w-4 h-4" />
-        <span>Quay lại video miễn phí</span>
+        <span>Quay lại tạo ảnh</span>
       </Link>
+
+      <CreateModeSwitch active="image" />
 
       <h1 className="mt-6 text-2xl sm:text-3xl font-extrabold text-[#F8FAFC]">Tạo ảnh miễn phí</h1>
       <p className="mt-2 text-sm text-[#94A3B8]">

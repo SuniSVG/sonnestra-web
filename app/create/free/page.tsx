@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import Navbar from '@/components/Navbar';
+import CreateModeSwitch from '@/components/CreateModeSwitch';
 import Footer from '@/components/Footer';
 import AuthGate from '@/components/AuthGate';
 import { FREE_VIDEO } from '@/config/free-video';
@@ -101,15 +102,13 @@ function FreeVideoContent() {
         <span>Quay lại tạo video</span>
       </Link>
 
+      <CreateModeSwitch active="video" />
+
       <h1 className="mt-6 text-2xl sm:text-3xl font-extrabold text-[#F8FAFC]">Tạo video miễn phí</h1>
       <p className="mt-2 text-sm text-[#94A3B8]">
         Mỗi tài khoản được tạo {FREE_VIDEO.userDailyLimit} video {FREE_VIDEO.durationSeconds} giây mỗi ngày.
         Lượt mới được cấp lúc 00:00 giờ Việt Nam.
       </p>
-
-      <Link href="/create/free/image" className="inline-flex items-center gap-1.5 mt-4 text-sm font-semibold text-[#FF9F1C] hover:underline">
-        <span>Muốn tạo ảnh miễn phí? Chuyển sang trang ảnh</span>
-      </Link>
 
       <div className="mt-6 rounded-2xl border border-[#FF9F1C]/30 bg-[#FF9F1C]/5 p-4 space-y-2 text-sm text-[#F8FAFC]/90 leading-relaxed">
         {FREE_VIDEO.notes.map((note) => (
