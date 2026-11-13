@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { InShellContext } from '@/components/shell/InShell';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Sparkles, Menu, X } from 'lucide-react';
@@ -58,6 +59,7 @@ export default function Navbar({ currentCredits }: NavbarProps = {}) {
   const [tokens, setTokens] = useState<TokenBreakdown | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [regenNotice, setRegenNotice] = useState<{ amount: number; key: number } | null>(null);
+  const inShell = useContext(InShellContext);
 
   const userId = user?.id ?? null;
   const balance = tokens?.balance ?? currentCredits ?? null;
@@ -131,6 +133,8 @@ export default function Navbar({ currentCredits }: NavbarProps = {}) {
     const t = window.setTimeout(() => setRegenNotice(null), REGEN_NOTICE_MS);
     return () => window.clearTimeout(t);
   }, [regenNotice]);
+
+  if (inShell) return null; // Trong AppShell: thanh điều hướng do shell đảm nhiệm
 
   const meter = user
     ? balance !== null

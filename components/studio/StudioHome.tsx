@@ -1,0 +1,161 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { Video, Image as ImageIcon, ArrowRight, Sparkles } from 'lucide-react';
+import type { VideoJob } from '@/lib/types';
+
+type Kind = 'video' | 'image';
+
+const MIN_PROMPT = 10;
+const MAX_PROMPT = 1000;
+
+const SUGGESTIONS = [
+  'Chân dung nữ châu Á, ánh sáng studio mềm, nền xám trung tính, phong cách tạp chí',
+  'Bộ đồ denim oversize trên phố Hà Nội buổi chiều, ánh vàng, phim nhựa',
+  'Sản phẩm serum trên bệ đá đen, giọt nước, ánh sáng từ bên trái, tối giản',
+];
+
+const STATUS_LABEL: Record<string, string> = {
+  queued: 'Đang chờ',
+  running: 'Đang xử lý',
+  done: 'Hoàn thành',
+  failed: 'Lỗi',
+  cancelled: 'Đã hủy',
+  refunded: 'Lỗi, đã hoàn',
+};
+
+/**
+ * Màn hình làm việc sau đăng nhập: chọn loại nội dung, nhập ý tưởng, rồi chuyển sang
+ * trang tạo tương ứng với prompt đã điền sẵn. Logic tạo nội dung vẫn ở các trang đó.
+ */
+export default function StudioHome() {
+  const router = useRouter();
+  const [kind, setKind] = useState<Kind>('video');
+  const [prompt, setPrompt] = useState('');
+  const [jobs, setJobs] = useState<VideoJob[]>([]);
+
+  useEffect(() => {
+    fetch('/api/jobs')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d && Array.isArray(d.jobs)) setJobs((d.jobs as VideoJob[]).slice(0, 6));
+      })
+      .catch(() => {
+        /* lịch sử chỉ là phần phụ */
+      });
+  }, []);
+
+  const trimmed = prompt.trim();
+  const ok = trimmed.length >= MIN_PROMPT && trimmed.length <= MAX_PROMPT;
+
+  const go = () => {
+    if (!ok) return;
+    const target = kind === 'image' ? '/image' : '/create';
+    router.push(`${target}?prompt=${encodeURIComponent(trimmed)}`);
+  };
+
+  return (
+    <div className="mx-auto max-w-4xl px-4 py-10 space-y-8">
+      <header className="space-y-2">
+        <p className="text-xs font-semibold uppercase tracking-widest text-[#34D399]">Studio</p>
+        <h1 className="text-3xl font-extrabold tracking-tight">Bạn muốn tạo gì hôm nay?</h1>
+        <p className="text-sm text-[#94A3B8]">Chọn loại nội dung, mô tả ý tưởng, rồi tiếp tục ở bước tùy chỉnh.</p>
+      </header>
+
+      <section className="rounded-2xl border border-[#26324D] bg-[#111A2D] p-5 space-y-4">
+        <div role="tablist" className="inline-flex rounded-xl border border-[#26324D] bg-[#0A0F1A] p-1">
+          {(
+            [
+              { value: 'video', label: 'Video', icon: Video },
+              { value: 'image', label: 'Ảnh', icon: ImageIcon },
+            ] as const
+          ).map((t) => {
+            const Icon = t.icon;
+            const active = kind === t.value;
+            return (
+              <button
+                key={t.value}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setKind(t.value)}
+                className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${
+                  active ? 'bg-[#1A2540] text-[#F8FAFC]' : 'text-[#94A3B8] hover:text-[#F8FAFC]'
+                }`}
+              >
+                <Icon className="w-4 h-4" /> {t.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <textarea
+          value={prompt}
+          onChange={(e) => setPrompt(e.target.value)}
+          maxLength={MAX_PROMPT}
+          rows={4}
+          placeholder={
+            kind === 'video'
+              ? 'Mô tả cảnh bạn muốn quay: chủ thể, chuyển động, ánh sáng, không khí…'
+              : 'Mô tả ảnh bạn muốn tạo: chủ thể, ánh sáng, nền, phong cách…'
+          }
+          className="w-full resize-none rounded-xl border border-[#26324D] bg-[#0A0F1A] p-3 text-sm leading-relaxed placeholder:text-[#475569] focus:border-[#34D399] focus:outline-none focus:ring-2 focus:ring-[#34D399]/20"
+        />
+
+        <div className="flex flex-wrap gap-2">
+          {SUGGESTIONS.map((s) => (
+            <button
+              key={s}
+              type="button"
+              onClick={() => setPrompt(s)}
+              className="rounded-full border border-[#26324D] px-3 py-1.5 text-xs text-[#CBD5E1] hover:border-[#34D399] hover:bg-[#162238]"
+            >
+              {s.length > 52 ? `${s.slice(0, 52)}…` : s}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex items-center justify-between gap-3 border-t border-[#1E293B] pt-4">
+          <span className="text-xs text-[#64748B]">
+            {trimmed.length < MIN_PROMPT ? `Tối thiểu ${MIN_PROMPT} ký tự` : `${prompt.length}/${MAX_PROMPT}`}
+          </span>
+          <button type="button" onClick={go} disabled={!ok} className="btn-primary btn-sm gap-2 disabled:opacity-50">
+            <Sparkles className="w-3.5 h-3.5" />
+            {kind === 'video' ? 'Tiếp tục tạo video' : 'Tiếp tục tạo ảnh'}
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </section>
+
+      <section className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-semibold">Gần đây</h2>
+          <Link href="/dashboard" className="text-xs text-[#34D399] hover:underline">
+            Xem tất cả
+          </Link>
+        </div>
+        {jobs.length === 0 ? (
+          <p className="rounded-2xl border border-dashed border-[#26324D] p-6 text-center text-sm text-[#64748B]">
+            Chưa có tác vụ nào. Nội dung bạn tạo sẽ hiện ở đây.
+          </p>
+        ) : (
+          <ul className="grid gap-2 sm:grid-cols-2">
+            {jobs.map((j) => (
+              <li key={j.id}>
+                <Link
+                  href={`/jobs/${j.id}`}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-[#26324D] bg-[#111A2D] px-4 py-3 hover:border-[#34D399]/50"
+                >
+                  <span className="truncate text-sm text-[#CBD5E1]">{j.prompt}</span>
+                  <span className="shrink-0 text-[11px] text-[#94A3B8]">{STATUS_LABEL[j.status] ?? j.status}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}

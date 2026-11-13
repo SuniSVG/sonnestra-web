@@ -84,6 +84,26 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
+                <Link href="/ai-disclosure" className="hover:text-[#FF9F1C] transition-colors">
+                  Minh bạch nội dung AI
+                </Link>
+              </li>
+              <li>
+                <Link href="/copyright" className="hover:text-[#FF9F1C] transition-colors">
+                  Bản quyền & gỡ nội dung
+                </Link>
+              </li>
+              <li>
+                <Link href="/cookies" className="hover:text-[#FF9F1C] transition-colors">
+                  Chính sách cookie
+                </Link>
+              </li>
+              <li>
+                <Link href="/policies" className="hover:text-[#FF9F1C] transition-colors">
+                  Trung tâm chính sách
+                </Link>
+              </li>
+              <li>
                 <Link href="/contact" className="hover:text-[#FF9F1C] transition-colors">
                   Liên hệ hỗ trợ
                 </Link>
