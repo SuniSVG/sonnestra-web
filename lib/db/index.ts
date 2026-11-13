@@ -1,4 +1,3 @@
-import crypto from 'crypto';
 import { getSupabaseAdmin } from '../supabase/server';
 import { env } from '../env';
 import { CREDIT_PACKS } from '@/config/pricing';
@@ -168,61 +167,30 @@ export async function createOrder(userId: string, packId: string): Promise<Order
     }
   }
 
-  // Format mã đơn hàng chuẩn SN + 6 chữ số ngẫu nhiên: ví dụ SN829104
-  const prefix = env.PAYMENT_PREFIX || 'SN';
+  // Toàn bộ logic (xóa pending quá 30 phút, tối đa 5 đơn/phút, mã duy nhất) nằm trong
+  // hàm create_pending_order (migration 020). Không có nhánh dự phòng: lỗi thì báo lỗi, không tạo đơn ảo.
+  const prefix = env.PAYMENT_PREFIX || 'SON';
   const supabase = getSupabaseAdmin();
-  let orderData: Order | null = null;
+  const { data, error } = await supabase.rpc('create_pending_order', {
+    p_user_id: userId,
+    p_pack_id: packId,
+    p_prefix: prefix,
+    p_amount_vnd: pack.priceVnd,
+    p_credits: pack.credits,
+  });
 
-  // Thử tạo mã tối đa 5 lần nếu xảy ra va chạm unique index
-  for (let attempt = 0; attempt < 5; attempt++) {
-    const randomSuffix = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
-    const code = `${prefix}${randomSuffix}`;
-
-    const now = new Date();
-    const expiresAt = new Date(now.getTime() + 30 * 60 * 1000); // 30 phút hiệu lực
-
-    const orderPayload = {
-      user_id: userId,
-      pack_id: packId,
-      amount_vnd: pack.priceVnd,
-      credits: pack.credits,
-      code,
-      status: 'pending' as const,
-      created_at: now.toISOString(),
-      paid_at: null,
-      expires_at: expiresAt.toISOString(),
-    };
-
-    const { data, error } = await supabase
-      .from('orders')
-      .insert(orderPayload)
-      .select()
-      .single();
-
-    if (!error && data) {
-      orderData = data as Order;
-      break;
+  if (error) {
+    if (error.message.includes('ORDER_RATE_LIMITED')) {
+      throw new Error('ORDER_RATE_LIMITED: Bạn tạo đơn quá nhanh (tối đa 5 đơn mỗi phút). Vui lòng thử lại sau ít phút.');
     }
-
-    if (error && error.message.includes('unique')) {
-      continue;
-    }
-
-    if (error) {
-      console.warn('[Create Order Warning]', error.message);
-      orderData = {
-        id: `ord_${Date.now()}`,
-        ...orderPayload,
-      };
-      break;
-    }
+    throw new Error(`CREATE_ORDER_FAILED: ${error.message}`);
   }
 
-  if (!orderData) {
-    throw new Error('Không thể tạo mã đơn hàng duy nhất lúc này, vui lòng thử lại');
+  const row = Array.isArray(data) ? data[0] : data;
+  if (!row) {
+    throw new Error('CREATE_ORDER_FAILED: Không tạo được mã đơn, vui lòng thử lại');
   }
-
-  return orderData;
+  return row as Order;
 }
 
 export async function getOrderById(orderId: string): Promise<Order | null> {

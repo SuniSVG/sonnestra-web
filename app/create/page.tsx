@@ -6,7 +6,7 @@ import Link from 'next/link';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import AuthGate from '@/components/AuthGate';
-import { hasFixedResolution, imageCreditCost, videoCreditCost, type VideoService } from '@/config/pricing';
+import { hasFixedResolution, imageCreditCost, videoCreditCost, VIDEO_DURATIONS, videoChunksOf, type VideoDuration, type VideoService } from '@/config/pricing';
 import { SONNESTRA_PRESETS, SonnestraPreset, PipelineMode } from '@/config/presets';
 import type { VideoJob } from '@/lib/types';
 import { createSupabaseBrowserClient } from '@/lib/supabase/browser';
@@ -38,7 +38,7 @@ function CreateVideoContent() {
 
   // Form State
   const [prompt, setPrompt] = useState(searchParams.get('prompt') || '');
-  const [duration, setDuration] = useState<'5s' | '10s' | '15s'>('5s');
+  const [duration, setDuration] = useState<VideoDuration>('5s');
   const [aspectRatio, setAspectRatio] = useState<'16:9' | '9:16' | '1:1'>(
     (searchParams.get('ratio') as '16:9' | '9:16' | '1:1') || '9:16'
   );
@@ -645,14 +645,14 @@ function CreateVideoContent() {
                 </div>
               </div>
 
-              {/* Duration (5s = 1 đoạn Wan, 10s = 2 đoạn chain, 15s = 3 đoạn chain) */}
+              {/* Thời lượng: 5 đến 30 giây, mỗi 5 giây là một đoạn. 30 giây là mức tối đa. */}
               {!isImage && (
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-[#94A3B8] block">
-                  Thời lượng (Số đoạn Wan)
+                  Thời lượng (tối đa 30 giây)
                 </label>
-                <div className="grid grid-cols-3 gap-1 bg-[#0B1220] p-1 rounded-xl border border-[#26324D]">
-                  {(['5s', '10s', '15s'] as const).map((dur) => (
+                <div className="grid grid-cols-3 sm:grid-cols-6 gap-1 bg-[#0B1220] p-1 rounded-xl border border-[#26324D]">
+                  {VIDEO_DURATIONS.map((dur) => (
                     <button
                       key={dur}
                       type="button"
@@ -744,7 +744,7 @@ function CreateVideoContent() {
                   {creditCost} credits
                 </span>
                 <span className="ml-1 text-[11px]">
-                  ({duration === '5s' ? '1 đoạn' : duration === '10s' ? '2 đoạn nối' : '3 đoạn nối'}, {fixedRes ? (service === 'pika' ? '768p' : '~1MP') : resolution})
+                  ({videoChunksOf(duration) === 1 ? '1 đoạn' : `${videoChunksOf(duration)} đoạn nối`}, {fixedRes ? (service === 'pika' ? '768p' : '~1MP') : resolution})
                 </span>
               </div>
 

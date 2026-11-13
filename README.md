@@ -97,3 +97,43 @@ Bucket `reference-images` riêng tư, tối đa 10MB, chỉ PNG/JPEG/WebP. Ngư�
 - Giới hạn tần suất: đặt đơn 5 lần/phút, cập nhật hồ sơ 20 lần/phút mỗi người dùng. Bộ đếm lưu trong bộ nhớ từng instance, nên chỉ là lớp bảo vệ cơ bản.
 - Banner cookie (`components/CookieConsent.tsx`) dùng Google Consent Mode v2. Mặc định từ chối cookie phân tích cho đến khi người dùng chấp nhận.
 - `/.well-known/security.txt` công bố kênh báo lỗ hổng.
+
+## v5.4: đơn chờ thanh toán, token, dựng phim n8n
+- Chạy migration `020_pending_order_guard.sql` và `021_film_studio.sql` theo thứ tự. Đơn pending quá 30 phút tự bị xóa. Mỗi người dùng chỉ tạo tối đa 5 đơn trong 1 phút (đếm trong DB). Nếu bật extension `pg_cron`, lịch dọn chạy mỗi 5 phút.
+- Số dư token hiện ngay từ bộ nhớ tạm trên trình duyệt (khóa theo tài khoản, xóa khi đăng xuất). Phản hồi cũ đến muộn không ghi đè số mới.
+- Dựng phim lookbook qua n8n: thêm `N8N_FILM_WEBHOOK_URL` và `N8N_WEBHOOK_SECRET` (≥32 ký tự) trên Netlify, đặt cùng khóa trong n8n. Chi tiết hợp đồng và các node: `docs/n8n-film-pipeline.md`.
+- Test: `npm test` (cần biến Supabase/SePay, xem `.env.example`). Test chữ ký n8n nằm trong `tests/n8n-signature.test.ts`.
+
+## v5.5: lookbook đồng bộ với worker VPS v12
+- Không cần migration. Không cần đổi gì trên VPS để dùng các thay đổi này.
+- Job bị worker đưa về hàng đợi khi hết quota Hugging Face (status `queued` kèm `error`) giờ có thông báo rõ: tự chạy tiếp, ảnh đã tạo được giữ lại từ cache VPS. `GET /api/lookbooks/:id` trả thêm `requeued` và `attempts`, và chỉ trả `error` khi job đã kết thúc.
+- Thanh tiến độ tính đúng: có tính bảng tổng, không chờ mục video khi video do n8n dựng (`LOOKBOOK_VIDEO_ENGINE=n8n`), và luôn về 100% khi job xong.
+- Khi xong có dòng tóm tắt số mục thành công, lỗi, bỏ qua.
+- Poll không báo lỗi âm thầm khi mất mạng, tạm dừng khi tab ẩn và cập nhật ngay khi quay lại tab.
+- Logic nằm trong `lib/lookbook-progress.ts`, test trong `tests/lookbook-progress.test.ts`.
+
+## v5.6: node Bối cảnh, kết quả trên canvas (cần VPS v13)
+- Cần cập nhật VPS lên v13 để ảnh bối cảnh có tác dụng và để kết quả hiện dần. Web cũ với VPS cũ vẫn chạy được, chỉ thiếu hai tính năng này.
+- Node **Bối cảnh**: chữ (tối đa 160 ký tự) đi vào `tryon.params.scene`, ảnh địa điểm đi vào `tryon.params.sceneRef` (đường dẫn trong bucket tham chiếu, tải lên cùng đợt với ảnh trang phục). `outfitRefs` của job gồm cả đường dẫn ảnh bối cảnh để VPS kiểm tra quyền.
+- Kết quả hiện thành bảng trên canvas (Nhân vật, Flat-lay, Look, Bảng tổng, Video) nối từ node Lookbook. Nút "Xem kết quả trên canvas" đưa khung nhìn tới đó. Logic gom và xếp bảng ở `lib/lookbook-progress.ts`.
+- Ảnh địa điểm không được lưu cùng bố cục (như ảnh khuôn mặt): sau khi tải lại trang chỉ còn phần chữ.
+
+## v5.7: Giọng VieNeu chạy trên trình duyệt (trang /voice và node trong Lookbook)
+- Không qua VPS, không tính credit. Model ONNX (VieNeu-TTS v3 Turbo) và codec chạy bằng onnxruntime-web ngay trong trình duyệt. Văn bản không rời máy người dùng.
+- 25 giọng preset lấy từ `public/vieneu/voices.json` (SDK vieneu 3.8.3). Xuất file WAV 48 kHz 16-bit mono.
+- Lookbook: thêm node **Giọng VieNeu** (menu "Thêm node"). Node này đứng độc lập, không nối vào node Lookbook, nên không ảnh hưởng luồng dựng video. Lời đọc và giọng được lưu vào bố cục; file âm thanh chỉ có trong tab hiện tại.
+- Bước bắt buộc một lần: phonemizer sea-g2p (tiếng Việt) phải được build thành WASM trên máy có Rust:
+  ```bash
+  cd vieneu-g2p-wasm && ./build_wasm.sh
+  ```
+  Script tạo `public/vieneu/sea_g2p.wasm` và `public/vieneu/sea_g2p.bin` (62 MB). Hai file này không đưa lên git (đã có trong .gitignore). Nếu thiếu, trang hiện thông báo và nút tạo giọng bị khoá.
+- Biến tuỳ chọn (build lại khi đổi, vì là `NEXT_PUBLIC_*`):
+  - `NEXT_PUBLIC_VIENEU_MODEL_BASE`: thư mục chứa `vieneu_prefill.onnx`, `vieneu_decode_step.onnx`, `vieneu_acoustic_cached.onnx`, `vieneu_backbone_shared.data`, `vieneu_v3_heads.npz`, `config.json`, `tokenizer.json`. Mặc định là Hugging Face `pnnbao-ump/VieNeu-TTS-v3-Turbo/resolve/main/onnx_update`.
+  - `NEXT_PUBLIC_VIENEU_CODEC_BASE`: thư mục codec MOSS ONNX. Mặc định là `OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano-ONNX`.
+- CSP (đang ở chế độ Report-Only) đã mở `wasm-unsafe-eval`, cdn.jsdelivr.net và huggingface.co.
+- Giới hạn cần biết:
+  - Model nặng: mỗi lần mở tab phải tải backbone ONNX (dung lượng chưa đo, cần kiểm tra với bản đang dùng). Lần đầu chậm, các lần sau lấy từ Cache API. Bản int8 (`onnx_int8`) nhẹ hơn nếu cần.
+  - Không có COOP/COEP nên onnxruntime chạy một luồng. Tốc độ phụ thuộc máy.
+  - Chưa port: nhân bản giọng từ file mẫu (speaker encoder, denoiser), streaming, và kiểm tra babble (thử lại khi sinh hỏng). Với văn bản dài, mỗi đoạn được sinh riêng rồi ghép.
+- Giấy phép: model và giọng VieNeu-TTS theo CC BY-NC 4.0 của pnnbao-ump. Cần ghi nguồn khi dùng. Nếu sản phẩm thương mại, phải có quyền thương mại từ tác giả.
+- Test: `tests/vieneu.test.ts` (đối chiếu với Python bằng `tests/fixtures/vieneu-parity.json`, binding WASM với bộ nhớ giả, luồng engine với model giả).

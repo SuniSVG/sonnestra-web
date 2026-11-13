@@ -1,3 +1,4 @@
+import type { VideoDuration } from './pricing';
 export type PipelineMode = 'text_to_video' | 'image_to_video' | 'long_video';
 
 export interface SonnestraPreset {
@@ -5,7 +6,7 @@ export interface SonnestraPreset {
   label: string;
   description: string;
   pipeline: PipelineMode;
-  defaultDuration: '5s' | '10s' | '15s';
+  defaultDuration: VideoDuration;
   defaultRatio: '9:16' | '16:9' | '1:1';
   promptHelper: string;
 }

@@ -5,3 +5,8 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# VieNeu: bộ phonemizer do vieneu-g2p-wasm/build_wasm.sh tạo ra (dict 62 MB, không đưa lên git)
+public/vieneu/sea_g2p.wasm
+public/vieneu/sea_g2p.bin
+vieneu-g2p-wasm/target/

@@ -43,10 +43,19 @@ const LEDGER_LABEL: Record<string, string> = {
   expired: 'Token hết hạn',
   job_creation: 'Tạo tác vụ',
   job_cancelled: 'Hủy tác vụ (hoàn token)',
+  film_charge: 'Dựng phim lookbook',
+  film_refund: 'Hoàn token dựng phim lỗi',
 };
 
 export function ledgerLabel(reason: string): string {
   if (LEDGER_LABEL[reason]) return LEDGER_LABEL[reason];
   if (reason.startsWith('job_')) return 'Hoàn token tác vụ lỗi';
   return reason;
+}
+
+/** Kiểm tra dữ liệu từ máy chủ trước khi đưa vào giao diện hoặc bộ nhớ tạm. */
+export function isTokenBreakdown(v: unknown): v is TokenBreakdown {
+  if (!v || typeof v !== 'object') return false;
+  const o = v as Record<string, unknown>;
+  return typeof o.balance === 'number' && Number.isFinite(o.balance) && typeof o.permanent === 'number';
 }

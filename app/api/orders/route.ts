@@ -42,6 +42,17 @@ export async function POST(req: NextRequest) {
     });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Lỗi tạo đơn hàng';
+    if (message.includes('ORDER_RATE_LIMITED')) {
+      return NextResponse.json(
+        {
+          error: {
+            code: 'ORDER_RATE_LIMITED',
+            message: 'Bạn tạo đơn quá nhanh (tối đa 5 đơn mỗi phút). Vui lòng thử lại sau ít phút.',
+          },
+        },
+        { status: 429, headers: { 'Retry-After': '60' } }
+      );
+    }
     if (message.includes('TRIAL_ALREADY_PURCHASED')) {
       return NextResponse.json(
         {

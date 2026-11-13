@@ -6,6 +6,12 @@ import { runProfileTests } from '../tests/profile.test.ts';
 import { runFreeVideoTests } from '../tests/free-video.test.ts';
 import { runFreeImageTests } from '../tests/free-image.test.ts';
 import { runLookbookGraphTests } from '../tests/lookbook-graph.test.ts';
+import { runLookbookProgressTests } from '../tests/lookbook-progress.test.ts';
+import { runN8nSignatureTests } from '../tests/n8n-signature.test.ts';
+import { runVideoDurationTests } from '../tests/video-duration.test.ts';
+import { runVieneuTests } from '../tests/vieneu.test.ts';
+import { runVieneuWorkerTests } from '../tests/vieneu-worker.test.ts';
+import { runTokenMeterTests } from '../tests/token-meter.test.ts';
 
 async function main() {
   console.log('========================================');
@@ -25,6 +31,12 @@ async function main() {
     runFreeVideoTests();
     runFreeImageTests();
     runLookbookGraphTests();
+    runLookbookProgressTests();
+    runN8nSignatureTests();
+    runVideoDurationTests();
+    await runVieneuTests();
+    await runVieneuWorkerTests();
+    runTokenMeterTests();
 
     console.log('========================================');
     console.log('✅ ALL TEST SUITES PASSED SUCCESSFULLY');

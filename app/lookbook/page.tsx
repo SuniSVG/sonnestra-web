@@ -5,12 +5,19 @@ import type { LucideIcon } from 'lucide-react';
 import {
   User, Shirt, SlidersHorizontal, Wand2, Plus, Minus, X, Maximize2, Grid3x3, Square,
   LayoutGrid, Layers, Sparkles, Download, ChevronDown, Check, AlertTriangle, Loader2, ImagePlus, Film,
+  Trash2, Undo2, Lock, MapPin, Eye, Mic,
 } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import AuthGate from '@/components/AuthGate';
 import { createSupabaseBrowserClient } from '@/lib/supabase/browser';
 import { REFERENCE_BUCKET } from '@/lib/validations/api';
-import { lookbookGraphCreditCost } from '@/config/pricing';
+import { lookbookGraphCreditCost, VIDEO_DURATIONS, type VideoDuration } from '@/config/pricing';
+import FilmPanel from '@/components/lookbook/FilmPanel';
+import ResultBoard from '@/components/lookbook/ResultBoard';
+import VoiceNodeBody from '@/components/lookbook/VoiceNodeBody';
+import {
+  BOARD_W, expectedItemCount, finishSummary, groupResults, layoutBoards, progressPercent, summarizeItems, waitingNotice,
+} from '@/lib/lookbook-progress';
 import {
   countLookGenerations, countLookVideos, LOOKBOOK_MAX_GENERATIONS, LOOKBOOK_MAX_VIDEO_CLIPS,
   lookbookVideoCreditCost, type LookGraphInput,
@@ -18,7 +25,7 @@ import {
 
 /* ───────────────────────── Kiểu dữ liệu ───────────────────────── */
 
-type Kind = 'faces' | 'char' | 'face' | 'outfit' | 'settings' | 'video' | 'sheet' | 'frame' | 'generator';
+type Kind = 'faces' | 'char' | 'face' | 'outfit' | 'settings' | 'scene' | 'video' | 'sheet' | 'frame' | 'voice' | 'generator';
 type CanvasKind = Exclude<Kind, 'generator'>;
 type Ratio = '9:16' | '16:9' | '1:1';
 type RunStatus = 'idle' | 'uploading' | 'queued' | 'running' | 'done' | 'failed';
@@ -38,6 +45,10 @@ type FlowNode = {
   x: number;
   y: number;
   outfit?: string;
+  /** Node Bối cảnh: mô tả địa điểm (chữ) và ảnh địa điểm tuỳ chọn. */
+  scene?: string;
+  sceneFile?: File;
+  scenePreview?: string;
   refFile?: File;
   refPreview?: string;
   cols?: number;
@@ -52,9 +63,12 @@ type FlowNode = {
   aspect?: Ratio;
   views?: 'front-side' | 'front-back-side';
   grid?: 4 | 6 | 9;
-  duration?: '5s' | '10s';
+  duration?: VideoDuration;
   resolution?: '720p' | '1080p';
   motion?: string;
+  /** Node Giọng VieNeu: lời đọc và mã giọng (file âm thanh không lưu trong bố cục). */
+  text?: string;
+  voiceId?: string;
 };
 
 type Drag =
@@ -75,8 +89,8 @@ const NODE_W = 260;
 const GEN_W = 400;
 const OUT_Y = 22;
 /** Vị trí chấm đầu vào của node Lookbook, tính từ đỉnh node (mỗi hàng 36px, sau thanh tiêu đề 40px) */
-type InputKind = Exclude<CanvasKind, 'video' | 'sheet' | 'frame'>;
-const IN_Y: Record<InputKind, number> = { faces: 58, char: 94, face: 130, outfit: 166, settings: 202 };
+type InputKind = Exclude<CanvasKind, 'video' | 'sheet' | 'frame' | 'voice'>;
+const IN_Y: Record<InputKind, number> = { faces: 58, char: 94, face: 130, outfit: 166, settings: 202, scene: 238 };
 
 const KIND_META: Record<Kind, { color: string; label: string; icon: LucideIcon }> = {
   faces: { color: '#FF9F1C', label: 'Ảnh khuôn mặt', icon: User },
@@ -84,7 +98,9 @@ const KIND_META: Record<Kind, { color: string; label: string; icon: LucideIcon }
   face: { color: '#F472B6', label: 'Bảng góc mặt', icon: LayoutGrid },
   outfit: { color: '#38BDF8', label: 'Trang phục (flat-lay)', icon: Shirt },
   settings: { color: '#A78BFA', label: 'Cấu hình', icon: SlidersHorizontal },
+  scene: { color: '#FB923C', label: 'Bối cảnh', icon: MapPin },
   video: { color: '#F87171', label: 'Tạo video', icon: Film },
+  voice: { color: '#A3E635', label: 'Giọng VieNeu', icon: Mic },
   generator: { color: '#34D399', label: 'Lookbook', icon: Wand2 },
   sheet: { color: '#E8C36A', label: 'Bảng tổng (lưới look)', icon: Grid3x3 },
   frame: { color: '#8AA0B8', label: 'Khung nhóm', icon: Square },
@@ -155,18 +171,35 @@ function LookbookCanvas() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [preview, setPreview] = useState<Item | null>(null);
   const [multiAngle, setMultiAngle] = useState(false);
+  const [requeued, setRequeued] = useState(false);
+  const [attempts, setAttempts] = useState(0);
+  const [offline, setOffline] = useState(false);
+
+  // Hoàn tác: lưu ảnh chụp node/link trước mỗi thao tác xóa hoặc đặt lại
+  const history = useRef<Array<{ nodes: FlowNode[]; links: string[] }>>([]);
+  const [undoNotice, setUndoNotice] = useState<string | null>(null);
+  const undoTimer = useRef<number | null>(null);
+  const nodesRef = useRef(nodes);
+  useEffect(() => { nodesRef.current = nodes; }, [nodes]);
 
   const busy = status === 'uploading' || status === 'queued' || status === 'running';
 
-  useEffect(() => () => { if (pollRef.current) clearInterval(pollRef.current); }, []);
+  useEffect(() => () => {
+    if (pollRef.current) clearInterval(pollRef.current);
+    if (undoTimer.current) window.clearTimeout(undoTimer.current);
+    nodesRef.current.forEach((n) => {
+      (n.previews ?? []).forEach((u) => URL.revokeObjectURL(u));
+      if (n.scenePreview) URL.revokeObjectURL(n.scenePreview);
+    });
+  }, []);
 
   const saveTimer = useRef<number | null>(null);
   useEffect(() => {
     if (!hydrated) return;
     if (saveTimer.current) window.clearTimeout(saveTimer.current);
     saveTimer.current = window.setTimeout(() => {
-      const slim = nodes.map(({ id, kind, x, y, outfit, aspect, views, grid, duration, resolution, motion, cols, width, labels, title, tint, w, h }) => ({
-        id, kind, x, y, outfit, aspect, views, grid, duration, resolution, motion, cols, width, labels, title, tint, w, h,
+      const slim = nodes.map(({ id, kind, x, y, outfit, scene, aspect, views, grid, duration, resolution, motion, cols, width, labels, title, tint, w, h, text, voiceId }) => ({
+        id, kind, x, y, outfit, scene, aspect, views, grid, duration, resolution, motion, cols, width, labels, title, tint, w, h, text, voiceId,
       }));
       fetch('/api/layouts/lookbook', {
         method: 'PUT',
@@ -177,7 +210,7 @@ function LookbookCanvas() {
   }, [nodes, links, view, jobId, multiAngle, hydrated]);
 
   // Phím tắt: Delete/Backspace xóa node đang chọn, Ctrl/⌘+Enter chạy lookbook, Esc đóng xem ảnh
-  const keyActions = useRef<{ del: () => void; run: () => void }>({ del: () => {}, run: () => {} });
+  const keyActions = useRef<{ del: () => void; run: () => void; undo: () => void }>({ del: () => {}, run: () => {}, undo: () => {} });
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') { setPreview(null); setMenuOpen(false); return; }
@@ -188,6 +221,11 @@ function LookbookCanvas() {
       }
       const t = e.target as Element | null;
       if (t && t.closest && t.closest('input,textarea,select')) return;
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        keyActions.current.undo();
+        return;
+      }
       if (e.key === 'Delete' || e.key === 'Backspace') keyActions.current.del();
     };
     window.addEventListener('keydown', onKey);
@@ -202,6 +240,8 @@ function LookbookCanvas() {
   const facesNode = facesNodes[0];
   const facesFiles = facesNodes.flatMap((n) => n.files ?? []).slice(0, 3);
   const settingsNode = linked.find((n) => n.kind === 'settings');
+  const sceneNode = linked.find((n) => n.kind === 'scene');
+  const sceneText = (sceneNode?.scene ?? '').trim();
   const charNodes = linked.filter((n) => n.kind === 'char');
   const faceNodes = linked.filter((n) => n.kind === 'face');
   const outfitNodes = linked.filter((n) => n.kind === 'outfit').sort((a, b) => a.y - b.y || a.x - b.x);
@@ -219,7 +259,7 @@ function LookbookCanvas() {
   const sheetNodes = nodes.filter((n) => n.kind === 'sheet');
 
   /** Graph gửi lên worker. Mỗi node trong canvas tương ứng một node graph. */
-  const buildGraph = (refs: Array<string | null>): LookGraphInput | null => {
+  const buildGraph = (refs: Array<string | null>, sceneRef: string | null = null): LookGraphInput | null => {
     if (outfits.length === 0) return null;
     const gnodes: LookGraphInput['nodes'] = [];
     const cIds = charNodes.map((n, i) => {
@@ -233,7 +273,7 @@ function LookbookCanvas() {
       return id;
     });
     gnodes.push({ id: 'flat', type: 'flatlay', inputs: [], params: { outfits, background: 'white' } });
-    gnodes.push({ id: 'look', type: 'tryon', inputs: [...cIds, ...fIds, 'flat'], params: { outfitRefs: refs, views: multiAngle ? 'front-back' : 'front' } });
+    gnodes.push({ id: 'look', type: 'tryon', inputs: [...cIds, ...fIds, 'flat'], params: { outfitRefs: refs, views: multiAngle ? 'front-back' : 'front', ...(sceneText ? { scene: sceneText } : {}), ...(sceneRef ? { sceneRef } : {}) } });
     videoNodes.forEach((v, i) => {
       gnodes.push({
         id: `video-${i + 1}`,
@@ -256,11 +296,12 @@ function LookbookCanvas() {
     });
     return { version: 1, nodes: gnodes };
   };
-  const graph = buildGraph(outfitPairs.map(() => null));
+  const graph = buildGraph(outfitPairs.map(() => null), null);
 
   const generations = graph ? countLookGenerations(graph) : 0;
   const videoClips = graph ? countLookVideos(graph) : 0;
-  const cost = (generations > 0 ? lookbookGraphCreditCost(generations) : 0) + (graph ? lookbookVideoCreditCost(graph) : 0);
+  const cost = generations > 0 ? lookbookGraphCreditCost(generations) : 0;
+  const filmCost = graph ? lookbookVideoCreditCost(graph) : 0;
   const tooMany = generations > LOOKBOOK_MAX_GENERATIONS;
   const tooManyVideos = videoClips > LOOKBOOK_MAX_VIDEO_CLIPS;
   const summary = [generations > 0 ? `${generations} ảnh` : '', videoClips > 0 ? `${videoClips} video` : '']
@@ -287,8 +328,8 @@ function LookbookCanvas() {
     if (!el || nodes.length === 0) return;
     const minX = Math.min(...nodes.map((n) => n.x));
     const minY = Math.min(...nodes.map((n) => n.y));
-    const maxX = Math.max(...nodes.map((n) => n.x + (n.kind === 'generator' ? GEN_W : NODE_W)));
-    const maxY = Math.max(...nodes.map((n) => n.y + 260));
+    const maxX = Math.max(...nodes.map((n) => n.x + (n.kind === 'generator' ? GEN_W : NODE_W)), ...(boardPlacements.length ? [boardX + BOARD_W] : []));
+    const maxY = Math.max(...nodes.map((n) => n.y + 260), ...boardPlacements.map((b) => b.y + b.h));
     const bw = maxX - minX + 80;
     const bh = maxY - minY + 80;
     const z = clamp(Math.min(el.clientWidth / bw, el.clientHeight / bh, 1), ZOOM_MIN, ZOOM_MAX);
@@ -397,10 +438,35 @@ function LookbookCanvas() {
 
   const removeLink = (id: string) => setLinks((prev) => prev.filter((x) => x !== id));
 
+  const notifyUndo = (text: string) => {
+    setUndoNotice(text);
+    if (undoTimer.current) window.clearTimeout(undoTimer.current);
+    undoTimer.current = window.setTimeout(() => setUndoNotice(null), 6000);
+  };
+
+  const pushHistory = () => {
+    history.current = [...history.current.slice(-29), { nodes, links }];
+  };
+
+  const undoLast = () => {
+    const last = history.current.pop();
+    if (!last) return;
+    setNodes(last.nodes);
+    setLinks(last.links);
+    setSelected(null);
+    setUndoNotice(null);
+  };
+
+  /** Xóa node. Node Lookbook là trung tâm nên không xóa được. Có thể hoàn tác. */
   const removeNode = (n: FlowNode) => {
-    (n.previews ?? []).forEach((u) => URL.revokeObjectURL(u));
+    if (n.kind === 'generator' || busy) return;
+    const label = KIND_META[n.kind].label;
+    pushHistory();
+    if (n.scenePreview) URL.revokeObjectURL(n.scenePreview);
     setNodes((prev) => prev.filter((x) => x.id !== n.id));
     removeLink(n.id);
+    setSelected((cur) => (cur === n.id ? null : cur));
+    notifyUndo(`Đã xóa “${label}”`);
   };
 
 
@@ -482,6 +548,10 @@ function LookbookCanvas() {
         const k = prev.filter((n) => n.kind === 'frame').length;
         return [...prev, { id, kind, x: 60 + k * 40, y: 60 + k * 40, title: 'Nhóm', tint: '#8AA0B8', w: 900, h: 640 }];
       }
+      if (kind === 'voice') {
+        const k = prev.filter((n) => n.kind === 'voice').length;
+        return [...prev, { id, kind, x: genNode.x + GEN_W + 80, y: genNode.y + 420 + k * 260, text: '', voiceId: '' }];
+      }
       const lowest = Math.max(...prev.filter((n) => n.kind !== 'generator').map((n) => n.y), 0);
       if (kind === 'outfit') {
         const col = prev.filter((n) => n.kind === 'outfit').length;
@@ -491,10 +561,30 @@ function LookbookCanvas() {
       if (kind === 'faces') return [...prev, { id, kind, x: 40, y, files: [], previews: [] }];
       if (kind === 'char') return [...prev, { id, kind, x: 40, y, views: 'front-side' }];
       if (kind === 'face') return [...prev, { id, kind, x: 40, y, grid: 6 }];
+      if (kind === 'scene') return [...prev, { id, kind, x: 40, y, scene: '' }];
       return [...prev, { id, kind, x: 40, y, aspect: '9:16' }];
     });
-    if (kind !== 'video' && kind !== 'sheet' && kind !== 'frame') setLinks((prev) => [...prev, id]);
+    if (kind !== 'video' && kind !== 'sheet' && kind !== 'frame' && kind !== 'voice') setLinks((prev) => [...prev, id]);
     setMenuOpen(false);
+  };
+
+  const pickScene = (list: FileList | null, id: string) => {
+    const f = list?.[0];
+    if (!f) return;
+    if (!MIMES.includes(f.type) || f.size > MAX_BYTES) {
+      setMessage('Chỉ nhận PNG, JPEG, WebP tối đa 10MB.');
+      return;
+    }
+    setMessage(null);
+    const old = nodes.find((n) => n.id === id)?.scenePreview;
+    if (old) URL.revokeObjectURL(old);
+    patchNode(id, { sceneFile: f, scenePreview: URL.createObjectURL(f) });
+  };
+
+  const clearScenePhoto = (id: string) => {
+    const old = nodes.find((n) => n.id === id)?.scenePreview;
+    if (old) URL.revokeObjectURL(old);
+    patchNode(id, { sceneFile: undefined, scenePreview: undefined });
   };
 
   const pickFaces = (list: FileList | null, id: string) => {
@@ -515,10 +605,23 @@ function LookbookCanvas() {
 
   const poll = (id: string) => {
     if (pollRef.current) clearInterval(pollRef.current);
+    const stop = () => {
+      if (pollRef.current) clearInterval(pollRef.current);
+      pollRef.current = null;
+    };
     const tick = async () => {
-      const res = await fetch(`/api/lookbooks/${id}`);
+      // Tab đang ẩn: bỏ qua lượt này, sẽ kiểm tra ngay khi người dùng quay lại
+      if (typeof document !== 'undefined' && document.hidden) return;
+      let res: Response;
+      try {
+        res = await fetch(`/api/lookbooks/${id}`, { cache: 'no-store' });
+      } catch {
+        setOffline(true); // mất mạng: giữ nguyên trạng thái, thử lại ở lượt sau
+        return;
+      }
+      setOffline(false);
       if (res.status === 404) {
-        if (pollRef.current) clearInterval(pollRef.current);
+        stop();
         setJobId(null);
         setStatus('idle');
         return;
@@ -526,10 +629,13 @@ function LookbookCanvas() {
       if (!res.ok) return;
       const data = await res.json();
       setItems(data.items || []);
+      setRequeued(Boolean(data.requeued));
+      setAttempts(typeof data.attempts === 'number' ? data.attempts : 0);
       if (data.status === 'done' || data.status === 'failed' || data.status === 'refunded') {
         setStatus(data.status === 'done' ? 'done' : 'failed');
-        setMessage(data.status === 'failed' ? (data.error || 'Lookbook lỗi, token đã được hoàn.') : null);
-        if (pollRef.current) clearInterval(pollRef.current);
+        setMessage(data.status === 'done' ? null : (data.error || 'Lookbook lỗi, token đã được hoàn.'));
+        setRequeued(false);
+        stop();
       } else {
         setStatus(data.status === 'running' ? 'running' : 'queued');
       }
@@ -537,6 +643,15 @@ function LookbookCanvas() {
     void tick();
     pollRef.current = setInterval(tick, 4000);
   };
+
+  // Quay lại tab: cập nhật ngay thay vì đợi lượt poll kế tiếp
+  useEffect(() => {
+    const onVisible = () => {
+      if (!document.hidden && jobId && pollRef.current) poll(jobId);
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [jobId]);
 
   // Khôi phục bố cục theo tài khoản từ máy chủ, và tiếp tục theo dõi job đang chạy (ảnh khuôn mặt phải chọn lại)
   useEffect(() => {
@@ -588,6 +703,8 @@ function LookbookCanvas() {
       setStatus('uploading');
       setItems([]);
       setJobId(null);
+      setRequeued(false);
+      setAttempts(0);
       const prep = await fetch('/api/uploads/reference', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -606,25 +723,30 @@ function LookbookCanvas() {
       }
 
       const refPairs = outfitPairs.filter((p) => p.file);
-      const outfitRefPaths: string[] = [];
-      if (refPairs.length) {
+      const sceneFile = sceneNode?.sceneFile ?? null;
+      // Ảnh trang phục và ảnh bối cảnh dùng chung một lần xin link tải; ảnh bối cảnh đứng cuối.
+      const refFiles: File[] = [...refPairs.map((p) => p.file!), ...(sceneFile ? [sceneFile] : [])];
+      const allRefPaths: string[] = [];
+      if (refFiles.length) {
         const prep2 = await fetch('/api/uploads/reference', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ files: refPairs.map((p) => ({ mime: p.file!.type, size: p.file!.size })) }),
+          body: JSON.stringify({ files: refFiles.map((f) => ({ mime: f.type, size: f.size })) }),
         });
         const prep2Data = await prep2.json();
         if (!prep2.ok) throw new Error(prep2Data?.error?.message || 'Không chuẩn bị được tải ảnh trang phục');
-        for (let i = 0; i < refPairs.length; i++) {
+        for (let i = 0; i < refFiles.length; i++) {
           const { path, token } = prep2Data.uploads[i];
-          const { error } = await supabase.storage.from(REFERENCE_BUCKET).uploadToSignedUrl(path, token, refPairs[i].file!);
+          const { error } = await supabase.storage.from(REFERENCE_BUCKET).uploadToSignedUrl(path, token, refFiles[i]);
           if (error) throw new Error('Tải ảnh trang phục lên thất bại. Thử lại.');
-          outfitRefPaths.push(path);
+          allRefPaths.push(path);
         }
       }
+      const outfitRefPaths = allRefPaths.slice(0, refPairs.length);
+      const scenePath = sceneFile ? allRefPaths[refPairs.length] : null;
       let k = 0;
       const refs = outfitPairs.map((p) => (p.file ? outfitRefPaths[k++] : null));
-      const graphWithRefs = buildGraph(refs);
+      const graphWithRefs = buildGraph(refs, scenePath);
       if (!graphWithRefs) throw new Error('Không dựng được graph lookbook');
 
       const res = await fetch('/api/jobs', {
@@ -634,7 +756,7 @@ function LookbookCanvas() {
           kind: 'image',
           prompt: `Lookbook ${outfits.length} bộ đồ`,
           aspectRatio: aspect,
-          lookbook: { graph: graphWithRefs, faces: paths, outfitRefs: outfitRefPaths, aspectRatio: aspect },
+          lookbook: { graph: graphWithRefs, faces: paths, outfitRefs: allRefPaths, aspectRatio: aspect },
         }),
       });
       const data = await res.json();
@@ -652,9 +774,10 @@ function LookbookCanvas() {
     keyActions.current = {
       del: () => {
         const n = nodes.find((x) => x.id === selected);
-        if (n && n.kind !== 'generator' && !busy) removeNode(n);
+        if (n) removeNode(n);
       },
       run: () => { if (!busy) void run(); },
+      undo: () => undoLast(),
     };
   });
 
@@ -678,8 +801,24 @@ function LookbookCanvas() {
 
   /* ── Tiến độ ── */
 
-  const doneCount = items.filter((i) => i.url || i.error || i.skipped).length;
-  const expected = generations + videoClips || items.length;
+  const itemSummary = summarizeItems(items);
+  const finished = status === 'done' || status === 'failed';
+  const expected = expectedItemCount({ generations, sheets: sheetNodes.length, videoClips, items }) || items.length;
+  const percent = progressPercent({ settled: itemSummary.settled, expected, finished });
+  const waiting = waitingNotice({ status, requeued, attempts });
+  const doneNote = status === 'done' ? finishSummary(itemSummary) : null;
+
+  /* ── Bảng kết quả trên canvas: cột bên phải, sau cột node Tạo video và Bảng tổng ── */
+  const resultGroups = groupResults(items);
+  const boardX = genNode.x + GEN_W + 80 + NODE_W + 70;
+  const boardPlacements = layoutBoards(resultGroups, boardX, genNode.y);
+  const boardEdges = boardPlacements.map((b) => ({ key: b.key, d: edgePath(genNode.x + GEN_W, genNode.y + OUT_Y, b.x, b.y + 17) }));
+  const focusResults = () => {
+    const el = rootRef.current;
+    if (!el || boardPlacements.length === 0) return;
+    const z = clamp(Math.min(1, (el.clientWidth - 120) / (BOARD_W + 80)), ZOOM_MIN, ZOOM_MAX);
+    setView({ z, x: el.clientWidth / 2 - (boardX + BOARD_W / 2) * z, y: 70 - genNode.y * z });
+  };
   const stepIndex =
     status === 'uploading' ? 0 : status === 'queued' ? 1 : status === 'running' ? 2 : status === 'done' || status === 'failed' ? 3 : -1;
 
@@ -689,7 +828,9 @@ function LookbookCanvas() {
     { kind: 'face', disabled: false, hint: 'Lưới chân dung nhiều góc' },
     { kind: 'outfit', disabled: outfitCount >= MAX_LOOKS, hint: 'Mỗi dòng 1 bộ đồ' },
     { kind: 'settings', disabled: false, hint: 'Tỉ lệ khung' },
+    { kind: 'scene', disabled: false, hint: 'Địa điểm: chữ mô tả và ảnh tham chiếu' },
     { kind: 'video', disabled: false, hint: 'Video cho mỗi look, lấy từ Lookbook' },
+    { kind: 'voice', disabled: false, hint: 'Đọc văn bản tiếng Việt, tải WAV' },
     { kind: 'sheet', disabled: false, hint: 'Ghép các look thành một ảnh lưới' },
     { kind: 'frame', disabled: false, hint: 'Khung bao quanh một nhóm node' },
   ];
@@ -784,13 +925,47 @@ function LookbookCanvas() {
 
         <button
           type="button"
-          onClick={() => { setNodes(INITIAL_NODES); setLinks(INITIAL_LINKS); setView(DEFAULT_VIEW); setMessage(null); }}
+          onClick={() => {
+            pushHistory();
+            setNodes(INITIAL_NODES);
+            setLinks(INITIAL_LINKS);
+            setView(DEFAULT_VIEW);
+            setMessage(null);
+            setSelected(null);
+            notifyUndo('Đã đặt lại mẫu mặc định');
+          }}
           disabled={busy}
+          title="Đặt lại về mẫu mặc định (có thể hoàn tác bằng Ctrl+Z)"
           className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs bg-[#111A2D]/90 backdrop-blur border border-[#26324D] hover:bg-[#162238] transition disabled:opacity-40"
         >
           <ImagePlus className="w-3.5 h-3.5" /> Mẫu mặc định
         </button>
       </div>
+
+      {undoNotice && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="absolute left-1/2 bottom-5 -translate-x-1/2 z-30 flex items-center gap-3 pl-4 pr-2 py-2 rounded-full bg-[#1E293B] border border-[#334155] shadow-2xl shadow-black/50 text-sm"
+        >
+          <span className="text-[#E2E8F0] whitespace-nowrap">{undoNotice}</span>
+          <button
+            type="button"
+            onClick={undoLast}
+            className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#34D399]/15 text-[#34D399] hover:bg-[#34D399]/25 text-xs font-semibold"
+          >
+            <Undo2 className="w-3.5 h-3.5" /> Hoàn tác
+          </button>
+          <button
+            type="button"
+            onClick={() => setUndoNotice(null)}
+            className="p-1 rounded-full text-[#64748B] hover:text-[#E2E8F0]"
+            aria-label="Đóng thông báo"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* Lớp nội dung có zoom/pan */}
       <div
@@ -817,6 +992,9 @@ function LookbookCanvas() {
           ))}
           {postEdgePaths.map((e, i) => (
             <path key={i} d={e.d} fill="none" stroke={KIND_META[e.kind].color} strokeWidth={2.5} strokeLinecap="round" pointerEvents="none" opacity={0.9} />
+          ))}
+          {boardEdges.map((e) => (
+            <path key={`board-${e.key}`} d={e.d} fill="none" stroke={KIND_META.generator.color} strokeWidth={2} strokeDasharray="7 6" strokeLinecap="round" pointerEvents="none" opacity={0.75} />
           ))}
           {pendingPath && (
             <path d={pendingPath} fill="none" stroke="#94A3B8" strokeWidth={2} strokeDasharray="6 5" pointerEvents="none" />
@@ -981,6 +1159,71 @@ function LookbookCanvas() {
             );
           }
 
+          if (n.kind === 'voice') {
+            return (
+              <NodeShell
+                key={n.id}
+                node={n}
+                title="Giọng VieNeu"
+                selected={selected === n.id}
+                onHeaderDown={(e) => startNodeDrag(e, n)}
+                onDelete={() => removeNode(n)}
+              >
+                <VoiceNodeBody text={n.text ?? ''} voiceId={n.voiceId ?? ''} onChange={(patch) => patchNode(n.id, patch)} />
+              </NodeShell>
+            );
+          }
+
+          if (n.kind === 'scene') {
+            return (
+              <NodeShell
+                key={n.id}
+                node={n}
+                title="Bối cảnh"
+                selected={selected === n.id}
+                onHeaderDown={(e) => startNodeDrag(e, n)}
+                onOutDown={(e) => startConnect(e, n.id)}
+                onDelete={busy ? undefined : () => removeNode(n)}
+              >
+                <div className="p-3 space-y-2">
+                  {n.scenePreview && (
+                    <img src={n.scenePreview} alt="" className="w-full h-24 object-cover rounded-lg border border-[#26324D]" />
+                  )}
+                  <textarea
+                    value={n.scene ?? ''}
+                    maxLength={160}
+                    disabled={busy}
+                    onChange={(e) => patchNode(n.id, { scene: e.target.value })}
+                    placeholder="riverside park at dusk, city bridge in the background, soft golden light"
+                    className="w-full h-20 resize-none select-text rounded-lg bg-[#0A1020] border border-[#26324D] p-2.5 text-xs leading-relaxed placeholder:text-[#475569] focus:outline-none focus:border-[#FB923C] focus:ring-2 focus:ring-[#FB923C]/20"
+                  />
+                  <div className="flex items-center gap-2">
+                    <label className={`flex-1 flex items-center justify-center gap-1.5 rounded-lg border border-dashed border-[#334155] py-1.5 text-[11px] text-[#CBD5E1] ${busy ? 'opacity-50' : 'hover:border-[#FB923C] cursor-pointer'}`}>
+                      <ImagePlus className="w-3.5 h-3.5" />
+                      {n.sceneFile ? 'Đổi ảnh địa điểm' : 'Thêm ảnh địa điểm'}
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        hidden
+                        disabled={busy}
+                        onChange={(e) => { pickScene(e.target.files, n.id); e.target.value = ''; }}
+                      />
+                    </label>
+                    {n.sceneFile && (
+                      <button type="button" disabled={busy} onClick={() => clearScenePhoto(n.id)} className="p-1.5 rounded-lg border border-[#26324D] text-[#94A3B8] hover:text-[#F87171] disabled:opacity-40" aria-label="Bỏ ảnh địa điểm">
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex justify-between text-[10px] text-[#64748B]">
+                    <span>{n.sceneFile ? 'Ảnh dùng làm nền chung cho mọi look' : 'Chữ tiếng Anh, ảnh là tuỳ chọn'}</span>
+                    <span>{(n.scene ?? '').length}/160</span>
+                  </div>
+                </div>
+              </NodeShell>
+            );
+          }
+
           if (n.kind === 'frame') {
             const tint = n.tint ?? '#8AA0B8';
             return (
@@ -1014,7 +1257,7 @@ function LookbookCanvas() {
                         {sz.l}
                       </button>
                     ))}
-                    <button type="button" onClick={() => removeNode(n)} className="px-1.5 py-0.5 rounded text-[10px] hover:bg-white/10">×</button>
+                    <button type="button" onClick={() => removeNode(n)} title="Xóa node (Delete)" aria-label="Xóa node" className="grid place-items-center w-5 h-5 rounded text-[#94A3B8] hover:text-red-300 hover:bg-red-500/10"><Trash2 className="w-3 h-3" /></button>
                   </div>
                 </div>
               </div>
@@ -1087,8 +1330,8 @@ function LookbookCanvas() {
                   <Segmented
                     disabled={busy}
                     value={n.duration ?? '5s'}
-                    onChange={(v) => patchNode(n.id, { duration: v as FlowNode['duration'] })}
-                    options={[{ value: '5s', label: '5 giây' }, { value: '10s', label: '10 giây' }]}
+                    onChange={(v) => patchNode(n.id, { duration: v as VideoDuration })}
+                    options={VIDEO_DURATIONS.map((d) => ({ value: d, label: `${parseInt(d, 10)} giây` }))}
                     color={KIND_META.video.color}
                   />
                   <Caption>Chuyển động (tuỳ chọn)</Caption>
@@ -1115,6 +1358,7 @@ function LookbookCanvas() {
             { kind: 'face', label: 'Bảng góc mặt', ok: faceNodes.length > 0, detail: faceNodes.length ? `${faceNodes.length} bảng` : 'Tuỳ chọn' },
             { kind: 'outfit', label: 'Trang phục', ok: outfits.length > 0, detail: `${outfits.length} bộ` },
             { kind: 'settings', label: 'Tỉ lệ', ok: true, detail: settingsNode ? RATIO_LABEL[aspect] : `${RATIO_LABEL[aspect]} (mặc định)` },
+            { kind: 'scene', label: 'Bối cảnh', ok: Boolean(sceneText || sceneNode?.sceneFile), detail: sceneNode ? (sceneNode.sceneFile ? 'Có ảnh' : sceneText ? 'Chữ' : 'Trống') : 'Tuỳ chọn' },
             { kind: 'video', label: 'Tạo video', ok: videoNodes.length > 0, detail: videoNodes.length ? (outfits.length ? `${videoNodes.length * outfits.length} video` : 'Chưa có look') : 'Tuỳ chọn' },
           ];
 
@@ -1158,6 +1402,9 @@ function LookbookCanvas() {
                   </span>
                   <span className="font-semibold text-[#FF9F1C]">{cost} token</span>
                 </div>
+                {filmCost > 0 && (
+                  <p className="text-[11px] text-[#64748B] -mt-1">Dựng phim sau khi xong ảnh: {filmCost} token (trừ khi bấm Dựng phim)</p>
+                )}
 
                 {(busy || status === 'done' || status === 'failed') && (
                   <div className="space-y-1.5">
@@ -1172,12 +1419,24 @@ function LookbookCanvas() {
                     <div className="h-1.5 rounded-full bg-[#1E293B] overflow-hidden">
                       <div
                         className="h-full rounded-full bg-gradient-to-r from-[#34D399] to-[#2DD4BF] transition-all duration-500"
-                        style={{ width: `${expected ? Math.round((doneCount / expected) * 100) : status === 'done' ? 100 : 10}%` }}
+                        style={{ width: `${percent}%` }}
                       />
                     </div>
+                    {busy && <p className="text-[10px] text-[#64748B]">{itemSummary.settled}/{expected} mục</p>}
+                    {waiting && (
+                      <p className="flex items-start gap-1.5 text-[11px] text-[#FCD34D] leading-snug">
+                        <Loader2 className="w-3 h-3 mt-px shrink-0 animate-spin" /> {waiting}
+                      </p>
+                    )}
+                    {offline && busy && (
+                      <p className="text-[11px] text-[#94A3B8]">Mất kết nối, đang thử lại. Lookbook vẫn chạy trên máy chủ.</p>
+                    )}
+                    {doneNote && <p className="text-[11px] text-[#6EE7B7]">{doneNote}</p>}
                     {jobId && <p className="text-[10px] text-[#475569]">Mã tác vụ: {jobId}</p>}
                   </div>
                 )}
+
+                {jobId && status === 'done' && <FilmPanel jobId={jobId} hasVideoNode={videoClips > 0} />}
 
                 <button
                   type="button"
@@ -1197,14 +1456,28 @@ function LookbookCanvas() {
                 )}
 
                 {items.length > 0 && (
-                  <div data-scroll className="grid grid-cols-2 gap-2 max-h-[420px] overflow-y-auto pr-1">
-                    {items.map((it) => (
-                      <ResultCard key={it.id} item={it} onOpen={() => setPreview(it)} />
-                    ))}
-                  </div>
+                  <button
+                    type="button"
+                    onClick={focusResults}
+                    className="w-full flex items-center justify-center gap-1.5 rounded-lg border border-[#26324D] py-1.5 text-[11px] text-[#CBD5E1] hover:border-[#34D399] hover:text-[#34D399] transition"
+                  >
+                    <Eye className="w-3.5 h-3.5" /> Xem {itemSummary.ok} kết quả trên canvas
+                  </button>
                 )}
               </div>
             </div>
+          );
+        })}
+
+        {/* Bảng kết quả: đầu ra của node Lookbook, hiện dần khi worker tạo xong từng mục */}
+        {resultGroups.map((g, i) => {
+          const pl = boardPlacements[i];
+          return (
+            <ResultBoard key={g.key} title={g.title} count={g.items.length} color={KIND_META.generator.color} left={pl.x} top={pl.y} height={pl.h}>
+              {g.items.map((it) => (
+                <ResultCard key={it.id} item={it} onOpen={() => setPreview(it)} />
+              ))}
+            </ResultBoard>
           );
         })}
       </div>
@@ -1383,13 +1656,16 @@ function NodeShell({
         {onDelete && (
           <button
             type="button"
-            onClick={onDelete}
-            className="p-1 rounded text-[#64748B] hover:text-red-300 hover:bg-[#1A2540]"
-            aria-label="Xóa node"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => { e.stopPropagation(); onDelete(); }}
+            title="Xóa node (Delete)"
+            aria-label={`Xóa ${title}`}
+            className="grid place-items-center w-7 h-7 -mr-1 rounded-lg text-[#94A3B8] opacity-100 md:opacity-50 hover:opacity-100 hover:text-red-300 hover:bg-red-500/10 transition"
           >
-            <X className="w-3.5 h-3.5" />
+            <Trash2 className="w-4 h-4" />
           </button>
         )}
+        {node.kind === 'generator' && <Lock className="w-3.5 h-3.5 text-[#475569]" aria-label="Node cố định" />}
       </div>
       {children}
       {onOutDown ? (

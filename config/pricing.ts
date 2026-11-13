@@ -138,37 +138,58 @@ export function videosPerMonth(p: CreditPack): number {
   return Math.floor(planMonthlyTotal(p) / TOKENS_PER_5S_VIDEO);
 }
 
+/** Thời lượng video hợp lệ: 5 đến 30 giây, mỗi bước 5 giây (1 đến 6 đoạn Wan/Pika/LTX). */
+export const VIDEO_DURATIONS = ['5s', '10s', '15s', '20s', '25s', '30s'] as const;
+export type VideoDuration = (typeof VIDEO_DURATIONS)[number];
+/** Thời lượng tối đa một video (chế độ 30 giây). */
+export const MAX_VIDEO_SECONDS = 30;
+/** Mỗi 5 giây là một đoạn. Giá một đoạn: 720p 10 credit, 1080p 15 credit. */
+export const VIDEO_CHUNK_SECONDS = 5;
+const CHUNK_COST_720 = 10;
+const CHUNK_COST_1080 = 15;
+
+export function videoSecondsOf(d: VideoDuration): number {
+  return parseInt(d, 10);
+}
+
+/** Số đoạn của một thời lượng: 5s = 1, 30s = 6. */
+export function videoChunksOf(d: VideoDuration): number {
+  return videoSecondsOf(d) / VIDEO_CHUNK_SECONDS;
+}
+
 export interface CreditCostRule {
-  duration: '5s' | '10s' | '15s';
+  duration: VideoDuration;
   resolution: '720p' | '1080p';
-  chunks: number; // Số đoạn Wan 2.2 (mỗi đoạn 5 giây)
+  chunks: number; // Số đoạn 5 giây
   cost: number;
 }
 
 /**
- * Ma trận chi phí credit chuẩn theo kiến trúc Sonnestra:
- * Mỗi đoạn Wan 2.2 dài 5s (81 frames).
- * - 5s (1 đoạn): 720p = 10 cr, 1080p = 15 cr
- * - 10s (2 đoạn chain): 720p = 20 cr, 1080p = 30 cr
- * - 15s (3 đoạn chain): 720p = 30 cr, 1080p = 45 cr
+ * Ma trận chi phí credit, sinh từ VIDEO_DURATIONS. Giá tuyến tính theo số đoạn:
+ * 720p: 10 credit mỗi đoạn (5s = 10, 30s = 60). 1080p: 15 credit mỗi đoạn (30s = 90).
  */
-export const CREDIT_COST_MATRIX: CreditCostRule[] = [
-  { duration: '5s', resolution: '720p', chunks: 1, cost: 10 },
-  { duration: '5s', resolution: '1080p', chunks: 1, cost: 15 },
-  { duration: '10s', resolution: '720p', chunks: 2, cost: 20 },
-  { duration: '10s', resolution: '1080p', chunks: 2, cost: 30 },
-  { duration: '15s', resolution: '720p', chunks: 3, cost: 30 },
-  { duration: '15s', resolution: '1080p', chunks: 3, cost: 45 },
-];
+export const CREDIT_COST_MATRIX: CreditCostRule[] = VIDEO_DURATIONS.flatMap((d) => [
+  { duration: d, resolution: '720p' as const, chunks: videoChunksOf(d), cost: videoChunksOf(d) * CHUNK_COST_720 },
+  { duration: d, resolution: '1080p' as const, chunks: videoChunksOf(d), cost: videoChunksOf(d) * CHUNK_COST_1080 },
+]);
 
 export function calculateVideoCreditCost(
-  duration: '5s' | '10s' | '15s',
+  duration: VideoDuration,
   resolution: '720p' | '1080p'
 ): number {
   const match = CREDIT_COST_MATRIX.find(
     (item) => item.duration === duration && item.resolution === resolution
   );
-  return match ? match.cost : 10;
+  if (match) return match.cost;
+  // Không khớp (không nên xảy ra): tính theo số đoạn thay vì mức cố định.
+  return videoChunksOf(duration) * (resolution === '1080p' ? CHUNK_COST_1080 : CHUNK_COST_720);
+}
+
+/** Nhãn thời lượng cho bảng giá và giao diện. */
+export function durationLabel(d: VideoDuration): string {
+  const chunks = videoChunksOf(d);
+  const secs = videoSecondsOf(d);
+  return chunks === 1 ? `${secs} giây (1 đoạn Wan 2.2)` : `${secs} giây (Chuỗi ${chunks} đoạn)`;
 }
 
 export function formatVnd(amount: number): string {
@@ -199,7 +220,7 @@ export function hasFixedResolution(service: VideoService): boolean {
 /** Chi phí credit theo dịch vụ. Server và giao diện đều dùng hàm này. */
 export function videoCreditCost(
   service: VideoService,
-  duration: '5s' | '10s' | '15s',
+  duration: VideoDuration,
   resolution: '720p' | '1080p'
 ): number {
   return calculateVideoCreditCost(duration, billingResolution(service, resolution));

@@ -12,6 +12,10 @@ const envSchema = z.object({
   SEPAY_API_KEY: z.string().min(16),
   SEPAY_WEBHOOK_SECRET: z.string().optional(),
 
+  // n8n: dựng phim chuyên nghiệp từ lookbook. Khóa phải dài ít nhất 32 ký tự và giống hệt trên n8n.
+  N8N_FILM_WEBHOOK_URL: z.string().url().optional(),
+  N8N_WEBHOOK_SECRET: z.string().min(32).optional(),
+
   RESEND_API_KEY: z.string().optional(),
   RESEND_FROM_EMAIL: z.string().email().default('noreply@sonnestra.vn'),
 

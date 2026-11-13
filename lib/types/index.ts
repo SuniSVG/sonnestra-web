@@ -47,7 +47,7 @@ export interface CreditLedgerEntry {
 export type JobStatus = 'queued' | 'running' | 'done' | 'failed' | 'cancelled' | 'refunded';
 
 export interface JobOptions {
-  duration: '5s' | '10s' | '15s';
+  duration: '5s' | '10s' | '15s' | '20s' | '25s' | '30s';
   aspectRatio: '16:9' | '9:16' | '1:1';
   resolution: '720p' | '1080p';
   style: string;

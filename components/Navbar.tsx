@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Sparkles, Menu, X } from 'lucide-react';
@@ -9,7 +9,8 @@ import AuthMenu from '@/components/AuthMenu';
 import { useSession } from '@/hooks/use-session';
 import { CREDITS_EVENT } from '@/lib/credits-events';
 import TokenMeter from '@/components/tokens/TokenMeter';
-import type { TokenBreakdown } from '@/lib/tokens/types';
+import { isTokenBreakdown, type TokenBreakdown } from '@/lib/tokens/types';
+import { clearTokenSnapshot, readTokenSnapshot, writeTokenSnapshot } from '@/lib/tokens/cache';
 
 /** Làm mới số dư token định kỳ để thấy token hồi trong ngày */
 const TOKEN_REFRESH_MS = 60_000;
@@ -18,6 +19,7 @@ const TOKEN_REFRESH_MS = 60_000;
 const NAV_LINKS = [
   { href: '/image', label: 'Tạo ảnh' },
   { href: '/lookbook', label: 'Lookbook' },
+  { href: '/voice', label: 'Giọng nói' },
   { href: '/create', label: 'Tạo video' },
   { href: '/create/free', label: 'Miễn phí' },
   { href: '/products', label: 'Sản phẩm' },
@@ -37,53 +39,89 @@ interface NavbarProps {
   currentCredits?: number;
 }
 
+/** Khung chờ đúng kích thước khối token, để thanh điều hướng không bị nhảy khi số dư tới. */
+function TokenMeterSkeleton() {
+  return (
+    <>
+      <div aria-hidden className="hidden xl:block w-[240px] h-12 rounded-2xl bg-[#121B2E] border border-[#26324D] animate-pulse" />
+      <div aria-hidden className="xl:hidden w-[88px] h-[34px] rounded-full bg-[#121B2E] border border-[#26324D] animate-pulse" />
+    </>
+  );
+}
+
 export default function Navbar({ currentCredits }: NavbarProps = {}) {
   const pathname = usePathname();
-  const { user } = useSession();
+  const { user, loading } = useSession();
   const [tokens, setTokens] = useState<TokenBreakdown | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
 
+  const userId = user?.id ?? null;
   const balance = tokens?.balance ?? currentCredits ?? null;
 
-  // Tải tổng hợp token khi đã đăng nhập và khi đổi trang
-  useEffect(() => {
-    if (!user) return;
-    let cancelled = false;
-    fetch('/api/tokens')
+  // Mỗi lần gọi được đánh số theo thứ tự. Chỉ áp dụng phản hồi có số lớn hơn phản hồi đã áp dụng,
+  // nên một phản hồi cũ đến muộn không ghi đè số dư mới hơn.
+  const issuedRef = useRef(0);
+  const appliedRef = useRef(0);
+  const activeUserRef = useRef<string | null>(null);
+
+  const refreshTokens = useCallback(() => {
+    const uid = activeUserRef.current;
+    if (!uid) return;
+    const issued = ++issuedRef.current;
+    fetch('/api/tokens', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
-      .then((d: TokenBreakdown | null) => {
-        if (!cancelled && d && typeof d.balance === 'number') setTokens(d);
+      .then((d: unknown) => {
+        if (!isTokenBreakdown(d)) return;
+        if (activeUserRef.current !== uid) return; // đã đổi tài khoản trong lúc chờ
+        if (issued < appliedRef.current) return; // đã có phản hồi mới hơn
+        appliedRef.current = issued;
+        setTokens(d);
+        writeTokenSnapshot(uid, d);
       })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, [user, pathname]);
+      .catch(() => undefined); // lỗi mạng: giữ số đang hiện, không xóa về trống
+  }, []);
+
+  // Đổi tài khoản: hiện ngay số đã lưu của đúng tài khoản đó
+  useEffect(() => {
+    activeUserRef.current = userId;
+    appliedRef.current = 0;
+    if (!userId) {
+      setTokens(null);
+      return;
+    }
+    setTokens(readTokenSnapshot(userId));
+  }, [userId]);
+
+  // Đăng xuất xong (đã biết trạng thái, không còn người dùng): xóa bộ nhớ tạm
+  useEffect(() => {
+    if (!loading && !user) clearTokenSnapshot();
+  }, [loading, user]);
+
+  // Tải số mới khi đổi tài khoản và khi đổi trang
+  useEffect(() => {
+    refreshTokens();
+  }, [userId, pathname, refreshTokens]);
 
   // Làm mới khi có tác vụ mới, khi quay lại tab, và định kỳ
   useEffect(() => {
-    if (!user) return;
-    const refresh = () => {
-      fetch('/api/tokens')
-        .then((r) => (r.ok ? r.json() : null))
-        .then((d: TokenBreakdown | null) => {
-          if (d && typeof d.balance === 'number') setTokens(d);
-        })
-        .catch(() => undefined);
-    };
-    window.addEventListener(CREDITS_EVENT, refresh);
-    window.addEventListener('focus', refresh);
-    const timer = window.setInterval(refresh, TOKEN_REFRESH_MS);
+    if (!userId) return;
+    window.addEventListener(CREDITS_EVENT, refreshTokens);
+    window.addEventListener('focus', refreshTokens);
+    const timer = window.setInterval(refreshTokens, TOKEN_REFRESH_MS);
     return () => {
-      window.removeEventListener(CREDITS_EVENT, refresh);
-      window.removeEventListener('focus', refresh);
+      window.removeEventListener(CREDITS_EVENT, refreshTokens);
+      window.removeEventListener('focus', refreshTokens);
       window.clearInterval(timer);
     };
-  }, [user]);
+  }, [userId, refreshTokens]);
 
   const closeMobile = () => setMobileOpen(false);
 
-  const meter = user && balance !== null && <TokenMeter balance={balance} plan={tokens?.plan ?? null} />;
+  const meter = user
+    ? balance !== null
+      ? <TokenMeter balance={balance} plan={tokens?.plan ?? null} permanent={tokens?.permanent ?? null} />
+      : <TokenMeterSkeleton />
+    : null;
 
   return (
     <header className="sticky top-0 z-50 bg-[#0D1421]/95 backdrop-blur-md border-b border-white/[0.06]">

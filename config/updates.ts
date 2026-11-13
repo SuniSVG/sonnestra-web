@@ -16,6 +16,18 @@ export interface ReleaseNote {
 /** Mới nhất đứng đầu. Thêm bản mới vào đầu mảng khi phát hành. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 'v5.6',
+    date: '2026-11-13',
+    title: 'Lookbook: kết quả ngay trên canvas và node Bối cảnh',
+    items: [
+      { tag: 'new', text: 'Node Bối cảnh: mô tả địa điểm bằng chữ và thêm ảnh địa điểm để đặt người mẫu vào đúng nơi đó.' },
+      { tag: 'new', text: 'Kết quả hiện thành các bảng ngay trên canvas, nối từ node Lookbook, và xuất hiện dần trong lúc tạo.' },
+      { tag: 'improved', text: 'Khi hệ thống tạm hết lượt GPU, lookbook tự chạy tiếp và giữ lại ảnh đã tạo xong, không tốn thêm token.' },
+      { tag: 'improved', text: 'Thanh tiến độ chính xác hơn và có dòng tóm tắt khi xong.' },
+      { tag: 'fix', text: 'Sửa lỗi ảnh lỗi không được hoàn token khi bảng tổng vẫn thành công.' },
+    ],
+  },
+  {
     version: 'v5.3',
     date: '2026-11-12',
     title: 'Chính sách đầy đủ hơn và hồ sơ cá nhân',

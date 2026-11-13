@@ -59,10 +59,22 @@ export function runLookbookGraphTests() {
     nodes: [
       { id: 'flat', type: 'flatlay' as const, inputs: [], params: { outfits: ['black jacket'] } },
       { id: 'look', type: 'tryon' as const, inputs: ['flat'], params: {} },
-      { id: 'video-1', type: 'video' as const, inputs: ['look'], params: { duration: '30s', resolution: '720p' } },
+      { id: 'video-1', type: 'video' as const, inputs: ['look'], params: { duration: '35s', resolution: '720p' } },
     ],
   };
   check(!lookGraphSchema.safeParse(badDuration).success, 'thời lượng video lạ phải bị từ chối');
 
   console.log('✓ Lookbook graph (web) passed');
+
+  // Bối cảnh: chữ và ảnh địa điểm đi trong params của node tryon
+  const U = '0a1b2c3d-0a1b-0a1b-0a1b-0a1b2c3d4e5f';
+  const withScene = (params: Record<string, unknown>) => ({
+    version: 1 as const,
+    nodes: [{ id: 'look', type: 'tryon' as const, inputs: [], params: { outfits: ['black jacket'], ...params } }],
+  });
+  check(lookGraphSchema.safeParse(withScene({ scene: 'riverside at dusk', sceneRef: `${U}/${U}.jpg` })).success, 'bối cảnh hợp lệ phải qua');
+  check(lookGraphSchema.safeParse(withScene({ sceneRef: null })).success, 'sceneRef null được phép');
+  check(!lookGraphSchema.safeParse(withScene({ sceneRef: '../../etc/passwd' })).success, 'sceneRef sai định dạng bị từ chối');
+  check(!lookGraphSchema.safeParse(withScene({ scene: 'x'.repeat(201) })).success, 'mô tả bối cảnh quá dài bị từ chối');
+  console.log('✓ Bối cảnh trong graph');
 }

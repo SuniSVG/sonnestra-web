@@ -4,6 +4,8 @@ import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import {
   videoCreditCost,
+  VIDEO_DURATIONS,
+  type VideoDuration,
   imageCreditCost,
   promptCreditCost,
   scriptCreditCost,
@@ -24,8 +26,8 @@ import {
   Flame,
 } from 'lucide-react';
 
-type Duration = '5s' | '10s' | '15s';
-const DURATIONS: Duration[] = ['5s', '10s', '15s'];
+type Duration = VideoDuration;
+const DURATIONS: Duration[] = [...VIDEO_DURATIONS];
 
 const VIDEO_ENGINES: Array<{
   service: VideoService;

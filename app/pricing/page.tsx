@@ -6,6 +6,7 @@ import FaqSection from '@/components/FaqSection';
 import {
   CREDIT_PACKS,
   CREDIT_COST_MATRIX,
+  durationLabel,
   REGEN_WINDOW_DAYS,
   formatVnd,
   planMonthlyTotal,
@@ -222,11 +223,7 @@ export default function PricingPage() {
                   {CREDIT_COST_MATRIX.map((item, idx) => (
                     <tr key={idx} className="hover:bg-[#1A2540]/50 transition-colors">
                       <td className="py-3.5 px-4 font-semibold text-[#F8FAFC]">
-                        {item.duration === '5s'
-                          ? '5 giây (1 đoạn Wan 2.2)'
-                          : item.duration === '10s'
-                          ? '10 giây (Chuỗi 2 đoạn)'
-                          : '15 giây (Chuỗi 3 đoạn)'}
+                        {durationLabel(item.duration)}
                       </td>
                       <td className="py-3.5 px-4">
                         <span

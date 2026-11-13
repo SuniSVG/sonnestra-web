@@ -1,4 +1,5 @@
 import { CREDIT_PACKS } from '@/config/pricing';
+import { VIDEO_DURATIONS } from '../../config/pricing';
 const CREDIT_PACK_IDS = CREDIT_PACKS.map((p) => p.id);
 import { z } from 'zod';
 import { lookGraphSchema } from '@/lib/lookbook-graph';
@@ -44,7 +45,7 @@ export const lookbookSchema = z.object({
   /** Ảnh tham chiếu trang phục (import từ ảnh đồ), cùng định dạng đường dẫn như ảnh khuôn mặt. */
   outfitRefs: z
     .array(z.string().regex(REFERENCE_PATH_RE, 'Đường dẫn ảnh trang phục không hợp lệ'))
-    .max(12)
+    .max(13) // tối đa 12 ảnh trang phục + 1 ảnh bối cảnh
     .optional(),
   aspectRatio: z.enum(['16:9', '9:16', '1:1']).default('9:16'),
 }).refine((v) => v.graph || (v.outfits && v.outfits.length > 0), {
@@ -77,7 +78,7 @@ export const createJobSchema = z.object({
     .string()
     .min(10, 'Ý tưởng mô tả video phải có ít nhất 10 ký tự')
     .max(1000, 'Ý tưởng mô tả không được vượt quá 1000 ký tự'),
-  duration: z.enum(['5s', '10s', '15s']).default('5s'),
+  duration: z.enum(VIDEO_DURATIONS).default('5s'),
   aspectRatio: z.enum(['16:9', '9:16', '1:1']).default('9:16'),
   resolution: z.enum(['720p', '1080p']).default('720p'),
   style: z.string().default('cinematic'),

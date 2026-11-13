@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getJobById } from '@/lib/db';
 import { requireServerUser } from '@/lib/supabase/server';
 import { generateMediaUrl } from '@/lib/storage';
+import { lookbookVideoCreditCost, type LookGraphInput } from '@/lib/lookbook-graph';
 
 /** Danh sách bộ đồ: lấy từ form cũ, hoặc từ node flat-lay trong graph. */
 function outfitsOf(lb: { outfits?: string[]; graph?: { nodes: Array<{ type: string; params: Record<string, unknown> }> } }): string[] {
@@ -38,10 +39,36 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     }
   }
 
+  // Trạng thái phim (n8n): chỉ trả về video đã có khóa file, không lộ dữ liệu nội bộ
+  const rawFilm = (job.options as unknown as { film?: { status?: string; error?: string | null; videos?: Array<{ nodeId?: string; outfit?: string; file?: string; durationSec?: number }> } }).film;
+  const film = rawFilm
+    ? {
+        status: rawFilm.status ?? null,
+        error: rawFilm.error ?? null,
+        videos: (rawFilm.videos ?? [])
+          .filter((v) => typeof v.file === 'string' && v.file.length > 0)
+          .map((v) => ({
+            nodeId: v.nodeId ?? null,
+            outfit: v.outfit ?? null,
+            durationSec: v.durationSec ?? null,
+            url: generateMediaUrl(v.file!),
+          })),
+      }
+    : null;
+
+  // Worker VPS đưa job về hàng đợi khi hết quota HF (status 'queued' kèm error) và chạy tiếp từ cache.
+  // Chỉ trả cờ và số lần chạy, không trả chuỗi lỗi nội bộ của lần chờ.
+  const requeued = (job.status === 'queued' || job.status === 'running') && Boolean(job.error);
+  const finished = job.status === 'done' || job.status === 'failed' || job.status === 'refunded';
+
   return NextResponse.json({
     id: job.id,
     status: job.status,
-    error: job.error ?? null,
+    error: finished ? job.error ?? null : null,
+    requeued,
+    attempts: job.attempts ?? 0,
+    film,
+    filmCost: lookbookVideoCreditCost(((job.options.lookbook as unknown as { graph?: unknown }).graph ?? { version: 1, nodes: [] }) as LookGraphInput),
     outfits: outfitsOf(job.options.lookbook),
     items: items.map((it) => ({
       id: it.id,

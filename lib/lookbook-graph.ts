@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { calculateVideoCreditCost } from '../config/pricing';
+import { calculateVideoCreditCost, VIDEO_DURATIONS } from '../config/pricing';
 
 /**
  * Graph Lookbook (web). Phải khớp với worker VPS: vps/lib/lookbook-types.ts và vps/engine/lookbook-graph.ts.
@@ -9,9 +9,10 @@ export const LOOKBOOK_MAX_GENERATIONS = 20;
 /** Số look tối đa được dựng thành video trong một lookbook (mỗi look 1 video). */
 export const LOOKBOOK_MAX_VIDEO_CLIPS = 6;
 const MAX_LOOKS = 12;
+/** Khớp REFERENCE_PATH_RE trong lib/validations/api.ts (khai báo lại ở đây để tránh import vòng). */
+const REF_PATH_RE = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(png|jpg|webp)$/;
 
 export const lookNodeTypes = ['char_sheet', 'face_sheet', 'flatlay', 'tryon', 'video', 'lookbook_sheet'] as const;
-export const VIDEO_DURATIONS = ['5s', '10s'] as const;
 export const VIDEO_RESOLUTIONS = ['720p'] as const;
 
 const outfitList = (v: unknown): string[] =>
@@ -48,6 +49,16 @@ export const lookGraphSchema = baseGraphSchema.superRefine((g, ctx) => {
     const src = g.nodes.find((n) => n.id === s.inputs[0]);
     if (s.inputs.length !== 1 || src?.type !== 'tryon') {
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Node bảng tổng phải nối từ node Lookbook' });
+    }
+  }
+  for (const t of g.nodes.filter((n) => n.type === 'tryon')) {
+    const sr = t.params.sceneRef;
+    if (sr !== undefined && sr !== null && (typeof sr !== 'string' || !REF_PATH_RE.test(sr))) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Đường dẫn ảnh bối cảnh không hợp lệ' });
+    }
+    const sc = t.params.scene;
+    if (sc !== undefined && (typeof sc !== 'string' || sc.length > 200)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Mô tả bối cảnh tối đa 200 ký tự' });
     }
   }
   const videos = g.nodes.filter((n) => n.type === 'video');
