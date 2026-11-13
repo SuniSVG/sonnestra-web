@@ -12,6 +12,9 @@ type Mode = 'login' | 'register';
 
 const ERROR_TEXT: Record<string, string> = {
   invalid_link: 'Liên kết đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng gửi lại.',
+  link_expired: 'Liên kết đăng nhập đã hết hạn hoặc đã được sử dụng. Vui lòng gửi lại liên kết mới.',
+  other_browser:
+    'Hãy mở liên kết trong cùng trình duyệt và thiết bị mà bạn đã nhấn "Gửi liên kết đăng nhập". Nếu vẫn lỗi, hãy gửi lại liên kết.',
 };
 
 export default function LoginPage() {

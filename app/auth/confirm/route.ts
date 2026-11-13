@@ -18,6 +18,23 @@ function safeNextPath(raw: string | null): string {
   return raw;
 }
 
+/**
+ * Phân loại lỗi để trang đăng nhập hiển thị đúng nguyên nhân:
+ * - link_expired: link đã hết hạn hoặc đã được dùng
+ * - other_browser: link được mở ở trình duyệt/thiết bị khác với lúc yêu cầu (PKCE thiếu verifier)
+ * - invalid_link: các trường hợp còn lại
+ */
+function classifyAuthError(error: { code?: string; message: string }): string {
+  const code = error.code ?? '';
+  if (code === 'otp_expired' || code === 'flow_state_expired' || /expired/i.test(error.message)) {
+    return 'link_expired';
+  }
+  if (code === 'flow_state_not_found' || code === 'bad_code_verifier' || /flow state/i.test(error.message)) {
+    return 'other_browser';
+  }
+  return 'invalid_link';
+}
+
 export async function GET(req: NextRequest) {
   const { searchParams } = req.nextUrl;
   const code = searchParams.get('code');
@@ -63,8 +80,9 @@ export async function GET(req: NextRequest) {
     : await supabase.auth.verifyOtp({ token_hash: tokenHash!, type: type! });
 
   if (error) {
-    console.error('[auth/confirm] lỗi xác thực:', error.message);
-    return NextResponse.redirect(loginUrl('invalid_link'));
+    const reason = classifyAuthError(error as { code?: string; message: string });
+    console.error('[auth/confirm] lỗi xác thực:', reason, (error as { code?: string }).code, error.message);
+    return NextResponse.redirect(loginUrl(reason));
   }
 
   // Xóa cookie "next" sau khi đăng nhập thành công
