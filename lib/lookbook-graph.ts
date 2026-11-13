@@ -10,7 +10,7 @@ export const LOOKBOOK_MAX_GENERATIONS = 20;
 export const LOOKBOOK_MAX_VIDEO_CLIPS = 6;
 const MAX_LOOKS = 12;
 
-export const lookNodeTypes = ['char_sheet', 'face_sheet', 'flatlay', 'tryon', 'video'] as const;
+export const lookNodeTypes = ['char_sheet', 'face_sheet', 'flatlay', 'tryon', 'video', 'lookbook_sheet'] as const;
 export const VIDEO_DURATIONS = ['5s', '10s'] as const;
 export const VIDEO_RESOLUTIONS = ['720p'] as const;
 
@@ -44,9 +44,19 @@ function looksOfTryon(g: LookGraphInput, tryon: GraphNode): number {
 }
 
 export const lookGraphSchema = baseGraphSchema.superRefine((g, ctx) => {
+  for (const s of g.nodes.filter((n) => n.type === 'lookbook_sheet')) {
+    const src = g.nodes.find((n) => n.id === s.inputs[0]);
+    if (s.inputs.length !== 1 || src?.type !== 'tryon') {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Node bảng tổng phải nối từ node Lookbook' });
+    }
+  }
   const videos = g.nodes.filter((n) => n.type === 'video');
-  if (videos.length > 1) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Chỉ được có một node tạo video' });
+  const clipTotal = videos.reduce((sum, v) => {
+    const src = g.nodes.find((n) => n.id === v.inputs[0]);
+    return src?.type === 'tryon' ? sum + looksOfTryon(g, src) : sum;
+  }, 0);
+  if (clipTotal > LOOKBOOK_MAX_VIDEO_CLIPS) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Tối đa ${LOOKBOOK_MAX_VIDEO_CLIPS} video mỗi lookbook` });
   }
   for (const v of videos) {
     const src = g.nodes.find((n) => n.id === v.inputs[0]);
@@ -59,9 +69,6 @@ export const lookGraphSchema = baseGraphSchema.superRefine((g, ctx) => {
     }
     if (!(VIDEO_RESOLUTIONS as readonly string[]).includes(v.params.resolution)) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Độ phân giải video không hợp lệ' });
-    }
-    if (looksOfTryon(g, src) > LOOKBOOK_MAX_VIDEO_CLIPS) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Tối đa ${LOOKBOOK_MAX_VIDEO_CLIPS} video mỗi lookbook` });
     }
   }
 });

@@ -41,6 +41,11 @@ export const lookbookSchema = z.object({
     .array(z.string().regex(REFERENCE_PATH_RE, 'Đường dẫn ảnh khuôn mặt không hợp lệ'))
     .min(1, 'Cần ít nhất 1 ảnh khuôn mặt')
     .max(3, 'Tối đa 3 ảnh khuôn mặt'),
+  /** Ảnh tham chiếu trang phục (import từ ảnh đồ), cùng định dạng đường dẫn như ảnh khuôn mặt. */
+  outfitRefs: z
+    .array(z.string().regex(REFERENCE_PATH_RE, 'Đường dẫn ảnh trang phục không hợp lệ'))
+    .max(12)
+    .optional(),
   aspectRatio: z.enum(['16:9', '9:16', '1:1']).default('9:16'),
 }).refine((v) => v.graph || (v.outfits && v.outfits.length > 0), {
   message: 'Cần ít nhất 1 bộ đồ hoặc một graph lookbook',
