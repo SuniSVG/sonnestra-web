@@ -14,15 +14,18 @@ import { SUPABASE_AUTH_COOKIE } from '@/lib/supabase/config';
 const ALLOWED_TYPES: EmailOtpType[] = ['email', 'magiclink'];
 
 function safeNextPath(raw: string | null): string {
-  // Chỉ cho phép đường dẫn nội bộ, chặn chuyển hướng ra ngoài
-  if (!raw || !raw.startsWith('/') || raw.startsWith('//')) return '/';
-  return raw;
+  // Chỉ cho phép đường dẫn nội bộ, bỏ query/hash để next không bao giờ mang theo code,
+  // và không quay lại trang xác nhận hoặc đăng nhập (tránh vòng lặp chuyển hướng).
+  if (!raw || !raw.startsWith('/') || raw.startsWith('//') || raw.includes('\\')) return '/';
+  const path = raw.split(/[?#]/)[0] || '/';
+  if (path.startsWith('/auth/confirm') || path.startsWith('/auth/login')) return '/';
+  return path;
 }
 
 /**
  * Phân loại lỗi để trang đăng nhập hiển thị đúng nguyên nhân:
  * - link_expired: link đã hết hạn hoặc đã được dùng
- * - other_browser: link được mở ở trình duyệt/thiết bị khác với lúc yêu cầu (PKCE thiếu verifier)
+ * - other_browser: link được mở ở trình duyệt khác với lúc yêu cầu (PKCE thiếu verifier)
  * - invalid_link: các trường hợp còn lại
  */
 function classifyAuthError(error: { code?: string; message: string }): string {
