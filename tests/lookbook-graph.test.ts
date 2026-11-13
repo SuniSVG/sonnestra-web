@@ -1,5 +1,11 @@
 import { check } from './assert.ts';
-import { countLookGenerations, defaultLookGraph, lookGraphSchema } from '../lib/lookbook-graph.ts';
+import {
+  countLookGenerations,
+  countLookVideos,
+  defaultLookGraph,
+  lookGraphSchema,
+  lookbookVideoCreditCost,
+} from '../lib/lookbook-graph.ts';
 
 export function runLookbookGraphTests() {
   console.log('\n--- Lookbook graph (web) ---');
@@ -23,6 +29,40 @@ export function runLookbookGraphTests() {
 
   const badId = { version: 1, nodes: [{ id: 'Bad Id', type: 'char_sheet', inputs: [], params: {} }] };
   check(!lookGraphSchema.safeParse(badId).success, 'id node không hợp lệ phải bị từ chối');
+
+  // Node video: 1 video cho mỗi look, nối từ node Lookbook (tryon)
+  const withVideo = {
+    version: 1 as const,
+    nodes: [
+      { id: 'flat', type: 'flatlay' as const, inputs: [], params: { outfits: ['black jacket', 'cream sweater'] } },
+      { id: 'look', type: 'tryon' as const, inputs: ['flat'], params: {} },
+      { id: 'video-1', type: 'video' as const, inputs: ['look'], params: { duration: '5s', resolution: '720p', motion: '' } },
+    ],
+  };
+  check(lookGraphSchema.safeParse(withVideo).success, 'graph có video nối từ Lookbook phải hợp lệ');
+  check(countLookVideos(withVideo) === 2, 'video 5s cho 2 look phải tạo 2 video');
+  check(lookbookVideoCreditCost(withVideo) === 20, '2 video 5s 720p phải tốn 20 token');
+  check(countLookGenerations(withVideo) === 4, 'video không được tính vào số ảnh');
+
+  const videoNotFromLook = {
+    version: 1 as const,
+    nodes: [
+      { id: 'flat', type: 'flatlay' as const, inputs: [], params: { outfits: ['black jacket'] } },
+      { id: 'look', type: 'tryon' as const, inputs: ['flat'], params: {} },
+      { id: 'video-1', type: 'video' as const, inputs: ['flat'], params: { duration: '5s', resolution: '720p' } },
+    ],
+  };
+  check(!lookGraphSchema.safeParse(videoNotFromLook).success, 'video không nối từ tryon phải bị từ chối');
+
+  const badDuration = {
+    version: 1 as const,
+    nodes: [
+      { id: 'flat', type: 'flatlay' as const, inputs: [], params: { outfits: ['black jacket'] } },
+      { id: 'look', type: 'tryon' as const, inputs: ['flat'], params: {} },
+      { id: 'video-1', type: 'video' as const, inputs: ['look'], params: { duration: '30s', resolution: '720p' } },
+    ],
+  };
+  check(!lookGraphSchema.safeParse(badDuration).success, 'thời lượng video lạ phải bị từ chối');
 
   console.log('✓ Lookbook graph (web) passed');
 }

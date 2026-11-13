@@ -14,13 +14,13 @@ import type { TokenBreakdown } from '@/lib/tokens/types';
 /** Làm mới số dư token định kỳ để thấy token hồi trong ngày */
 const TOKEN_REFRESH_MS = 60_000;
 
+/** Thứ tự theo luồng làm việc: ảnh → lookbook → video, sau đó là gói dùng thử và thông tin. */
 const NAV_LINKS = [
-  { href: '/', label: 'Trang chủ' },
-  { href: '/products', label: 'Sản phẩm' },
-  { href: '/create', label: 'Tạo video' },
+  { href: '/image', label: 'Tạo ảnh' },
   { href: '/lookbook', label: 'Lookbook' },
-  { href: '/image', label: 'Tạo ảnh FLUX' },
+  { href: '/create', label: 'Tạo video' },
   { href: '/create/free', label: 'Miễn phí' },
+  { href: '/products', label: 'Sản phẩm' },
   { href: '/pricing', label: 'Bảng giá' },
   { href: '/updates', label: 'Cập nhật' },
 ];

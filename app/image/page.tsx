@@ -32,7 +32,7 @@ export default function ImagePage() {
       <Navbar />
       <AuthGate
         next="/image"
-        title="Tạo ảnh FLUX"
+        title="Tạo ảnh"
         description="Đăng nhập để tạo ảnh bằng FLUX 3 Klein."
       >
         <ImageGenerator />

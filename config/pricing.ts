@@ -210,6 +210,12 @@ export function videoCreditCost(
  * Server, giao diện và worker VPS đều đọc giá này từ đây (VPS có bản sao trong lib/pricing.ts).
  */
 export const IMAGE_CREDIT_COST = 1;
+/**
+ * Lookbook: CHẠY LOOKBOOK MIỄN PHÍ (phí cố định 0). Chỉ các node tạo ảnh và tạo video mới trừ token:
+ * mỗi ảnh (bảng nhân vật, bảng góc mặt, flat-lay, look) 1 token; mỗi video 720p 5 giây 10 token, 10 giây 20 token.
+ * Ảnh hoặc video lỗi được hoàn khi worker quyết toán. Worker VPS (lib/pricing.ts) phải giữ đúng các giá này.
+ */
+export const LOOKBOOK_RUN_FEE = 0;
 /** Lookbook: mỗi ảnh (bảng, flat-lay, look) trừ IMAGE_CREDIT_COST. Ảnh lỗi được hoàn khi worker quyết toán. */
 export function lookbookCreditCost(images: number): number {
   return images * IMAGE_CREDIT_COST;

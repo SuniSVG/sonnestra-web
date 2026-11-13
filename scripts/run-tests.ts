@@ -4,6 +4,7 @@ import { runSepayWebhookTests } from '../tests/sepay-webhook.test.ts';
 import { runPricingTests } from '../tests/pricing.test.ts';
 import { runProfileTests } from '../tests/profile.test.ts';
 import { runFreeVideoTests } from '../tests/free-video.test.ts';
+import { runFreeImageTests } from '../tests/free-image.test.ts';
 import { runLookbookGraphTests } from '../tests/lookbook-graph.test.ts';
 
 async function main() {
@@ -22,6 +23,7 @@ async function main() {
     runPricingTests();
     runProfileTests();
     runFreeVideoTests();
+    runFreeImageTests();
     runLookbookGraphTests();
 
     console.log('========================================');

@@ -107,6 +107,10 @@ function FreeVideoContent() {
         Lượt mới được cấp lúc 00:00 giờ Việt Nam.
       </p>
 
+      <Link href="/create/free/image" className="inline-flex items-center gap-1.5 mt-4 text-sm font-semibold text-[#FF9F1C] hover:underline">
+        <span>Muốn tạo ảnh miễn phí? Chuyển sang trang ảnh</span>
+      </Link>
+
       <div className="mt-6 rounded-2xl border border-[#FF9F1C]/30 bg-[#FF9F1C]/5 p-4 space-y-2 text-sm text-[#F8FAFC]/90 leading-relaxed">
         {FREE_VIDEO.notes.map((note) => (
           <p key={note}>{note}</p>

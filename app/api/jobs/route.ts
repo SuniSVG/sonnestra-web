@@ -1,4 +1,4 @@
-import { countLookGenerations, defaultLookGraph, LOOKBOOK_MAX_GENERATIONS } from '@/lib/lookbook-graph';
+import { countLookGenerations, defaultLookGraph, LOOKBOOK_MAX_GENERATIONS, lookbookVideoCreditCost } from '@/lib/lookbook-graph';
 import { NextRequest, NextResponse } from 'next/server';
 import { createJobSchema } from '@/lib/validations/api';
 import { checkRateLimit } from '@/lib/rate-limit';
@@ -11,6 +11,7 @@ import {
   scriptCreditCost,
   scriptProviderLabel,
   lookbookGraphCreditCost,
+  LOOKBOOK_RUN_FEE,
   providerLabel,
   videoCreditCost,
 } from '@/config/pricing';
@@ -116,7 +117,9 @@ export async function POST(req: NextRequest) {
     if (lookbook && lookbookGenerations > LOOKBOOK_MAX_GENERATIONS) {
       return NextResponse.json({ error: { code: 'INVALID_INPUT', message: `Tối đa ${LOOKBOOK_MAX_GENERATIONS} ảnh mỗi lookbook.` } }, { status: 400 });
     }
-    const creditCost = lookbook ? lookbookGraphCreditCost(lookbookGenerations) : kind === 'script' ? scriptCreditCost() : kind === 'prompt' ? promptCreditCost() : kind === 'image' ? imageCreditCost() : videoCreditCost(service, duration, resolution);
+    // Lookbook: ảnh (1 token mỗi ảnh) + video của node Tạo video (theo bảng giá video)
+    const lookbookCost = lookbookGraph ? LOOKBOOK_RUN_FEE + lookbookGraphCreditCost(lookbookGenerations) + lookbookVideoCreditCost(lookbookGraph) : 0;
+    const creditCost = lookbook ? lookbookCost : kind === 'script' ? scriptCreditCost() : kind === 'prompt' ? promptCreditCost() : kind === 'image' ? imageCreditCost() : videoCreditCost(service, duration, resolution);
 
     // 5. Kiểm tra số dư credit trước khi thực hiện
     const currentBalance = await getUserCreditBalance(user.id);
