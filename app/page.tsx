@@ -7,7 +7,6 @@ import Footer from '@/components/Footer';
 import SampleGallery from '@/components/SampleGallery';
 import FaqSection from '@/components/FaqSection';
 import { HERO_DEMO_VIDEO, HERO_DEMO_VIDEO_VERTICAL, HERO_POSTER } from '@/config/hero';
-import { HOME_STATS, USE_CASES_LINE } from '@/config/stats';
 import { CREDIT_PACKS, formatVnd } from '@/config/pricing';
 import {
   Sparkles,
@@ -20,47 +19,9 @@ import {
   Flame,
   Briefcase,
   CheckCircle2,
-  ShieldCheck,
-  Rocket,
-  Gem,
-  LayoutGrid,
-  CloudUpload,
   Wand2,
   ChevronRight,
 } from 'lucide-react';
-
-const FEATURE_HIGHLIGHTS = [
-  {
-    icon: Rocket,
-    title: 'Tạo video siêu nhanh',
-    desc: 'Chỉ mất vài giây để tạo video chất lượng cao',
-    color: '#22D3EE',
-  },
-  {
-    icon: Gem,
-    title: 'Chất lượng vượt trội',
-    desc: 'Hỗ trợ 1080P, 2K, 4K với công nghệ AI tiên tiến',
-    color: '#A78BFA',
-  },
-  {
-    icon: LayoutGrid,
-    title: 'Đa dạng phong cách',
-    desc: 'Anime, 3D, VFX, thực tế... phù hợp mọi nhu cầu',
-    color: '#60A5FA',
-  },
-  {
-    icon: CloudUpload,
-    title: 'Không cần kỹ năng',
-    desc: 'Chỉ cần mô tả ý tưởng, AI sẽ làm phần còn lại',
-    color: '#34D399',
-  },
-  {
-    icon: ShieldCheck,
-    title: 'An toàn & Bảo mật',
-    desc: 'Dữ liệu của bạn luôn được bảo vệ',
-    color: '#F472B6',
-  },
-];
 
 /** Ba bước tạo video (ảnh minh họa cắt từ thiết kế gốc) */
 const HOW_STEPS = [
@@ -306,23 +267,6 @@ export default function LandingPage() {
         </section>
 
         {/* ========================================================= */}
-        {/* 1b. THANH SỐ LIỆU (chỉ hiện ô có số đã kiểm chứng) */}
-        {/* ========================================================= */}
-        <section className="relative -mt-4 pb-12">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="glass-card px-6 py-6 grid grid-cols-2 lg:grid-cols-4 gap-6 text-center">
-              {HOME_STATS.filter((st) => st.value).map((st) => (
-                <div key={st.label}>
-                  <div className="text-2xl font-extrabold text-[#F8FAFC]">{st.value}</div>
-                  <div className="text-xs text-[#94A3B8] mt-1">{st.label}</div>
-                </div>
-              ))}
-            </div>
-            <p className="text-center text-xs text-[#94A3B8] mt-5">{USE_CASES_LINE}</p>
-          </div>
-        </section>
-
-        {/* ========================================================= */}
         {/* 2. CÁCH HOẠT ĐỘNG (3 BƯỚC ĐƠN GIẢN) */}
         {/* ========================================================= */}
         <section id="features" className="relative py-24 border-t border-[#1E293B] bg-[#0E1628]/60 overflow-hidden">
@@ -397,31 +341,6 @@ export default function LandingPage() {
                   </div>
                 </div>
               ))}
-            </div>
-          </div>
-        </section>
-
-        {/* ========================================================= */}
-        {/* 2b. ƯU ĐIỂM NỔI BẬT */}
-        {/* ========================================================= */}
-        <section className="py-20 border-t border-[#1E293B]">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-              {FEATURE_HIGHLIGHTS.map((f) => {
-                const Icon = f.icon;
-                return (
-                  <div key={f.title} className="glass-card p-5">
-                    <div
-                      className="icon-glow w-11 h-11 mb-4"
-                      style={{ color: f.color, ['--glow' as string]: `${f.color}88` }}
-                    >
-                      <Icon className="w-5 h-5" />
-                    </div>
-                    <h3 className="text-sm font-bold text-[#F8FAFC] mb-1.5">{f.title}</h3>
-                    <p className="text-xs text-[#94A3B8] leading-relaxed">{f.desc}</p>
-                  </div>
-                );
-              })}
             </div>
           </div>
         </section>

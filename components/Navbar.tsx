@@ -85,16 +85,16 @@ export default function Navbar({ currentCredits }: NavbarProps = {}) {
   const meter = user && balance !== null && <TokenMeter balance={balance} plan={tokens?.plan ?? null} />;
 
   return (
-    <header className="sticky top-0 z-50 bg-[#0D1421] border-b border-[#263449]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[68px] flex items-center justify-between gap-4">
+    <header className="sticky top-0 z-50 bg-[#0D1421]/95 backdrop-blur-md border-b border-white/[0.06]">
+      <div className="max-w-[1400px] mx-auto px-4 sm:px-6 xl:px-8 h-16 flex items-center justify-between gap-6">
         <Link href="/" aria-label={`${BRAND.name} - Trang chủ`} className="flex items-center shrink-0 rounded-lg p-1 focus-visible:ring-2 focus-visible:ring-[#FF9F1C] hover:opacity-90 transition-opacity">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/logo-full.png" alt="" className="hidden sm:block h-9 xl:h-11 w-auto" />
+          <img src="/brand/logo-full.png" alt="" className="hidden sm:block h-8 w-auto" />
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/brand/logo-mark.png" alt="" className="sm:hidden h-9 w-auto" />
         </Link>
 
-        <nav className="hidden lg:flex items-center gap-1 text-sm font-medium">
+        <nav className="hidden xl:flex items-center gap-1 text-[13px] font-medium whitespace-nowrap">
           {NAV_LINKS.map((link) => {
             const active = isActive(pathname, link.href);
             return (
@@ -102,10 +102,10 @@ export default function Navbar({ currentCredits }: NavbarProps = {}) {
                 key={link.href}
                 href={link.href}
                 aria-current={active ? 'page' : undefined}
-                className={`px-3.5 py-1.5 rounded-full transition-colors ${
+                className={`whitespace-nowrap px-3 py-2 rounded-lg transition-colors ${
                   active
-                    ? 'bg-[#1A2540] text-[#F8FAFC]'
-                    : 'text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-[#121B2E]'
+                    ? 'text-[#FF9F1C] bg-[#FF9F1C]/10 ring-1 ring-inset ring-[#FF9F1C]/25'
+                    : 'text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-white/[0.05]'
                 }`}
               >
                 {link.label}
@@ -114,16 +114,16 @@ export default function Navbar({ currentCredits }: NavbarProps = {}) {
           })}
         </nav>
 
-        <div className="hidden lg:flex items-center gap-2.5">
+        <div className="hidden xl:flex items-center gap-3 shrink-0">
           {meter}
-          <Link href="/create" className="btn-primary btn-sm">
+          <Link href="/create" className="btn-primary btn-sm whitespace-nowrap">
             <Sparkles className="w-4 h-4" />
             <span>Tạo video ngay</span>
           </Link>
           <AuthMenu />
         </div>
 
-        <div className="flex lg:hidden items-center gap-2">
+        <div className="flex xl:hidden items-center gap-2">
           {meter}
           <button
             onClick={() => setMobileOpen((v) => !v)}
@@ -137,7 +137,7 @@ export default function Navbar({ currentCredits }: NavbarProps = {}) {
       </div>
 
       {mobileOpen && (
-        <div className="lg:hidden border-t border-[#26324D] bg-[#0D1421] px-4 pt-3 pb-6 space-y-2">
+        <div className="xl:hidden border-t border-[#26324D] bg-[#0D1421] px-4 pt-3 pb-6 space-y-2">
           {NAV_LINKS.map((link) => {
             const active = isActive(pathname, link.href);
             return (
@@ -146,7 +146,7 @@ export default function Navbar({ currentCredits }: NavbarProps = {}) {
                 href={link.href}
                 onClick={closeMobile}
                 className={`block px-3 py-2.5 rounded-xl text-base font-medium ${
-                  active ? 'bg-[#1A2540] text-[#FF9F1C]' : 'text-[#F8FAFC] hover:bg-[#121B2E]'
+                  active ? 'bg-[#FF9F1C]/10 text-[#FF9F1C]' : 'text-[#F8FAFC] hover:bg-white/[0.05]'
                 }`}
               >
                 {link.label}
