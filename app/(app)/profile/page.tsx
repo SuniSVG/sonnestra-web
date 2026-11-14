@@ -2,10 +2,9 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import Navbar from '@/components/Navbar';
-import Footer from '@/components/Footer';
 import AuthGate from '@/components/AuthGate';
-import { useSession, displayNameOf } from '@/hooks/use-session';
+import SaveBar, { InlineNotice, useSaveShortcut, useUnsavedChangesGuard, type Notice } from '@/components/settings/SaveBar';
+import { useSession, displayNameOf, initialsOf } from '@/hooks/use-session';
 import { createSupabaseBrowserClient } from '@/lib/supabase/browser';
 import PlanOverview from '@/components/tokens/PlanOverview';
 import TokenLedger from '@/components/tokens/TokenLedger';
@@ -40,6 +39,7 @@ import {
   Lightbulb,
   Check,
   Pencil,
+  type LucideIcon,
 } from 'lucide-react';
 
 type JobStatus = 'queued' | 'running' | 'done' | 'failed' | 'cancelled' | 'refunded';
@@ -82,21 +82,17 @@ const STATUS_LABEL: Record<JobStatus, { label: string; tone: string }> = {
 
 const RATIO_LABEL: Record<string, string> = { '9:16': 'Dọc 9:16', '16:9': 'Ngang 16:9', '1:1': 'Vuông 1:1' };
 
+const SECTION_CLASS = 'glass rounded-3xl p-6 sm:p-8';
+
 export default function ProfilePage() {
   return (
-    <div className="min-h-screen bg-[#0B1220] text-[#F8FAFC] flex flex-col">
-      <Navbar />
-      <main className="flex-1 bg-dots">
-        <AuthGate
-          next="/profile"
-          title="Đăng nhập để xem hồ sơ"
-          description="Hồ sơ, gói token và thống kê tác vụ chỉ hiển thị cho chủ tài khoản."
-        >
-          <ProfileContent />
-        </AuthGate>
-      </main>
-      <Footer />
-    </div>
+    <AuthGate
+      next="/profile"
+      title="Đăng nhập để xem hồ sơ"
+      description="Hồ sơ, gói token và thống kê tác vụ chỉ hiển thị cho chủ tài khoản."
+    >
+      <ProfileContent />
+    </AuthGate>
   );
 }
 
@@ -107,7 +103,7 @@ function ProfileContent() {
   const [saved, setSaved] = useState<PersonalDraft>({ name: '', bio: '', niches: [], avatarColor: 'amber' });
   const [draft, setDraft] = useState<PersonalDraft>(saved);
   const [saving, setSaving] = useState(false);
-  const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
   const [greeting, setGreeting] = useState('Chào bạn');
 
   // Lời chào theo giờ hiện tại. Đặt sau khi mount để tránh lệch nội dung giữa máy chủ và trình duyệt.
@@ -117,7 +113,7 @@ function ProfileContent() {
 
   useEffect(() => {
     let cancelled = false;
-    fetch('/api/profile')
+    fetch('/api/profile', { cache: 'no-store' })
       .then(async (res) => {
         const body = await res.json().catch(() => null);
         if (cancelled) return;
@@ -146,9 +142,11 @@ function ProfileContent() {
   }, []);
 
   const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(saved), [draft, saved]);
+
+  useUnsavedChangesGuard(dirty);
+
   const shownName = data?.profile.display_name || displayNameOf(user) || '';
   const firstName = shownName.trim().split(/\s+/).pop() ?? '';
-  const color = AVATAR_COLORS.find((c) => c.value === draft.avatarColor) ?? AVATAR_COLORS[0];
 
   const hasCustomColor = data?.settings.avatarColor !== undefined;
   const completeness = [
@@ -167,8 +165,8 @@ function ProfileContent() {
       return { ...d, niches: [...d.niches, value] };
     });
 
-  const save = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const saveProfile = async () => {
+    if (!dirty || saving || !data) return;
     const name = draft.name.trim();
     if (name.length < 2) {
       setNotice({ type: 'error', text: 'Tên hiển thị cần ít nhất 2 ký tự.' });
@@ -217,10 +215,17 @@ function ProfileContent() {
     }
   };
 
+  useSaveShortcut(() => void saveProfile(), dirty);
+
+  const discard = () => {
+    setDraft(saved);
+    setNotice(null);
+  };
+
   if (loadError) {
     return (
-      <div className="max-w-xl mx-auto px-4 py-20">
-        <div className="glass rounded-2xl p-6 flex items-start gap-3 text-sm text-[#F87171]">
+      <div className="mx-auto max-w-xl px-4 py-20">
+        <div role="alert" className="glass rounded-2xl p-6 flex items-start gap-3 text-sm text-[#F87171]">
           <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
           <span>{loadError}</span>
         </div>
@@ -232,26 +237,32 @@ function ProfileContent() {
   const finished = (data?.stats.done ?? 0) + (data?.stats.failed ?? 0);
   const successRate = data && finished > 0 ? `${Math.round((data.stats.done / finished) * 100)}%` : '—';
 
-  const stats = [
+  const stats: Array<{ label: string; value: React.ReactNode; icon: LucideIcon; tone: string; spin?: boolean }> = [
     { label: 'Số dư token', value: data?.balance?.toLocaleString('vi-VN') ?? '—', icon: Coins, tone: 'text-[#FF9F1C]' },
     { label: 'Video hoàn thành', value: data?.stats.done ?? '—', icon: CheckCircle2, tone: 'text-[#34D399]' },
     { label: 'Tỷ lệ thành công', value: successRate, icon: TrendingUp, tone: 'text-[#60A5FA]' },
-    { label: 'Đang xử lý', value: data?.stats.active ?? '—', icon: Loader2, tone: 'text-[#FBBF24]' },
+    {
+      label: 'Đang xử lý',
+      value: data?.stats.active ?? '—',
+      icon: Loader2,
+      tone: 'text-[#FBBF24]',
+      spin: Boolean(data?.stats.active),
+    },
   ];
 
   const primaryNiche = NICHES.find((n) => n.value === saved.niches[0]);
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8 animate-fade-up">
+    <div className="w-full px-4 sm:px-6 lg:px-10 2xl:px-14 py-8 pb-28 space-y-6 animate-fade-up">
       {/* Thẻ hồ sơ */}
-      <section className="glass rounded-3xl p-6 sm:p-8 grid gap-6 lg:grid-cols-[1fr_280px] lg:items-center">
-        <div className="flex flex-col sm:flex-row sm:items-center gap-6 min-w-0">
+      <section aria-labelledby="ho-so-title" className={`${SECTION_CLASS} grid gap-6 lg:grid-cols-[1fr_280px] lg:items-center`}>
+        <div className="flex min-w-0 flex-col gap-6 sm:flex-row sm:items-center">
           {data ? (
             <ProfileAvatar name={shownName} colorValue={saved.avatarColor} size="xl" />
           ) : (
-            <div className="w-24 h-24 rounded-full bg-[#1A2540] animate-pulse" />
+            <div className="h-24 w-24 shrink-0 rounded-full bg-[#1A2540] animate-pulse" aria-hidden />
           )}
-          <div className="flex-1 min-w-0 space-y-2">
+          <div className="min-w-0 flex-1 space-y-2">
             {data && (
               <p className="text-sm text-[#94A3B8]">
                 {greeting}
@@ -259,20 +270,22 @@ function ProfileContent() {
               </p>
             )}
             <div className="flex flex-wrap items-center gap-3">
-              <h1 className="text-2xl sm:text-3xl font-bold truncate">{shownName || 'Đang tải...'}</h1>
+              <h1 id="ho-so-title" className="truncate text-2xl font-bold sm:text-3xl">
+                {shownName || 'Đang tải...'}
+              </h1>
               {data?.profile.role === 'admin' ? (
-                <span className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider bg-[#FF9F1C]/15 text-[#FF9F1C] px-2.5 py-1 rounded-full">
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#FF9F1C]/15 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#FF9F1C]">
                   <ShieldCheck className="w-3.5 h-3.5" /> Quản trị viên
                 </span>
               ) : (
-                <span className="text-[11px] font-semibold uppercase tracking-wider bg-[#34D399]/10 text-[#34D399] px-2.5 py-1 rounded-full">
+                <span className="rounded-full bg-[#34D399]/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#34D399]">
                   Thành viên
                 </span>
               )}
             </div>
 
             {saved.bio ? (
-              <p className="flex items-start gap-2 text-sm text-[#CBD5E1] italic">
+              <p className="flex items-start gap-2 text-sm italic text-[#CBD5E1]">
                 <Quote className="w-4 h-4 shrink-0 mt-0.5 text-[#FF9F1C]" />
                 <span className="break-words">{saved.bio}</span>
               </p>
@@ -280,18 +293,23 @@ function ProfileContent() {
               <p className="text-xs text-[#64748B]">Chưa có giới thiệu. Thêm vài dòng bên dưới để hồ sơ thêm cá tính.</p>
             )}
 
-            <div className="flex flex-col sm:flex-row sm:flex-wrap gap-x-6 gap-y-2 text-sm text-[#94A3B8] pt-1">
-              <span className="inline-flex items-center gap-2 min-w-0">
-                <Mail className="w-4 h-4 shrink-0" /> <span className="truncate">{data?.profile.email ?? user?.email}</span>
+            <div className="flex flex-col gap-x-6 gap-y-2 pt-1 text-sm text-[#94A3B8] sm:flex-row sm:flex-wrap">
+              <span className="inline-flex min-w-0 items-center gap-2">
+                <Mail className="w-4 h-4 shrink-0" aria-hidden />
+                <span className="truncate">{data?.profile.email ?? user?.email}</span>
               </span>
               {created && (
                 <span className="inline-flex items-center gap-2">
-                  <CalendarDays className="w-4 h-4 shrink-0" /> Tham gia {created}
+                  <CalendarDays className="w-4 h-4 shrink-0" aria-hidden /> Tham gia {created}
                 </span>
               )}
               {primaryNiche && (
                 <span className="inline-flex items-center gap-2">
-                  <Tags className="w-4 h-4 shrink-0" /> {saved.niches.map((n) => NICHES.find((x) => x.value === n)?.label).filter(Boolean).join(' · ')}
+                  <Tags className="w-4 h-4 shrink-0" aria-hidden />{' '}
+                  {saved.niches
+                    .map((n) => NICHES.find((x) => x.value === n)?.label)
+                    .filter(Boolean)
+                    .join(' · ')}
                 </span>
               )}
             </div>
@@ -299,29 +317,26 @@ function ProfileContent() {
         </div>
 
         {/* Mức hoàn thiện hồ sơ */}
-        <div className="rounded-2xl border border-[#26324D] bg-[#0B1220]/50 p-5 space-y-4">
+        <div className="space-y-4 rounded-2xl border border-[#26324D] bg-[#0B1220]/50 p-5">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-[#CBD5E1] uppercase tracking-wider">Hoàn thiện hồ sơ</span>
+            <span className="text-xs font-semibold uppercase tracking-wider text-[#CBD5E1]">Hoàn thiện hồ sơ</span>
             <span className="text-sm font-bold tabular-nums text-[#FF9F1C]">{data ? `${completePercent}%` : '—'}</span>
           </div>
           <div
-            className="h-2 rounded-full bg-[#1A2540] overflow-hidden"
+            className="h-2 overflow-hidden rounded-full bg-[#1A2540]"
             role="progressbar"
             aria-valuenow={completePercent}
             aria-valuemin={0}
             aria-valuemax={100}
             aria-label="Mức hoàn thiện hồ sơ"
           >
-            <div
-              className="h-full rounded-full bg-[#FF9F1C] transition-all duration-500"
-              style={{ width: `${completePercent}%` }}
-            />
+            <div className="h-full rounded-full bg-[#FF9F1C] transition-[width] duration-500" style={{ width: `${completePercent}%` }} />
           </div>
           <ul className="space-y-2 text-xs">
             {completeness.map((item) => (
               <li key={item.label} className={`flex items-center gap-2 ${item.done ? 'text-[#CBD5E1]' : 'text-[#64748B]'}`}>
                 <span
-                  className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 ${
+                  className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full ${
                     item.done ? 'bg-[#34D399]/15 text-[#34D399]' : 'bg-[#1A2540] text-[#64748B]'
                   }`}
                 >
@@ -338,35 +353,43 @@ function ProfileContent() {
       <PlanOverview breakdown={data?.breakdown ?? null} />
 
       {/* Thống kê */}
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {stats.map(({ label, value, icon: Icon, tone }) => (
+      <section aria-label="Thống kê" className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {stats.map(({ label, value, icon: Icon, tone, spin }) => (
           <div key={label} className="glass rounded-2xl p-5">
             <div className="flex items-center justify-between">
-              <span className="text-xs text-[#94A3B8] font-medium">{label}</span>
-              <Icon className={`w-4 h-4 ${tone} ${label === 'Đang xử lý' && data?.stats.active ? 'animate-spin' : ''}`} />
+              <span className="text-xs font-medium text-[#94A3B8]">{label}</span>
+              <Icon className={`w-4 h-4 ${tone} ${spin ? 'animate-spin' : ''}`} aria-hidden />
             </div>
-            <div className="mt-3 text-2xl sm:text-3xl font-bold tabular-nums">{value}</div>
+            <div className="mt-3 text-2xl font-bold tabular-nums sm:text-3xl">{value}</div>
           </div>
         ))}
       </section>
 
-      <div className="grid lg:grid-cols-3 gap-6 items-start">
+      <div className="grid items-start gap-6 lg:grid-cols-3">
         {/* Chỉnh sửa hồ sơ cá nhân */}
-        <section id="chinh-sua" className="glass rounded-3xl p-6 lg:col-span-2 scroll-mt-24">
+        <section id="chinh-sua" aria-labelledby="thong-tin-title" className={`${SECTION_CLASS} scroll-mt-24 lg:col-span-2`}>
           <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#FF9F1C]/10 text-[#FF9F1C] flex items-center justify-center shrink-0">
-              <Pencil className="w-5 h-5" />
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FF9F1C]/10 text-[#FF9F1C]">
+              <Pencil className="w-5 h-5" aria-hidden />
             </div>
             <div>
-              <h2 className="text-lg font-bold">Thông tin cá nhân</h2>
-              <p className="text-xs text-[#94A3B8] mt-0.5">Tên, giới thiệu và phong cách hiển thị trên hồ sơ của bạn.</p>
+              <h2 id="thong-tin-title" className="text-lg font-bold">
+                Thông tin cá nhân
+              </h2>
+              <p className="mt-0.5 text-xs text-[#94A3B8]">Tên, giới thiệu và phong cách hiển thị trên hồ sơ của bạn.</p>
             </div>
           </div>
 
-          <form onSubmit={save} className="mt-6 space-y-6">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void saveProfile();
+            }}
+            className="mt-6 space-y-6"
+          >
             {/* Tên hiển thị */}
             <div className="space-y-1.5">
-              <label htmlFor="display-name" className="block text-xs font-semibold text-[#CBD5E1] uppercase tracking-wider">
+              <label htmlFor="display-name" className="block text-xs font-semibold uppercase tracking-wider text-[#CBD5E1]">
                 Tên hiển thị
               </label>
               <input
@@ -375,15 +398,16 @@ function ProfileContent() {
                 onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))}
                 maxLength={60}
                 disabled={!data}
+                autoComplete="name"
                 placeholder="Nhập tên của bạn"
-                className="w-full bg-[#0B1220] border border-[#26324D] rounded-xl px-4 py-3 text-sm text-[#F8FAFC] placeholder-[#64748B] focus:border-[#FF9F1C] focus:ring-1 focus:ring-[#FF9F1C] outline-none transition-colors disabled:opacity-50"
+                className="w-full rounded-xl border border-[#26324D] bg-[#0B1220] px-4 py-3 text-sm text-[#F8FAFC] placeholder-[#64748B] outline-none transition-colors focus:border-[#FF9F1C] focus:ring-1 focus:ring-[#FF9F1C] disabled:opacity-50"
               />
             </div>
 
             {/* Giới thiệu */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <label htmlFor="bio" className="block text-xs font-semibold text-[#CBD5E1] uppercase tracking-wider">
+                <label htmlFor="bio" className="block text-xs font-semibold uppercase tracking-wider text-[#CBD5E1]">
                   Giới thiệu ngắn
                 </label>
                 <span className={`text-[11px] tabular-nums ${draft.bio.length >= MAX_BIO_LENGTH ? 'text-[#FBBF24]' : 'text-[#64748B]'}`}>
@@ -397,14 +421,14 @@ function ProfileContent() {
                 disabled={!data}
                 rows={3}
                 placeholder="Bạn làm nội dung về gì? Ví dụ: Review đồ gia dụng cho gia đình trẻ."
-                className="w-full resize-none bg-[#0B1220] border border-[#26324D] rounded-xl px-4 py-3 text-sm text-[#F8FAFC] placeholder-[#64748B] focus:border-[#FF9F1C] focus:ring-1 focus:ring-[#FF9F1C] outline-none transition-colors disabled:opacity-50"
+                className="w-full resize-none rounded-xl border border-[#26324D] bg-[#0B1220] px-4 py-3 text-sm text-[#F8FAFC] placeholder-[#64748B] outline-none transition-colors focus:border-[#FF9F1C] focus:ring-1 focus:ring-[#FF9F1C] disabled:opacity-50"
               />
             </div>
 
             {/* Lĩnh vực */}
             <fieldset className="space-y-2.5" disabled={!data}>
-              <legend className="flex items-center justify-between w-full mb-2.5">
-                <span className="text-xs font-semibold text-[#CBD5E1] uppercase tracking-wider">Lĩnh vực sáng tạo</span>
+              <legend className="mb-2.5 flex w-full items-center justify-between">
+                <span className="text-xs font-semibold uppercase tracking-wider text-[#CBD5E1]">Lĩnh vực sáng tạo</span>
                 <span className="text-[11px] text-[#64748B]">
                   Đã chọn {draft.niches.length}/{MAX_NICHES}
                 </span>
@@ -420,7 +444,7 @@ function ProfileContent() {
                       aria-pressed={selected}
                       disabled={blocked}
                       onClick={() => toggleNiche(niche.value)}
-                      className={`px-3.5 py-2 rounded-full border text-xs font-semibold transition-all disabled:opacity-40 disabled:cursor-not-allowed ${
+                      className={`rounded-full border px-3.5 py-2 text-xs font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-40 ${
                         selected
                           ? 'border-[#FF9F1C] bg-[#FF9F1C]/15 text-[#FF9F1C]'
                           : 'border-[#26324D] bg-[#0B1220]/50 text-[#94A3B8] hover:border-[#3a4b73] hover:text-[#CBD5E1]'
@@ -435,9 +459,9 @@ function ProfileContent() {
 
             {/* Màu avatar */}
             <fieldset className="space-y-2.5" disabled={!data}>
-              <legend className="flex items-center gap-2 w-full mb-2.5">
-                <Palette className="w-3.5 h-3.5 text-[#94A3B8]" />
-                <span className="text-xs font-semibold text-[#CBD5E1] uppercase tracking-wider">Màu avatar</span>
+              <legend className="mb-2.5 flex w-full items-center gap-2">
+                <Palette className="w-3.5 h-3.5 text-[#94A3B8]" aria-hidden />
+                <span className="text-xs font-semibold uppercase tracking-wider text-[#CBD5E1]">Màu avatar</span>
               </legend>
               <div className="flex flex-wrap items-center gap-3">
                 {AVATAR_COLORS.map((c) => {
@@ -450,82 +474,70 @@ function ProfileContent() {
                       aria-label={c.label}
                       title={c.label}
                       onClick={() => setDraft((d) => ({ ...d, avatarColor: c.value }))}
-                      className={`w-9 h-9 rounded-full transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-[#FF9F1C] outline-none ${
-                        selected ? 'ring-2 ring-offset-2 ring-offset-[#121B2E] ring-[#F8FAFC]' : ''
+                      className={`h-9 w-9 rounded-full outline-none transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-[#FF9F1C] ${
+                        selected ? 'ring-2 ring-[#F8FAFC] ring-offset-2 ring-offset-[#121B2E]' : ''
                       }`}
                       style={{ background: `linear-gradient(135deg, ${c.from}, ${c.to})` }}
                     />
                   );
                 })}
-                <span className="text-xs text-[#64748B] ml-1">{color.label}</span>
+                <span className="ml-1 text-xs text-[#64748B]">{AVATAR_COLORS.find((c) => c.value === draft.avatarColor)?.label}</span>
               </div>
             </fieldset>
 
             {/* Email (chỉ đọc) */}
             <div className="space-y-1.5">
-              <span className="block text-xs font-semibold text-[#CBD5E1] uppercase tracking-wider">Email đăng nhập</span>
-              <div className="w-full bg-[#0B1220]/60 border border-[#1A2540] rounded-xl px-4 py-3 text-sm text-[#94A3B8] truncate">
+              <span className="block text-xs font-semibold uppercase tracking-wider text-[#CBD5E1]">Email đăng nhập</span>
+              <div className="w-full truncate rounded-xl border border-[#1A2540] bg-[#0B1220]/60 px-4 py-3 text-sm text-[#94A3B8]">
                 {data?.profile.email ?? user?.email ?? ''}
               </div>
               <p className="text-[11px] text-[#64748B]">Email là định danh đăng nhập nên không thể đổi tại đây.</p>
             </div>
 
-            <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 pt-2 border-t border-[#26324D]">
-              <div aria-live="polite" className="min-h-[1.25rem]">
-                {notice && (
-                  <span
-                    role="status"
-                    className={`inline-flex items-center gap-1.5 text-xs ${notice.type === 'success' ? 'text-[#34D399]' : 'text-[#F87171]'}`}
-                  >
-                    {notice.type === 'success' ? <CheckCircle2 className="w-4 h-4" /> : <AlertCircle className="w-4 h-4" />}
-                    {notice.text}
-                  </span>
-                )}
-                {!notice && dirty && <span className="text-xs text-[#FBBF24]">Bạn có thay đổi chưa lưu.</span>}
-              </div>
-              <div className="flex gap-2 justify-end">
-                {dirty && (
-                  <button type="button" onClick={() => setDraft(saved)} className="btn-secondary btn-sm">
-                    Hoàn tác
-                  </button>
-                )}
-                <button type="submit" disabled={saving || !data || !dirty} className="btn-primary btn-sm">
-                  {saving ? 'Đang lưu...' : 'Lưu thay đổi'}
-                </button>
-              </div>
+            <div className="flex items-center justify-between gap-3 border-t border-[#26324D] pt-4">
+              <InlineNotice notice={notice} />
+              {!notice && dirty && <span className="hidden text-xs text-[#FBBF24] sm:inline">Thay đổi chưa lưu</span>}
             </div>
           </form>
         </section>
 
-        <div className="space-y-6">
+        <aside className="space-y-6 lg:sticky lg:top-20 lg:self-start">
           {/* Gợi ý theo lĩnh vực */}
-          <section className="glass rounded-3xl p-6 space-y-3">
+          <section aria-labelledby="goi-y-title" className={`${SECTION_CLASS} space-y-3 p-6`}>
             <div className="flex items-center gap-2">
-              <Lightbulb className="w-4 h-4 text-[#FBBF24]" />
-              <h2 className="text-base font-bold">Gợi ý cho bạn</h2>
+              <Lightbulb className="w-4 h-4 text-[#FBBF24]" aria-hidden />
+              <h2 id="goi-y-title" className="text-base font-bold">
+                Gợi ý cho bạn
+              </h2>
             </div>
             {primaryNiche ? (
               <>
-                <p className="text-sm text-[#CBD5E1] leading-relaxed">{primaryNiche.tip}</p>
+                <p className="text-sm leading-relaxed text-[#CBD5E1]">{primaryNiche.tip}</p>
                 <p className="text-[11px] text-[#64748B]">Dựa trên lĩnh vực {primaryNiche.label}.</p>
               </>
             ) : (
-              <p className="text-sm text-[#94A3B8] leading-relaxed">
+              <p className="text-sm leading-relaxed text-[#94A3B8]">
                 Chọn lĩnh vực sáng tạo để nhận gợi ý phù hợp với nội dung của bạn.{' '}
-                <a href="#chinh-sua" className="text-[#FF9F1C] hover:underline">Chọn ngay</a>
+                <a href="#chinh-sua" className="text-[#FF9F1C] hover:underline">
+                  Chọn ngay
+                </a>
               </p>
             )}
           </section>
 
-          {/* Cài đặt mặc định */}
-          <section className="glass rounded-3xl p-6 space-y-3">
+          {/* Cài đặt mặc định (chỉ xem, sửa ở trang Cài đặt) */}
+          <section aria-labelledby="mac-dinh-tom-tat" className={`${SECTION_CLASS} space-y-3 p-6`}>
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold">Mặc định khi tạo video</h2>
-              <Link href="/settings" className="text-xs text-[#FF9F1C] hover:underline">Sửa</Link>
+              <h2 id="mac-dinh-tom-tat" className="text-base font-bold">
+                Mặc định khi tạo video
+              </h2>
+              <Link href="/settings" className="text-xs text-[#FF9F1C] hover:underline">
+                Sửa
+              </Link>
             </div>
             <dl className="grid grid-cols-2 gap-3 text-xs">
               <div className="rounded-xl border border-[#26324D] bg-[#0B1220]/50 p-3">
-                <dt className="text-[#94A3B8]">Tỷ lệ khung hình</dt>
+                <dt className="text-[#94A3B8]">Tỷ lệ</dt>
                 <dd className="mt-1 text-sm font-semibold">
                   {data ? RATIO_LABEL[data.resolvedSettings.defaultRatio] ?? data.resolvedSettings.defaultRatio : '—'}
                 </dd>
@@ -538,29 +550,31 @@ function ProfileContent() {
           </section>
 
           {/* Lối tắt */}
-          <section className="glass rounded-3xl p-6 space-y-3">
-            <h2 className="text-base font-bold mb-1">Bắt đầu nhanh</h2>
+          <section aria-labelledby="loi-tat-title" className={`${SECTION_CLASS} space-y-2 p-6`}>
+            <h2 id="loi-tat-title" className="mb-2 text-base font-bold">
+              Bắt đầu nhanh
+            </h2>
             <QuickLink href="/create" icon={Sparkles} title="Tạo video mới" desc="Chọn dịch vụ và bắt đầu" />
-            <QuickLink href="/dashboard" icon={LayoutDashboard} title="Bảng điều khiển" desc="Theo dõi tác vụ đang chạy" />
+            <QuickLink href="/dashboard" icon={LayoutDashboard} title="Tác vụ của tôi" desc="Theo dõi tác vụ đang chạy" />
             <QuickLink href="/pricing" icon={Coins} title="Nạp thêm token" desc="Gói nạp và gói thành viên" />
             <QuickLink href="/products" icon={Film} title="Sản phẩm & động cơ" desc="So sánh các động cơ tạo video" />
             <QuickLink href="/settings" icon={Settings} title="Cài đặt" desc="Mặc định video và bảo mật" />
           </section>
-        </div>
+        </aside>
       </div>
 
       {/* Hoạt động gần đây */}
-      <section className="glass rounded-3xl p-6 sm:p-8 space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <section aria-labelledby="hoat-dong-title" className={`${SECTION_CLASS} space-y-5 sm:p-8`}>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#60A5FA]/10 text-[#60A5FA] flex items-center justify-center shrink-0">
-              <History className="w-5 h-5" />
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#60A5FA]/10 text-[#60A5FA]">
+              <History className="w-5 h-5" aria-hidden />
             </div>
             <div>
-              <h2 className="text-lg font-bold">Hoạt động gần đây</h2>
-              <p className="text-xs text-[#94A3B8] mt-0.5">
-                {data ? `${data.stats.total} tác vụ đã tạo` : 'Đang tải...'}
-              </p>
+              <h2 id="hoat-dong-title" className="text-lg font-bold">
+                Hoạt động gần đây
+              </h2>
+              <p className="mt-0.5 text-xs text-[#94A3B8]">{data ? `${data.stats.total} tác vụ đã tạo` : 'Đang tải...'}</p>
             </div>
           </div>
           <Link href="/dashboard" className="btn-secondary btn-sm self-start sm:self-center">
@@ -569,13 +583,13 @@ function ProfileContent() {
         </div>
 
         {!data ? (
-          <div className="space-y-3">
+          <div className="space-y-3" aria-hidden>
             {[0, 1, 2].map((i) => (
               <div key={i} className="h-14 rounded-2xl bg-[#1A2540]/60 animate-pulse" />
             ))}
           </div>
         ) : data.recent.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-[#26324D] p-8 text-center space-y-3">
+          <div className="space-y-3 rounded-2xl border border-dashed border-[#26324D] p-8 text-center">
             <p className="text-sm text-[#94A3B8]">Bạn chưa tạo tác vụ nào. Video đầu tiên sẽ xuất hiện ở đây.</p>
             <Link href="/create" className="btn-primary btn-sm inline-flex">
               <Sparkles className="w-4 h-4" /> Tạo video đầu tiên
@@ -589,11 +603,11 @@ function ProfileContent() {
                 <li key={job.id}>
                   <Link
                     href={`/jobs/${job.id}`}
-                    className="flex items-center gap-4 py-3.5 px-2 -mx-2 rounded-xl hover:bg-[#1A2540]/50 transition-colors"
+                    className="-mx-2 flex items-center gap-4 rounded-xl px-2 py-3.5 transition-colors hover:bg-[#1A2540]/50"
                   >
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm truncate">{job.prompt || 'Tác vụ không có câu lệnh'}</p>
-                      <p className="text-[11px] text-[#64748B] mt-0.5">
+                      <p className="truncate text-sm">{job.prompt || 'Tác vụ không có câu lệnh'}</p>
+                      <p className="mt-0.5 text-[11px] text-[#64748B]">
                         {new Date(job.created_at).toLocaleString('vi-VN', {
                           day: '2-digit',
                           month: '2-digit',
@@ -604,7 +618,7 @@ function ProfileContent() {
                         {job.credit_cost} token
                       </p>
                     </div>
-                    <span className={`text-[11px] font-semibold px-2.5 py-1 rounded-full whitespace-nowrap ${status.tone}`}>
+                    <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold ${status.tone}`}>
                       {status.label}
                     </span>
                   </Link>
@@ -617,39 +631,25 @@ function ProfileContent() {
 
       {/* Biến động token */}
       <TokenLedger entries={data ? data.ledger : null} />
+
+      <SaveBar dirty={dirty} saving={saving} onSave={() => void saveProfile()} onDiscard={discard} />
     </div>
   );
 }
 
 /** Avatar với màu gradient người dùng chọn. Dùng inline style để tránh class Tailwind động bị bỏ sót. */
-function ProfileAvatar({
-  name,
-  colorValue,
-  size,
-}: {
-  name: string;
-  colorValue: AvatarColor;
-  size: 'lg' | 'xl';
-}) {
+function ProfileAvatar({ name, colorValue, size }: { name: string; colorValue: AvatarColor; size: 'lg' | 'xl' }) {
   const c = AVATAR_COLORS.find((x) => x.value === colorValue) ?? AVATAR_COLORS[0];
-  const sizeClass = size === 'xl' ? 'w-24 h-24 text-3xl' : 'w-14 h-14 text-lg';
+  const sizeClass = size === 'xl' ? 'h-24 w-24 text-3xl' : 'h-14 w-14 text-lg';
   return (
     <div
       aria-hidden="true"
-      className={`${sizeClass} shrink-0 rounded-full text-[#0B1220] font-bold flex items-center justify-center shadow-lg`}
+      className={`${sizeClass} flex shrink-0 items-center justify-center rounded-full font-bold text-[#0B1220] shadow-lg`}
       style={{ background: `linear-gradient(135deg, ${c.from}, ${c.to})`, boxShadow: `0 10px 30px -10px ${c.from}` }}
     >
       {initialsOf(name)}
     </div>
   );
-}
-
-function initialsOf(name: string) {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return '?';
-  const first = parts[0][0] ?? '';
-  const last = parts.length > 1 ? parts[parts.length - 1][0] ?? '' : '';
-  return (first + last).toUpperCase();
 }
 
 function greetingFor(hour: number) {
@@ -667,21 +667,21 @@ function QuickLink({
   desc,
 }: {
   href: string;
-  icon: React.ComponentType<{ className?: string }>;
+  icon: LucideIcon;
   title: string;
   desc: string;
 }) {
   return (
     <Link
       href={href}
-      className="flex items-center gap-3 p-3 rounded-2xl border border-[#26324D] bg-[#0B1220]/50 hover:border-[#FF9F1C]/50 hover:bg-[#1A2540]/60 transition-colors group"
+      className="group flex items-center gap-3 rounded-2xl border border-[#26324D] bg-[#0B1220]/50 p-3 transition-colors hover:border-[#FF9F1C]/50 hover:bg-[#1A2540]/60"
     >
-      <div className="w-9 h-9 rounded-xl bg-[#121B2E] border border-[#26324D] text-[#FF9F1C] flex items-center justify-center shrink-0">
-        <Icon className="w-4 h-4" />
+      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#26324D] bg-[#121B2E] text-[#FF9F1C]">
+        <Icon className="w-4 h-4" aria-hidden />
       </div>
       <div className="min-w-0 flex-1">
         <div className="text-sm font-semibold">{title}</div>
-        <div className="text-xs text-[#94A3B8] truncate">{desc}</div>
+        <div className="truncate text-xs text-[#94A3B8]">{desc}</div>
       </div>
     </Link>
   );

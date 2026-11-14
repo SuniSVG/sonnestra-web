@@ -25,6 +25,7 @@ import {
 import { BRAND } from '@/config/brand';
 import { useSession } from '@/hooks/use-session';
 import AuthMenu from '@/components/AuthMenu';
+import ChodevBadge from '@/components/ChodevBadge';
 import TokenMeter from '@/components/tokens/TokenMeter';
 import { InShellContext } from '@/components/shell/InShell';
 import { isTokenBreakdown, type TokenBreakdown } from '@/lib/tokens/types';
@@ -207,6 +208,13 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 {BRAND.name}
               </Link>
             </div>
+
+            {/* Đã đăng nhập: huy hiệu Chợ Dev ở giữa thanh trên (màn hình đủ rộng) */}
+            {user && (
+              <div className="hidden min-w-0 flex-1 justify-center xl:flex">
+                <ChodevBadge />
+              </div>
+            )}
 
             <div className="ml-auto flex items-center gap-2">
               {user && tokens && (

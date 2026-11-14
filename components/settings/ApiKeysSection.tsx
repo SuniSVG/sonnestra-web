@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { AlertCircle, CheckCircle2, Copy, KeyRound, Trash2, TriangleAlert } from 'lucide-react';
+import { AlertCircle, CheckCircle2, ChevronDown, Copy, TriangleAlert } from 'lucide-react';
+import SettingsRow, { SettingsItem, SettingsList } from '@/components/settings/SettingsRow';
 
 interface ApiKeyItem {
   id: string;
@@ -17,7 +18,7 @@ interface Notice {
 }
 
 const ENDPOINTS: Array<{ method: string; path: string; note: string }> = [
-  { method: 'GET', path: '/api/v1/me', note: 'Số dư credit' },
+  { method: 'GET', path: '/api/v1/me', note: 'Số dư token' },
   { method: 'GET', path: '/api/v1/tokens', note: 'Tổng hợp token' },
   { method: 'GET', path: '/api/v1/jobs', note: 'Danh sách tác vụ (limit, status)' },
   { method: 'POST', path: '/api/v1/jobs', note: 'Tạo tác vụ mới' },
@@ -127,41 +128,37 @@ export default function ApiKeysSection() {
   const exampleCurl = `curl ${origin}/api/v1/me \\\n  -H "Authorization: Bearer ${newKey?.key ?? '<KHÓA_CỦA_BẠN>'}"`;
 
   return (
-    <section className="glass rounded-3xl p-6 sm:p-8 space-y-6">
-      <header className="flex items-start gap-3">
-        <div className="w-10 h-10 rounded-xl bg-[#60A5FA]/10 text-[#60A5FA] flex items-center justify-center shrink-0">
-          <KeyRound className="w-5 h-5" />
-        </div>
-        <div>
-          <h2 className="text-lg font-bold">API key</h2>
-          <p className="text-xs text-[#94A3B8] mt-0.5">
-            Dùng khóa để gọi API từ script hoặc ứng dụng khác. Tối đa {max} khóa đang dùng.
-          </p>
-        </div>
-      </header>
-
+    <SettingsRow
+      id="api"
+      title="API key"
+      desc={`Dùng khóa để gọi API từ script hoặc ứng dụng khác. Tối đa ${max} khóa đang dùng.`}
+    >
       {newKey && (
-        <div className="rounded-2xl border border-[#FBBF24]/40 bg-[#FBBF24]/5 p-4 space-y-3">
-          <div className="flex items-start gap-2 text-sm text-[#FBBF24] font-semibold">
-            <TriangleAlert className="w-4 h-4 shrink-0 mt-0.5" />
+        <div className="space-y-3 rounded-xl border border-[#FBBF24]/30 bg-[#FBBF24]/[0.04] p-4">
+          <div className="flex items-start gap-2 text-sm font-medium text-[#FBBF24]">
+            <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" />
             Sao chép khóa &ldquo;{newKey.name}&rdquo; ngay bây giờ. Khóa chỉ hiện một lần và không thể xem lại.
           </div>
-          <div className="flex flex-col sm:flex-row gap-2">
-            <code className="flex-1 min-w-0 break-all rounded-xl bg-[#0B1220] border border-[#26324D] px-3 py-2 text-xs font-mono text-[#F8FAFC]">
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <code className="min-w-0 flex-1 break-all rounded-lg border border-[#1E293B] bg-[#070C16] px-3 py-2 font-mono text-xs text-[#F8FAFC]">
               {newKey.key}
             </code>
             <button type="button" onClick={() => copy(newKey.key, 'key')} className="btn-primary btn-sm shrink-0">
-              {copied === 'key' ? <CheckCircle2 className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+              {copied === 'key' ? <CheckCircle2 className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
               {copied === 'key' ? 'Đã sao chép' : 'Sao chép khóa'}
             </button>
           </div>
-          <button type="button" onClick={() => setNewKey(null)} className="text-xs text-[#94A3B8] hover:text-[#F8FAFC] underline underline-offset-2">
+          <button
+            type="button"
+            onClick={() => setNewKey(null)}
+            className="text-xs text-[#94A3B8] underline underline-offset-2 hover:text-[#F8FAFC]"
+          >
             Tôi đã lưu khóa, ẩn đi
           </button>
         </div>
       )}
 
-      <form onSubmit={create} className="flex flex-col sm:flex-row gap-2">
+      <form onSubmit={create} className="flex flex-col gap-2 sm:flex-row">
         <input
           type="text"
           value={name}
@@ -170,7 +167,7 @@ export default function ApiKeysSection() {
           placeholder="Tên khóa, ví dụ: Script đăng bài"
           aria-label="Tên API key"
           disabled={creating || atLimit}
-          className="flex-1 rounded-xl border border-[#26324D] bg-[#0B1220]/50 px-3 py-2 text-sm placeholder:text-[#64748B] focus:outline-none focus:border-[#60A5FA]"
+          className="min-w-0 flex-1 rounded-lg border border-[#1E293B] bg-[#070C16] px-3 py-2 text-sm placeholder:text-[#475569] outline-none transition-colors focus:border-[#60A5FA] disabled:opacity-50"
         />
         <button type="submit" disabled={creating || atLimit} className="btn-primary btn-sm shrink-0">
           {creating ? 'Đang tạo...' : 'Tạo khóa mới'}
@@ -180,58 +177,62 @@ export default function ApiKeysSection() {
         <p className="text-xs text-[#FBBF24]">Đã đạt giới hạn {max} khóa. Thu hồi bớt khóa cũ để tạo khóa mới.</p>
       )}
 
-      <div aria-live="polite" className="min-h-[1.25rem]">
+      <div role="status" aria-live="polite" className="min-h-[1.25rem]">
         {notice && (
           <span className={`inline-flex items-center gap-1.5 text-xs ${notice.type === 'success' ? 'text-[#34D399]' : 'text-[#F87171]'}`}>
-            {notice.type === 'success' ? <CheckCircle2 className="w-4 h-4" /> : <AlertCircle className="w-4 h-4" />}
+            {notice.type === 'success' ? <CheckCircle2 className="h-4 w-4" /> : <AlertCircle className="h-4 w-4" />}
             {notice.text}
           </span>
         )}
       </div>
 
-      <div className="space-y-2">
-        {loading && <p className="text-xs text-[#64748B]">Đang tải danh sách...</p>}
-        {!loading && keys.length === 0 && (
-          <p className="text-sm text-[#94A3B8] rounded-2xl border border-dashed border-[#26324D] p-4 text-center">
-            Chưa có API key nào.
-          </p>
-        )}
-        {keys.map((item) => (
-          <div key={item.id} className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-2xl border border-[#26324D] bg-[#0B1220]/50 p-4">
-            <div className="min-w-0">
-              <div className="text-sm font-semibold truncate">{item.name}</div>
-              <div className="text-xs text-[#94A3B8] mt-0.5 font-mono">{item.key_prefix}...</div>
-              <div className="text-[11px] text-[#64748B] mt-1">
-                Tạo: {formatTime(item.created_at)} · Dùng gần nhất: {formatTime(item.last_used_at)}
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => revoke(item)}
-              disabled={revokingId === item.id}
-              className="btn-danger btn-sm shrink-0"
-            >
-              <Trash2 className="w-4 h-4" />
-              {revokingId === item.id ? 'Đang thu hồi...' : 'Thu hồi'}
-            </button>
-          </div>
-        ))}
-      </div>
+      {loading && <p className="text-xs text-[#64748B]">Đang tải danh sách...</p>}
+      {!loading && keys.length === 0 && (
+        <p className="rounded-xl border border-dashed border-[#1E293B] px-4 py-6 text-center text-sm text-[#64748B]">
+          Chưa có API key nào.
+        </p>
+      )}
+      {keys.length > 0 && (
+        <SettingsList>
+          {keys.map((item) => (
+            <SettingsItem
+              key={item.id}
+              label={item.name}
+              desc={`${item.key_prefix}...  ·  Tạo ${formatTime(item.created_at)}  ·  Dùng gần nhất ${formatTime(item.last_used_at)}`}
+              action={
+                <button
+                  type="button"
+                  onClick={() => revoke(item)}
+                  disabled={revokingId === item.id}
+                  className="btn-danger btn-sm"
+                >
+                  {revokingId === item.id ? 'Đang thu hồi...' : 'Thu hồi'}
+                </button>
+              }
+            />
+          ))}
+        </SettingsList>
+      )}
 
-      <details className="rounded-2xl border border-[#26324D] bg-[#0B1220]/50 p-4 group">
-        <summary className="cursor-pointer text-sm font-semibold select-none">Cách dùng và danh sách endpoint</summary>
-        <div className="mt-4 space-y-4">
+      <details className="group rounded-xl border border-[#1E293B]">
+        <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-medium select-none">
+          Cách dùng và danh sách endpoint
+          <ChevronDown className="h-4 w-4 text-[#64748B] transition-transform group-open:rotate-180" />
+        </summary>
+        <div className="space-y-4 border-t border-[#1E293B] p-4">
           <div className="space-y-2">
             <p className="text-xs text-[#94A3B8]">Mọi yêu cầu gửi kèm header Authorization:</p>
             <div className="relative">
-              <pre className="overflow-x-auto rounded-xl bg-[#0B1220] border border-[#26324D] p-3 pr-12 text-xs font-mono text-[#CBD5E1]">{exampleCurl}</pre>
+              <pre className="overflow-x-auto rounded-lg border border-[#1E293B] bg-[#070C16] p-3 pr-12 font-mono text-xs text-[#CBD5E1]">
+                {exampleCurl}
+              </pre>
               <button
                 type="button"
                 onClick={() => copy(exampleCurl, 'example')}
                 aria-label="Sao chép ví dụ"
-                className="absolute top-2 right-2 p-1.5 rounded-lg text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-[#1A2540]"
+                className="absolute right-2 top-2 rounded-md p-1.5 text-[#94A3B8] hover:bg-[#1A2540] hover:text-[#F8FAFC]"
               >
-                {copied === 'example' ? <CheckCircle2 className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                {copied === 'example' ? <CheckCircle2 className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
               </button>
             </div>
           </div>
@@ -239,7 +240,7 @@ export default function ApiKeysSection() {
             {ENDPOINTS.map((ep) => (
               <li key={`${ep.method} ${ep.path}`} className="flex flex-wrap gap-x-2">
                 <span className={`font-mono font-semibold ${ep.method === 'POST' ? 'text-[#FBBF24]' : 'text-[#34D399]'}`}>{ep.method}</span>
-                <span className="font-mono text-[#CBD5E1] break-all">{ep.path}</span>
+                <span className="break-all font-mono text-[#CBD5E1]">{ep.path}</span>
                 <span className="text-[#64748B]">{ep.note}</span>
               </li>
             ))}
@@ -249,6 +250,6 @@ export default function ApiKeysSection() {
           </p>
         </div>
       </details>
-    </section>
+    </SettingsRow>
   );
 }

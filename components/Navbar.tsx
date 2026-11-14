@@ -7,6 +7,7 @@ import { usePathname } from 'next/navigation';
 import { Sparkles, Menu, X } from 'lucide-react';
 import { BRAND } from '@/config/brand';
 import AuthMenu from '@/components/AuthMenu';
+import ChodevBadge from '@/components/ChodevBadge';
 import { useSession } from '@/hooks/use-session';
 import { CREDITS_EVENT } from '@/lib/credits-events';
 import TokenMeter from '@/components/tokens/TokenMeter';
@@ -172,6 +173,13 @@ export default function Navbar({ currentCredits }: NavbarProps = {}) {
             );
           })}
         </nav>
+
+        {/* Chưa đăng nhập: huy hiệu Chợ Dev nằm giữa menu và nút đăng nhập */}
+        {!loading && !user && (
+          <div className="hidden 2xl:flex flex-1 justify-center min-w-0">
+            <ChodevBadge />
+          </div>
+        )}
 
         <div className="hidden xl:flex items-center gap-2 2xl:gap-3 shrink-0">
           {meter}
