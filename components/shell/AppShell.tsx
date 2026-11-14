@@ -209,14 +209,13 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               </Link>
             </div>
 
-            {/* Đã đăng nhập: huy hiệu Chợ Dev ở giữa thanh trên (màn hình đủ rộng) */}
-            {user && (
-              <div className="hidden min-w-0 flex-1 justify-center xl:flex">
-                <ChodevBadge />
-              </div>
-            )}
-
             <div className="ml-auto flex items-center gap-2">
+              {/* Đã đăng nhập: huy hiệu Chợ Dev nằm sát bên trái phần token (màn hình đủ rộng) */}
+              {user && (
+                <div className="hidden xl:flex">
+                  <ChodevBadge />
+                </div>
+              )}
               {user && tokens && (
                 <TokenMeter balance={tokens.balance} plan={tokens.plan} permanent={tokens.permanent} />
               )}

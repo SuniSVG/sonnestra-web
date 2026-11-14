@@ -24,6 +24,8 @@ import {
   Zap,
   Monitor,
   Flame,
+  KeyRound,
+  ShieldCheck,
 } from 'lucide-react';
 
 type Duration = VideoDuration;
@@ -100,6 +102,56 @@ export default function ProductsPage() {
         <div className="aurora-bg absolute inset-0 pointer-events-none" aria-hidden />
         <div className="film-strip left" aria-hidden />
         <div className="film-strip right" aria-hidden />
+
+        {/* ===== SẢN PHẨM NỔI BẬT: DESKTOP APP ===== */}
+        <section className="relative max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 animate-fade-up" aria-labelledby="desktop-app-title">
+          <article className="relative overflow-hidden rounded-3xl border border-[#60A5FA]/30 bg-gradient-to-br from-[#1E3A8A]/40 via-[#0F172A]/95 to-[#0B1220] p-6 sm:p-8 shadow-2xl shadow-black/40">
+            <div className="grid gap-8 lg:grid-cols-[1fr_auto] lg:items-center">
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#60A5FA]/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#93C5FD]">
+                    <Monitor className="w-3.5 h-3.5" aria-hidden /> Sản phẩm mới
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FBBF24]/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#FBBF24]">
+                    Dành cho chuyên nghiệp
+                  </span>
+                </div>
+
+                <h2 id="desktop-app-title" className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#F8FAFC]">
+                  Sonnestra Desktop App
+                </h2>
+                <p className="max-w-2xl text-sm sm:text-base leading-relaxed text-[#CBD5E1]">
+                  Ứng dụng máy tính cho các tác vụ sản xuất hàng loạt, tự động hóa và tích hợp hệ thống, bao gồm node n8n.
+                  Ứng dụng này không dành cho nhu cầu tạo video cá nhân thông thường.
+                </p>
+
+                <ul className="space-y-2 text-sm text-[#CBD5E1]">
+                  <li className="flex items-start gap-2">
+                    <ShieldCheck className="mt-0.5 w-4 h-4 shrink-0 text-[#34D399]" aria-hidden />
+                    Chỉ dùng API chính thức của Sonnestra. Các công cụ kết nối không chính thức không được hỗ trợ.
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <KeyRound className="mt-0.5 w-4 h-4 shrink-0 text-[#FBBF24]" aria-hidden />
+                    Cần API key cấp từ tài khoản của bạn. Không chia sẻ key cho người khác và thu hồi ngay nếu key bị lộ.
+                  </li>
+                </ul>
+              </div>
+
+              <div className="flex flex-col gap-3 sm:flex-row lg:flex-col">
+                {/* Route handler, dùng thẻ a thường để trình duyệt chuyển hướng tới Google Drive */}
+                <a href="/download/desktop" className="btn-primary justify-center">
+                  <Monitor className="w-4 h-4" /> Tải Desktop App
+                </a>
+                <Link href="/settings#api" className="btn-secondary justify-center">
+                  <KeyRound className="w-4 h-4" /> Lấy API key
+                </Link>
+                <Link href="/contact" className="btn-secondary justify-center">
+                  Liên hệ tư vấn <ArrowRight className="w-4 h-4" />
+                </Link>
+              </div>
+            </div>
+          </article>
+        </section>
 
         {/* ===== HERO ===== */}
         <section className="relative max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 pb-10 text-center animate-fade-up">
