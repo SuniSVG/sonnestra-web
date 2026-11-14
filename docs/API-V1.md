@@ -42,15 +42,25 @@ Authorization: Bearer snk_...
 
 | Method | Đường dẫn | Mô tả |
 |---|---|---|
-| GET | `/api/v1/me` | Số dư credit của tài khoản |
+| GET | `/api/v1/me` | Số dư credit, `max_concurrent` (số tác vụ chạy đồng thời tối đa theo gói) |
 | GET | `/api/v1/tokens` | Tổng hợp token (gói, hồi, nạp thêm) |
 | GET | `/api/v1/jobs?limit=20&status=done` | Danh sách tác vụ, mới nhất trước. `limit` tối đa 100 |
 | POST | `/api/v1/jobs` | Tạo tác vụ mới. Trả 201. Xem mục bên dưới |
 | GET | `/api/v1/jobs/{id}` | Chi tiết một tác vụ |
 | GET | `/api/v1/jobs/{id}/download` | 302 tới link có chữ ký (hết hạn 10 phút). Trả 409 nếu chưa xong |
 | POST | `/api/v1/jobs/{id}/cancel` | Hủy tác vụ đang xếp hàng, hoàn credit |
+| POST | `/api/v1/uploads/reference` | Tải ảnh tham chiếu (byte thô, PNG/JPEG/WebP, tối đa 4 MB). Trả 201 `{ path }` |
+| GET | `/api/v1/prompts` | Thư viện prompt mẫu đang bật. Trả `{ rows: [...] }` |
+| GET | `/api/v1/script-prompts` | Prompt kịch bản đang bật (`pkey`, `version`, `body`). Trả `{ rows: [...] }` |
 
-### Tạo tác vụ
+#### Hình dạng phản hồi chính
+
+- `GET /api/v1/me` trả `{ "data": { "user_id", "credit_balance", "max_concurrent" } }`.
+  `max_concurrent` là số tác vụ đang xếp hàng hoặc đang chạy tối đa cùng lúc theo gói (thường là 1, gói cao hơn là 2 hoặc 3).
+- `GET /api/v1/jobs` trả `{ "data": { "jobs": [ ... ], "limit": 20 } }`. Danh sách nằm trong trường `jobs`, không phải trực tiếp trong `data`.
+- `POST /api/v1/jobs` trả `{ "data": { "job", "credit_cost", "credit_balance" } }` (snake_case).
+
+## Tạo tác vụ
 
 `POST /api/v1/jobs` nhận cùng body với `POST /api/jobs` trên web. Các trường chính:
 
@@ -89,6 +99,13 @@ Phản hồi 201:
 
 Credit bị trừ ngay khi tạo. Tác vụ bị hủy khi đang xếp hàng sẽ được hoàn credit.
 Tạo tác vụ dùng chung giới hạn 5 yêu cầu/phút/tài khoản với web.
+
+Tác vụ đang xếp hàng hoặc đang chạy được tính vào giới hạn `max_concurrent` của gói. Nếu vượt, máy chủ trả 429 `MAX_CONCURRENT_EXCEEDED`. Client nên chờ rồi thử lại, hoặc đọc `max_concurrent` từ `/api/v1/me` và không gửi nhiều hơn số đó cùng lúc.
+
+### Khuyến nghị cho client
+- Đọc header `Retry-After` (số giây) khi nhận 429 và chờ đúng thời gian đó trước khi thử lại.
+- Khi poll `GET /api/v1/jobs/{id}`, dùng khoảng cách tối thiểu 5 giây giữa các lần. Một khóa chỉ có 60 yêu cầu/phút dùng chung cho mọi thao tác.
+- Không thử lại `POST /api/v1/jobs` khi gặp lỗi mạng. Yêu cầu có thể đã tới máy chủ và tạo job, nên thử lại sẽ trừ credit hai lần. Hãy kiểm tra danh sách `GET /api/v1/jobs` trước khi tạo lại.
 
 ### Định dạng phản hồi
 Thành công: `{ "data": { ... } }`
