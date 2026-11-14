@@ -1,6 +1,9 @@
+'use client';
+
 import React from 'react';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
+import { useT } from '@/components/i18n/LocaleProvider';
 
 export interface LegalTocItem {
   id: string;
@@ -23,6 +26,8 @@ export function LegalLayout({
   toc: LegalTocItem[];
   children: React.ReactNode;
 }) {
+  const t = useT();
+
   return (
     <div className="min-h-screen bg-[#0B1220] text-[#F8FAFC] flex flex-col">
       <Navbar />
@@ -33,17 +38,17 @@ export function LegalLayout({
             {badge}
           </span>
           <h1 className="text-3xl sm:text-4xl font-extrabold text-[#F8FAFC]">{title}</h1>
-          <p className="text-xs text-[#94A3B8]">Cập nhật lần cuối: {updated}</p>
+          <p className="text-xs text-[#94A3B8]">{t('legal.updated', { updated })}</p>
           <div className="text-sm leading-relaxed text-[#94A3B8] pt-2">{intro}</div>
         </header>
 
         <div className="grid lg:grid-cols-[220px_1fr] gap-8 items-start mt-10">
           <nav
-            aria-label="Mục lục"
+            aria-label={t('legal.toc')}
             className="lg:sticky lg:top-24 bg-[#121B2E]/60 border border-[#26324D] rounded-2xl p-4"
           >
             <p className="text-[11px] font-semibold uppercase tracking-wider text-[#CBD5E1] mb-3 hidden lg:block">
-              Mục lục
+              {t('legal.toc')}
             </p>
             <ul className="flex flex-wrap gap-2 lg:flex-col lg:gap-1 text-xs">
               {toc.map((item) => (
@@ -91,9 +96,11 @@ export function LegalSection({
 
 /** Ghi chú cho chủ sở hữu: thông tin pháp lý cần điền trước khi công bố. */
 export function OwnerNote({ children }: { children: React.ReactNode }) {
+  const t = useT();
   return (
     <p className="text-xs italic text-[#64748B] border-l-2 border-[#FF9F1C]/40 pl-3">
-      [Nội dung cần bổ sung bởi chủ sở hữu: {children}]
+      {t('legal.ownerNote')}
+      {children}]
     </p>
   );
 }

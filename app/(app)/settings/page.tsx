@@ -12,9 +12,11 @@ import SaveBar, {
   type Notice,
 } from '@/components/settings/SaveBar';
 import SettingsRow, { SettingsItem, SettingsList } from '@/components/settings/SettingsRow';
+import { useT } from '@/components/i18n/LocaleProvider';
 import { useSession } from '@/hooks/use-session';
 import { createSupabaseBrowserClient } from '@/lib/supabase/browser';
 import { resolveSettings, type UserSettings } from '@/lib/validations/profile';
+import type { MessageKey } from '@/lib/i18n/messages';
 import { AlertCircle, RotateCcw } from 'lucide-react';
 
 /** Chỉ hai tùy chọn này được lưu từ trang Cài đặt. Các khóa khác (bio, lĩnh vực, màu avatar) do trang Hồ sơ quản lý. */
@@ -22,22 +24,22 @@ type VideoDefaults = Pick<Required<UserSettings>, 'defaultRatio' | 'defaultResol
 type Ratio = VideoDefaults['defaultRatio'];
 type Resolution = VideoDefaults['defaultResolution'];
 
-const RATIO_OPTIONS: Array<{ value: Ratio; label: string; hint: string; glyph: string }> = [
-  { value: '9:16', label: 'Dọc 9:16', hint: 'TikTok, Reels, Shorts', glyph: 'h-5 w-3' },
-  { value: '16:9', label: 'Ngang 16:9', hint: 'YouTube, website', glyph: 'h-3 w-5' },
-  { value: '1:1', label: 'Vuông 1:1', hint: 'Facebook, Instagram', glyph: 'h-4 w-4' },
+const RATIO_OPTIONS: Array<{ value: Ratio; labelKey: MessageKey; hintKey: MessageKey; glyph: string }> = [
+  { value: '9:16', labelKey: 'settings.ratioPortrait', hintKey: 'settings.hintPortrait', glyph: 'h-5 w-3' },
+  { value: '16:9', labelKey: 'settings.ratioLandscape', hintKey: 'settings.hintLandscape', glyph: 'h-3 w-5' },
+  { value: '1:1', labelKey: 'settings.ratioSquare', hintKey: 'settings.hintSquare', glyph: 'h-4 w-4' },
 ];
 
-const RESOLUTION_OPTIONS: Array<{ value: Resolution; label: string; hint: string }> = [
-  { value: '720p', label: '720p', hint: 'Tiêu chuẩn, tiết kiệm token' },
-  { value: '1080p', label: '1080p', hint: 'Nét hơn, tốn thêm token' },
+const RESOLUTION_OPTIONS: Array<{ value: Resolution; label: string; hintKey: MessageKey }> = [
+  { value: '720p', label: '720p', hintKey: 'settings.res720' },
+  { value: '1080p', label: '1080p', hintKey: 'settings.res1080' },
 ];
 
-const SECTIONS = [
-  { id: 'mac-dinh', label: 'Mặc định video' },
-  { id: 'api', label: 'API key' },
-  { id: 'bao-mat', label: 'Bảo mật' },
-  { id: 'du-lieu', label: 'Dữ liệu & riêng tư' },
+const SECTIONS: Array<{ id: string; labelKey: MessageKey }> = [
+  { id: 'mac-dinh', labelKey: 'settings.defaultsTitle' },
+  { id: 'api', labelKey: 'apikeys.title' },
+  { id: 'bao-mat', labelKey: 'settings.securityTitle' },
+  { id: 'du-lieu', labelKey: 'settings.privacyTitle' },
 ];
 
 function pickVideoDefaults(s: Required<UserSettings>): VideoDefaults {
@@ -45,12 +47,9 @@ function pickVideoDefaults(s: Required<UserSettings>): VideoDefaults {
 }
 
 export default function SettingsPage() {
+  const t = useT();
   return (
-    <AuthGate
-      next="/settings"
-      title="Đăng nhập để đổi cài đặt"
-      description="Cài đặt tạo video mặc định và bảo mật chỉ áp dụng cho chủ tài khoản."
-    >
+    <AuthGate next="/settings" title={t('settings.authTitle')} description={t('settings.authDesc')}>
       <SettingsContent />
     </AuthGate>
   );
@@ -59,6 +58,7 @@ export default function SettingsPage() {
 function SettingsContent() {
   const router = useRouter();
   const { user } = useSession();
+  const t = useT();
 
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [loadError, setLoadError] = useState('');
@@ -76,7 +76,7 @@ function SettingsContent() {
         const body = await res.json().catch(() => null);
         if (cancelled) return;
         if (!res.ok) {
-          setLoadError(body?.error?.message ?? 'Không tải được cài đặt.');
+          setLoadError(body?.error?.message ?? t('settings.loadFailed'));
           setStatus('error');
           return;
         }
@@ -87,12 +87,13 @@ function SettingsContent() {
       })
       .catch(() => {
         if (cancelled) return;
-        setLoadError('Lỗi kết nối. Vui lòng thử lại.');
+        setLoadError(t('common.networkError'));
         setStatus('error');
       });
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reloadKey]);
 
   const dirty = useMemo(
@@ -115,19 +116,19 @@ function SettingsContent() {
       });
       const body = await res.json().catch(() => null);
       if (!res.ok) {
-        setNotice({ type: 'error', text: body?.error?.message ?? 'Không lưu được cài đặt.' });
+        setNotice({ type: 'error', text: body?.error?.message ?? t('settings.saveFailed') });
         return;
       }
       const next = pickVideoDefaults(resolveSettings(body?.settings));
       setSaved(next);
       setDraft(next);
-      setNotice({ type: 'success', text: 'Đã lưu. Áp dụng cho lần tạo video tiếp theo.' });
+      setNotice({ type: 'success', text: t('settings.saved') });
     } catch {
-      setNotice({ type: 'error', text: 'Lỗi kết nối. Vui lòng thử lại.' });
+      setNotice({ type: 'error', text: t('common.networkError') });
     } finally {
       setSaving(false);
     }
-  }, [draft, dirty, saving]);
+  }, [draft, dirty, saving, t]);
 
   useSaveShortcut(() => void save(), dirty);
   useUnsavedChangesGuard(dirty);
@@ -144,7 +145,7 @@ function SettingsContent() {
   };
 
   const signOutEverywhere = async () => {
-    if (!window.confirm('Đăng xuất khỏi tất cả thiết bị? Bạn sẽ cần đăng nhập lại ở mọi nơi.')) return;
+    if (!window.confirm(t('settings.signOutConfirm'))) return;
     try {
       await createSupabaseBrowserClient().auth.signOut({ scope: 'global' });
     } finally {
@@ -157,39 +158,35 @@ function SettingsContent() {
     <div className="w-full px-4 pb-28 pt-8 animate-fade-up sm:px-6 lg:px-10 2xl:px-14">
       <header className="flex flex-col gap-3 border-b border-[#1E293B] pb-6 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Cài đặt</h1>
-          <p className="mt-1 text-sm text-[#94A3B8]">Mặc định khi tạo video, khóa API và bảo mật tài khoản.</p>
+          <h1 className="text-2xl font-bold tracking-tight">{t('settings.title')}</h1>
+          <p className="mt-1 text-sm text-[#94A3B8]">{t('settings.subtitle')}</p>
         </div>
         <Link href="/profile" className="btn-secondary btn-sm self-start sm:self-auto">
-          Xem hồ sơ
+          {t('settings.viewProfile')}
         </Link>
       </header>
 
       <div className="grid gap-8 pt-2 lg:grid-cols-[200px_minmax(0,1fr)] xl:gap-12">
         <nav
-          aria-label="Mục cài đặt"
+          aria-label={t('settings.navLabel')}
           className="-mx-1 flex gap-1 overflow-x-auto px-1 lg:sticky lg:top-20 lg:mx-0 lg:flex-col lg:self-start lg:overflow-visible lg:px-0"
         >
-          {SECTIONS.map(({ id, label }) => (
+          {SECTIONS.map(({ id, labelKey }) => (
             <a
               key={id}
               href={`#${id}`}
               className="shrink-0 rounded-lg px-3 py-2 text-sm text-[#94A3B8] transition-colors hover:bg-[#121B2E] hover:text-[#F8FAFC]"
             >
-              {label}
+              {t(labelKey)}
             </a>
           ))}
         </nav>
 
         <div className="min-w-0 divide-y divide-[#1E293B]">
           {/* Mặc định khi tạo video */}
-          <SettingsRow
-            id="mac-dinh"
-            title="Mặc định video"
-            desc="Trang tạo video dùng các giá trị này nếu bạn không chọn khác."
-          >
+          <SettingsRow id="mac-dinh" title={t('settings.defaultsTitle')} desc={t('settings.defaultsDesc')}>
             {status === 'loading' && (
-              <div className="space-y-3" aria-busy="true" aria-label="Đang tải cài đặt">
+              <div className="space-y-3" aria-busy="true" aria-label={t('settings.loading')}>
                 <div className="grid gap-2 sm:grid-cols-3">
                   {[0, 1, 2].map((i) => (
                     <div key={i} className="h-16 animate-pulse rounded-xl bg-[#121B2E]" />
@@ -210,7 +207,7 @@ function SettingsContent() {
                   {loadError}
                 </span>
                 <button type="button" onClick={() => setReloadKey((k) => k + 1)} className="btn-secondary btn-sm self-start sm:self-auto">
-                  <RotateCcw className="h-3.5 w-3.5" /> Thử lại
+                  <RotateCcw className="h-3.5 w-3.5" /> {t('settings.retry')}
                 </button>
               </div>
             )}
@@ -218,7 +215,7 @@ function SettingsContent() {
             {status === 'ready' && draft && (
               <>
                 <fieldset className="space-y-2">
-                  <legend className="mb-2 text-xs font-medium text-[#CBD5E1]">Tỷ lệ khung hình</legend>
+                  <legend className="mb-2 text-xs font-medium text-[#CBD5E1]">{t('settings.ratio')}</legend>
                   <div className="grid gap-2 sm:grid-cols-3">
                     {RATIO_OPTIONS.map((opt) => (
                       <ChoiceCard
@@ -227,8 +224,8 @@ function SettingsContent() {
                         value={opt.value}
                         checked={draft.defaultRatio === opt.value}
                         onSelect={() => updateDraft({ defaultRatio: opt.value })}
-                        label={opt.label}
-                        hint={opt.hint}
+                        label={t(opt.labelKey)}
+                        hint={t(opt.hintKey)}
                         glyph={<span className={`${opt.glyph} rounded-sm border-2 border-current`} />}
                       />
                     ))}
@@ -236,7 +233,7 @@ function SettingsContent() {
                 </fieldset>
 
                 <fieldset className="space-y-2">
-                  <legend className="mb-2 text-xs font-medium text-[#CBD5E1]">Độ phân giải</legend>
+                  <legend className="mb-2 text-xs font-medium text-[#CBD5E1]">{t('settings.resolution')}</legend>
                   <div className="grid gap-2 sm:grid-cols-2">
                     {RESOLUTION_OPTIONS.map((opt) => (
                       <ChoiceCard
@@ -246,13 +243,11 @@ function SettingsContent() {
                         checked={draft.defaultResolution === opt.value}
                         onSelect={() => updateDraft({ defaultResolution: opt.value })}
                         label={opt.label}
-                        hint={opt.hint}
+                        hint={t(opt.hintKey)}
                       />
                     ))}
                   </div>
-                  <p className="text-[11px] text-[#64748B]">
-                    Pika H3 Flex và LTX luôn xuất ở mức tương đương 720p nên được tính như 720p, không phụ thuộc lựa chọn này.
-                  </p>
+                  <p className="text-[11px] text-[#64748B]">{t('settings.resNote')}</p>
                 </fieldset>
               </>
             )}
@@ -264,15 +259,19 @@ function SettingsContent() {
           <ApiKeysSection />
 
           {/* Bảo mật */}
-          <SettingsRow id="bao-mat" title="Bảo mật" desc="Email đăng nhập và phiên làm việc trên các thiết bị.">
+          <SettingsRow id="bao-mat" title={t('settings.securityTitle')} desc={t('settings.securityDesc')}>
             <SettingsList>
-              <SettingsItem label="Email đăng nhập" desc={user?.email ?? '—'} action={<span className="text-[11px] text-[#475569]">Không thể đổi</span>} />
               <SettingsItem
-                label="Đăng xuất khỏi mọi thiết bị"
-                desc="Dùng khi đăng nhập trên máy công cộng hoặc nghi tài khoản bị truy cập trái phép."
+                label={t('settings.email')}
+                desc={user?.email ?? '—'}
+                action={<span className="text-[11px] text-[#475569]">{t('settings.emailLocked')}</span>}
+              />
+              <SettingsItem
+                label={t('settings.signOutAll')}
+                desc={t('settings.signOutAllDesc')}
                 action={
                   <button type="button" onClick={signOutEverywhere} className="btn-danger btn-sm">
-                    Đăng xuất tất cả
+                    {t('settings.signOutAllBtn')}
                   </button>
                 }
               />
@@ -280,25 +279,25 @@ function SettingsContent() {
           </SettingsRow>
 
           {/* Dữ liệu & riêng tư */}
-          <SettingsRow id="du-lieu" title="Dữ liệu & riêng tư" desc="Quyền đối với dữ liệu cá nhân và lựa chọn cookie.">
+          <SettingsRow id="du-lieu" title={t('settings.privacyTitle')} desc={t('settings.privacyDesc')}>
             <SettingsList>
               <SettingsItem
-                label="Yêu cầu dữ liệu cá nhân"
-                desc="Xem, chỉnh sửa hoặc xóa dữ liệu. Phản hồi qua email đăng nhập."
+                label={t('settings.dataRequest')}
+                desc={t('settings.dataRequestDesc')}
                 action={
                   <a
-                    href={`mailto:hotro@sonnestra.vn?subject=${encodeURIComponent('Yêu cầu dữ liệu cá nhân')}&body=${encodeURIComponent(
-                      `Tài khoản: ${user?.email ?? ''}\nYêu cầu (xem / sửa / xóa):\n`
+                    href={`mailto:hotro@sonnestra.vn?subject=${encodeURIComponent(t('settings.dataRequestSubject'))}&body=${encodeURIComponent(
+                      `${t('settings.accountLabel')}: ${user?.email ?? ''}\n${t('settings.dataRequestBody')}\n`
                     )}`}
                     className="btn-secondary btn-sm"
                   >
-                    Gửi yêu cầu
+                    {t('settings.dataRequestBtn')}
                   </a>
                 }
               />
               <SettingsItem
-                label="Lựa chọn cookie phân tích"
-                desc="Đưa ra lại lựa chọn trên banner cookie."
+                label={t('settings.cookie')}
+                desc={t('settings.cookieDesc')}
                 action={
                   <button
                     type="button"
@@ -312,7 +311,7 @@ function SettingsContent() {
                     }}
                     className="btn-secondary btn-sm"
                   >
-                    Đặt lại cookie
+                    {t('settings.cookieBtn')}
                   </button>
                 }
               />

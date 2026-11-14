@@ -4,6 +4,8 @@ import Script from 'next/script';
 import { GoogleTagManager } from '@next/third-parties/google';
 import CookieConsent from '@/components/CookieConsent';
 import { SiteAnalytics } from '@/components/SiteAnalytics';
+import { LocaleProvider } from '@/components/i18n/LocaleProvider';
+import { getLocale } from '@/lib/i18n/server';
 import './globals.css';
 
 const manrope = Manrope({ subsets: ['latin', 'vietnamese'], variable: '--font-heading', display: 'swap' });
@@ -39,11 +41,13 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const locale = await getLocale();
+
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'SoftwareApplication',
@@ -61,7 +65,7 @@ export default function RootLayout({
 
   return (
     // translate="no": trình duyệt không tự dịch chữ Việt, tránh thay đổi DOM làm lệch hydration
-    <html lang="vi" translate="no" className={`scroll-smooth ${manrope.variable} ${inter.variable}`}>
+    <html lang={locale} translate="no" className={`scroll-smooth ${manrope.variable} ${inter.variable}`}>
       <head>
         <meta name="google" content="notranslate" />
         {/* Khởi tạo dataLayer trước khi GTM tải (mã từ Google Tag Manager) */}
@@ -82,7 +86,7 @@ gtag('js', new Date());`}
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
         <SiteAnalytics />
-        {children}
+        <LocaleProvider locale={locale}>{children}</LocaleProvider>
         <CookieConsent />
       </body>
     </html>

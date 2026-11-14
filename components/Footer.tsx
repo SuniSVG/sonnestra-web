@@ -1,121 +1,91 @@
+'use client';
+
 import React from 'react';
 import Link from 'next/link';
 import { ShieldCheck, Mail, Phone, MapPin } from 'lucide-react';
 import { BRAND } from '@/config/brand';
+import { LocaleSwitch, useT } from '@/components/i18n/LocaleProvider';
 
 export default function Footer() {
+  const t = useT();
+  const linkClass = 'hover:text-[#FF9F1C] transition-colors';
+
   return (
     <footer className="bg-[#0B1220] border-t border-[#26324D] text-[#94A3B8] text-sm mt-20">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 md:py-16">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-12">
           {/* Brand Info */}
           <div className="space-y-4 md:col-span-1">
-            <Link href="/" aria-label={`${BRAND.name} - Trang chủ`} className="inline-block">
+            <Link href="/" aria-label={t('footer.homeLabel', { name: BRAND.name })} className="inline-block">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/brand/logo-full.png" alt={BRAND.name} className="h-10 w-auto" />
             </Link>
-            <p className="text-xs leading-relaxed text-[#94A3B8]">
-              {BRAND.tagline}. Giải pháp sản xuất video ngắn tự động bằng trí tuệ nhân tạo thế hệ mới.
-            </p>
+            <p className="text-xs leading-relaxed text-[#94A3B8]">{t('footer.tagline', { tagline: BRAND.tagline })}</p>
             <div className="flex items-center gap-2 text-xs text-[#34D399]">
               <ShieldCheck className="w-4 h-4" />
-              <span>Thanh toán tự động qua SePay & VietQR</span>
+              <span>{t('footer.payment')}</span>
             </div>
           </div>
 
           {/* Quick Links */}
           <div className="space-y-3">
-            <h2 className="text-sm font-semibold text-[#F8FAFC] uppercase tracking-wider">
-              Dịch vụ
-            </h2>
+            <h2 className="text-sm font-semibold text-[#F8FAFC] uppercase tracking-wider">{t('footer.colServices')}</h2>
             <ul className="space-y-2 text-xs">
               <li>
-                <Link href="/create" className="hover:text-[#FF9F1C] transition-colors">
-                  Tạo video ngắn
-                </Link>
+                <Link href="/create" className={linkClass}>{t('footer.linkCreate')}</Link>
               </li>
               <li>
-                <Link href="/pricing" className="hover:text-[#FF9F1C] transition-colors">
-                  Bảng giá nạp credit
-                </Link>
+                <Link href="/pricing" className={linkClass}>{t('footer.linkPricing')}</Link>
               </li>
               <li>
-                <Link href="/dashboard" className="hover:text-[#FF9F1C] transition-colors">
-                  Lịch sử tác vụ & đơn hàng
-                </Link>
+                <Link href="/dashboard" className={linkClass}>{t('footer.linkHistory')}</Link>
               </li>
               <li>
-                <Link href="/#faq" className="hover:text-[#FF9F1C] transition-colors">
-                  Câu hỏi thường gặp (FAQ)
-                </Link>
+                <Link href="/#faq" className={linkClass}>{t('footer.linkFaq')}</Link>
               </li>
             </ul>
           </div>
 
           {/* Legal Pages */}
           <div className="space-y-3">
-            <h2 className="text-sm font-semibold text-[#F8FAFC] uppercase tracking-wider">
-              Chính sách & Pháp lý
-            </h2>
+            <h2 className="text-sm font-semibold text-[#F8FAFC] uppercase tracking-wider">{t('footer.colLegal')}</h2>
             <ul className="space-y-2 text-xs">
               <li>
-                <Link href="/terms" className="hover:text-[#FF9F1C] transition-colors">
-                  Điều khoản dịch vụ
-                </Link>
+                <Link href="/terms" className={linkClass}>{t('footer.linkTerms')}</Link>
               </li>
               <li>
-                <Link href="/privacy" className="hover:text-[#FF9F1C] transition-colors">
-                  Chính sách bảo mật
-                </Link>
+                <Link href="/privacy" className={linkClass}>{t('footer.linkPrivacy')}</Link>
               </li>
               <li>
-                <Link href="/refund" className="hover:text-[#FF9F1C] transition-colors">
-                  Chính sách hoàn tiền
-                </Link>
+                <Link href="/refund" className={linkClass}>{t('footer.linkRefund')}</Link>
               </li>
               <li>
-                <Link href="/security" className="hover:text-[#FF9F1C] transition-colors">
-                  Bảo mật hệ thống
-                </Link>
+                <Link href="/security" className={linkClass}>{t('footer.linkSecurity')}</Link>
               </li>
               <li>
-                <Link href="/content-policy" className="hover:text-[#FF9F1C] transition-colors">
-                  Tiêu chuẩn nội dung AI
-                </Link>
+                <Link href="/content-policy" className={linkClass}>{t('footer.linkContent')}</Link>
               </li>
               <li>
-                <Link href="/ai-disclosure" className="hover:text-[#FF9F1C] transition-colors">
-                  Minh bạch nội dung AI
-                </Link>
+                <Link href="/ai-disclosure" className={linkClass}>{t('footer.linkAi')}</Link>
               </li>
               <li>
-                <Link href="/copyright" className="hover:text-[#FF9F1C] transition-colors">
-                  Bản quyền & gỡ nội dung
-                </Link>
+                <Link href="/copyright" className={linkClass}>{t('footer.linkCopyright')}</Link>
               </li>
               <li>
-                <Link href="/cookies" className="hover:text-[#FF9F1C] transition-colors">
-                  Chính sách cookie
-                </Link>
+                <Link href="/cookies" className={linkClass}>{t('footer.linkCookies')}</Link>
               </li>
               <li>
-                <Link href="/policies" className="hover:text-[#FF9F1C] transition-colors">
-                  Trung tâm chính sách
-                </Link>
+                <Link href="/policies" className={linkClass}>{t('footer.linkPolicies')}</Link>
               </li>
               <li>
-                <Link href="/contact" className="hover:text-[#FF9F1C] transition-colors">
-                  Liên hệ hỗ trợ
-                </Link>
+                <Link href="/contact" className={linkClass}>{t('footer.linkContact')}</Link>
               </li>
             </ul>
           </div>
 
           {/* Contact & Company */}
           <div className="space-y-3 text-xs">
-            <h2 className="text-sm font-semibold text-[#F8FAFC] uppercase tracking-wider">
-              Thông tin liên hệ
-            </h2>
+            <h2 className="text-sm font-semibold text-[#F8FAFC] uppercase tracking-wider">{t('footer.colContact')}</h2>
             <p className="font-medium text-[#F8FAFC]">{BRAND.companyName}</p>
             <p className="flex items-start gap-2">
               <MapPin className="w-4 h-4 text-[#FF9F1C] shrink-0 mt-0.5" />
@@ -127,19 +97,22 @@ export default function Footer() {
             </p>
             <p className="flex items-center gap-2">
               <Phone className="w-4 h-4 text-[#FF9F1C] shrink-0" />
-              <span>{BRAND.hotline} (8:00 - 20:00)</span>
+              <span>{t('footer.hours', { hotline: BRAND.hotline })}</span>
             </p>
           </div>
         </div>
 
         <div className="pt-8 border-t border-[#26324D] flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
-          <p>© 2026 {BRAND.name}. Bản quyền thuộc về {BRAND.companyName}.</p>
+          <div className="flex flex-col sm:flex-row items-center gap-4">
+            <p>{t('footer.copyright', { name: BRAND.name, company: BRAND.companyName })}</p>
+            <LocaleSwitch />
+          </div>
           <div className="flex items-center gap-4 text-xs">
-            <span>Chuyển khoản trực tiếp</span>
+            <span>{t('footer.bankTransfer')}</span>
             <span>•</span>
-            <span>Không thu phí ẩn</span>
+            <span>{t('footer.noFee')}</span>
             <span>•</span>
-            <span>Xử lý tự động 24/7</span>
+            <span>{t('footer.auto')}</span>
           </div>
         </div>
       </div>

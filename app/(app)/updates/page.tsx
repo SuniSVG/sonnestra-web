@@ -3,20 +3,29 @@ import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import ReleaseCard from '@/components/updates/ReleaseCard';
 import { RELEASE_NOTES } from '@/config/updates';
+import { getLocale } from '@/lib/i18n/server';
+import type { Metadata } from 'next';
 
-export const metadata = {
-  title: 'Cập nhật - SONNESTRA',
-  description: 'Lịch sử thay đổi và tính năng mới của SONNESTRA.',
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const en = (await getLocale()) === 'en';
+  return {
+    title: en ? 'Updates - SONNESTRA' : 'Cập nhật - SONNESTRA',
+    description: en
+      ? 'Change history and new features of SONNESTRA.'
+      : 'Lịch sử thay đổi và tính năng mới của SONNESTRA.',
+  };
+}
 
 // Định dạng cố định (không dùng toLocaleDateString) để server và trình duyệt cho cùng một kết quả
-function formatDate(date?: string) {
-  if (!date) return 'Bản trước';
+function formatDate(date: string | undefined, en: boolean) {
+  if (!date) return en ? 'Earlier' : 'Bản trước';
   const [y, m, d] = date.split('-');
   return `${d}/${m}/${y}`;
 }
 
-export default function UpdatesPage() {
+export default async function UpdatesPage() {
+  const en = (await getLocale()) === 'en';
+
   return (
     <div className="min-h-screen bg-[#0B101A] text-[#F1F5F9] flex flex-col">
       <Navbar />
@@ -24,9 +33,13 @@ export default function UpdatesPage() {
       <main className="flex-1">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
           <header className="text-center mb-14 animate-fade-up">
-            <h1 className="text-[36px] sm:text-[40px] font-bold tracking-tight leading-tight">Cập nhật</h1>
+            <h1 className="text-[36px] sm:text-[40px] font-bold tracking-tight leading-tight">
+              {en ? 'Updates' : 'Cập nhật'}
+            </h1>
             <p className="mt-3 text-[15px] text-[#94A3B8]">
-              Những gì đã thay đổi trong SONNESTRA, từ mới nhất đến cũ nhất.
+              {en
+                ? 'What has changed in SONNESTRA, from newest to oldest.'
+                : 'Những gì đã thay đổi trong SONNESTRA, từ mới nhất đến cũ nhất.'}
             </p>
           </header>
 
@@ -36,7 +49,7 @@ export default function UpdatesPage() {
                 key={release.version}
                 release={release}
                 index={index}
-                dateLabel={formatDate(release.date)}
+                dateLabel={formatDate(release.date, en)}
               />
             ))}
           </ol>

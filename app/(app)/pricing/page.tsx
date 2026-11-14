@@ -11,16 +11,103 @@ import {
   formatVnd,
   planMonthlyTotal,
   videosPerMonth,
+  videoSecondsOf,
+  videoChunksOf,
+  type CreditPack,
+  type VideoDuration,
 } from '@/config/pricing';
-import { CheckCircle2, Coins, ArrowRight, ShieldCheck, Sparkles, Layers, Zap } from 'lucide-react';
+import { CheckCircle2, Coins, ArrowRight, ShieldCheck, Layers, Zap } from 'lucide-react';
 import type { Metadata } from 'next';
+import { getLocale } from '@/lib/i18n/server';
 
-export const metadata: Metadata = {
-  title: 'Bảng giá Gói Credit & Gói Tháng - SONNESTRA AI Video',
-  description: 'Bảng giá nạp credit tạo video AI minh bạch, thanh toán chuyển khoản ngân hàng SePay tự động, không phí duy trì.',
+export async function generateMetadata(): Promise<Metadata> {
+  const en = (await getLocale()) === 'en';
+  return {
+    title: en
+      ? 'Credit Packs & Membership Pricing - SONNESTRA AI Video'
+      : 'Bảng giá Gói Credit & Gói Tháng - SONNESTRA AI Video',
+    description: en
+      ? 'Transparent AI video credit pricing with automatic bank transfer payments through SePay and no maintenance fees.'
+      : 'Bảng giá nạp credit tạo video AI minh bạch, thanh toán chuyển khoản ngân hàng SePay tự động, không phí duy trì.',
+  };
+}
+
+/** Bản dịch tiếng Anh của tên, mô tả và đặc tính từng gói (dữ liệu gốc trong config là tiếng Việt). */
+const PACK_EN: Record<string, { name: string; description: string; features?: string[] }> = {
+  pack_trial: {
+    name: 'Trial',
+    description: 'A first-time try-out for new users. Each account can buy it once.',
+    features: [
+      '30 credits for video generation',
+      'Enough for 3 five-second segments (720p)',
+      'Supports both Text-to-Video & Image-to-Video',
+      'One purchase per account',
+      'Automatic credit refund on system errors',
+    ],
+  },
+  pack_topup: {
+    name: 'Quick Top-up',
+    description: 'Flexible top-up when you only need a few more credits.',
+    features: [
+      '60 credits, usable immediately',
+      '6 five-second segments or 3 ten-second videos (720p)',
+      'Full support for 16:9, 9:16 and 1:1',
+      'Videos stored on high-speed VPS servers',
+      'Credits never expire',
+    ],
+  },
+  pack_boost: {
+    name: 'Power Top-up',
+    description: 'More credits at a lower price per minute for regular use.',
+    features: [
+      '120 credits, usable immediately',
+      '12 five-second segments or 6 ten-second videos (720p)',
+      'Full support for 16:9, 9:16 and 1:1',
+      'Videos stored on high-speed VPS servers',
+      'Credits never expire',
+    ],
+  },
+  member_starter: {
+    name: 'Starter Plan',
+    description: '80 main tokens at sign-up, plus 20 tokens regenerated daily.',
+  },
+  member_creator: {
+    name: 'Creator Plan',
+    description: '200 main tokens at sign-up, plus 40 tokens regenerated daily.',
+  },
+  member_agency: {
+    name: 'Business Plan',
+    description: '500 main tokens at sign-up, plus 80 tokens regenerated daily.',
+  },
+  member_bulk: {
+    name: 'Production Plan',
+    description: '1,333 main tokens at sign-up, plus 150 tokens regenerated daily.',
+  },
 };
 
-export default function PricingPage() {
+function packName(pack: CreditPack, en: boolean) {
+  return en ? PACK_EN[pack.id]?.name ?? pack.name : pack.name;
+}
+function packDescription(pack: CreditPack, en: boolean) {
+  return en ? PACK_EN[pack.id]?.description ?? pack.description : pack.description;
+}
+function packFeatures(pack: CreditPack, en: boolean) {
+  return en ? PACK_EN[pack.id]?.features ?? pack.features : pack.features;
+}
+
+/** Nhãn thời lượng bằng tiếng Anh (VN dùng durationLabel từ config). */
+function durationText(d: VideoDuration, en: boolean) {
+  if (!en) return durationLabel(d);
+  const secs = videoSecondsOf(d);
+  const chunks = videoChunksOf(d);
+  return chunks === 1 ? `${secs} seconds (1 Wan 2.2 segment)` : `${secs} seconds (chain of ${chunks} segments)`;
+}
+
+export default async function PricingPage() {
+  const en = (await getLocale()) === 'en';
+  const v = (vi: string, e: string) => (en ? e : vi);
+  const nf = (n: number) => n.toLocaleString(en ? 'en-US' : 'vi-VN');
+
   const creditPacks = CREDIT_PACKS.filter((p) => p.kind === 'credits');
   const monthlyPlans = CREDIT_PACKS.filter((p) => p.kind === 'plan');
 
@@ -33,13 +120,16 @@ export default function PricingPage() {
           {/* Header */}
           <div className="text-center max-w-3xl mx-auto mb-16 space-y-4">
             <span className="text-xs uppercase tracking-widest text-[#FF9F1C] font-bold bg-[#FF9F1C]/10 px-3 py-1 rounded-full border border-[#FF9F1C]/20">
-              Chi phí minh bạch • Kích hoạt tức thì
+              {v('Chi phí minh bạch • Kích hoạt tức thì', 'Transparent pricing • Instant activation')}
             </span>
             <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-[#F8FAFC]">
-              Bảng giá nạp Credit & Gói Hội viên
+              {v('Bảng giá nạp Credit & Gói Hội viên', 'Credit Top-up & Membership Pricing')}
             </h1>
             <p className="text-base sm:text-lg text-[#94A3B8]">
-              Thanh toán chuyển khoản ngân hàng qua cổng SePay tự động 24/7. Credit mua một lần dùng khi cần, không phát sinh chi phí duy trì.
+              {v(
+                'Thanh toán chuyển khoản ngân hàng qua cổng SePay tự động 24/7. Credit mua một lần dùng khi cần, không phát sinh chi phí duy trì.',
+                'Pay by bank transfer through SePay, automatically 24/7. Credits bought once are used when you need them, with no maintenance fees.'
+              )}
             </p>
           </div>
 
@@ -48,7 +138,7 @@ export default function PricingPage() {
             <div className="flex items-center gap-2 mb-6">
               <Zap className="w-5 h-5 text-[#FF9F1C]" />
               <h2 className="text-xl sm:text-2xl font-bold text-[#F8FAFC]">
-                Gói Nạp Credit (Mua một lần, không hết hạn)
+                {v('Gói Nạp Credit (Mua một lần, không hết hạn)', 'Credit Packs (one-time purchase, never expire)')}
               </h2>
             </div>
 
@@ -64,20 +154,20 @@ export default function PricingPage() {
                 >
                   {pack.popular && (
                     <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-[#FF9F1C] text-[#0B1220] text-[11px] font-bold px-3 py-0.5 rounded-full uppercase tracking-wider shadow-md">
-                      Phổ biến nhất
+                      {v('Phổ biến nhất', 'Most popular')}
                     </div>
                   )}
 
                   <div>
                     <div className="flex items-center justify-between">
-                      <h3 className="text-lg font-bold text-[#F8FAFC]">{pack.name}</h3>
+                      <h3 className="text-lg font-bold text-[#F8FAFC]">{packName(pack, en)}</h3>
                       <span className="p-2 rounded-xl bg-[#1A2540] text-[#FF9F1C]">
                         <Coins className="w-4 h-4" />
                       </span>
                     </div>
 
                     <p className="text-xs text-[#94A3B8] mt-2 min-h-[32px] leading-relaxed">
-                      {pack.description}
+                      {packDescription(pack, en)}
                     </p>
 
                     <div className="mt-4 mb-5">
@@ -87,16 +177,19 @@ export default function PricingPage() {
                       <div className="text-xs font-semibold text-[#FF9F1C] mt-1 flex items-center gap-1.5">
                         <span>+{pack.credits} Credits</span>
                         <span>•</span>
-                        <span>≈ {pack.videoMinutes} phút video</span>
+                        <span>
+                          {v(`≈ ${pack.videoMinutes} phút video`, `≈ ${pack.videoMinutes} min of video`)}
+                        </span>
                       </div>
                       <div className="text-xs text-[#94A3B8] mt-1">
-                        Giá/phút: <span className="font-semibold text-[#F8FAFC]">{formatVnd(pack.pricePerMinuteVnd ?? 0)}</span>
+                        {v('Giá/phút:', 'Price per minute:')}{' '}
+                        <span className="font-semibold text-[#F8FAFC]">{formatVnd(pack.pricePerMinuteVnd ?? 0)}</span>
                       </div>
                     </div>
 
                     <div className="border-t border-[#1A2540] pt-4 mb-6">
                       <ul className="space-y-2.5 text-xs text-[#94A3B8]">
-                        {pack.features.map((feature, idx) => (
+                        {packFeatures(pack, en).map((feature, idx) => (
                           <li key={idx} className="flex items-start gap-2">
                             <CheckCircle2 className="w-3.5 h-3.5 text-[#34D399] shrink-0 mt-0.5" />
                             <span className="leading-tight">{feature}</span>
@@ -114,7 +207,7 @@ export default function PricingPage() {
                         : 'bg-[#1A2540] hover:bg-[#26324D] text-[#F8FAFC]'
                     }`}
                   >
-                    <span>Chọn mua {pack.name}</span>
+                    <span>{v(`Chọn mua ${packName(pack, en)}`, `Buy ${packName(pack, en)}`)}</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </Link>
                 </div>
@@ -128,24 +221,27 @@ export default function PricingPage() {
               <div className="flex items-center gap-2 mb-3">
                 <Layers className="w-5 h-5 text-[#34D399]" />
                 <h2 className="text-xl sm:text-2xl font-bold text-[#F8FAFC]">
-                  Gói Thành Viên (hiệu lực 30 ngày)
+                  {v('Gói Thành Viên (hiệu lực 30 ngày)', 'Membership Plans (valid 30 days)')}
                 </h2>
               </div>
               <p className="text-xs sm:text-sm text-[#94A3B8] mb-6">
-                Gói cấp token chính khi đăng ký và hồi thêm token mỗi ngày trong kỳ. Token của gói hết hạn khi kết thúc kỳ. Token nạp thêm bên trên không hết hạn.
+                {v(
+                  'Gói cấp token chính khi đăng ký và hồi thêm token mỗi ngày trong kỳ. Token của gói hết hạn khi kết thúc kỳ. Token nạp thêm bên trên không hết hạn.',
+                  'Plans grant main tokens at sign-up and regenerate tokens daily during the period. Plan tokens expire when the period ends. Top-up credits above never expire.'
+                )}
               </p>
 
               <div className="overflow-x-auto rounded-2xl border border-[#26324D] bg-[#121B2E]">
                 <table className="w-full min-w-[760px] text-sm text-left">
                   <thead className="text-[11px] uppercase tracking-wider text-[#94A3B8] bg-[#0E1729]">
                     <tr>
-                      <th className="px-4 py-3">Gói</th>
-                      <th className="px-4 py-3 text-right">Token chính</th>
-                      <th className="px-4 py-3 text-right">Hồi/ngày</th>
-                      <th className="px-4 py-3 text-right">Hồi/{REGEN_WINDOW_DAYS} ngày</th>
-                      <th className="px-4 py-3 text-right">Tổng token/tháng</th>
-                      <th className="px-4 py-3 text-right">Video 5s/tháng</th>
-                      <th className="px-4 py-3 text-right">Giá/tháng</th>
+                      <th className="px-4 py-3">{v('Gói', 'Plan')}</th>
+                      <th className="px-4 py-3 text-right">{v('Token chính', 'Main tokens')}</th>
+                      <th className="px-4 py-3 text-right">{v('Hồi/ngày', 'Regen/day')}</th>
+                      <th className="px-4 py-3 text-right">{v(`Hồi/${REGEN_WINDOW_DAYS} ngày`, `Regen/${REGEN_WINDOW_DAYS} days`)}</th>
+                      <th className="px-4 py-3 text-right">{v('Tổng token/tháng', 'Total tokens/month')}</th>
+                      <th className="px-4 py-3 text-right">{v('Video 5s/tháng', '5s videos/month')}</th>
+                      <th className="px-4 py-3 text-right">{v('Giá/tháng', 'Price/month')}</th>
                       <th className="px-4 py-3" />
                     </tr>
                   </thead>
@@ -153,20 +249,23 @@ export default function PricingPage() {
                     {monthlyPlans.map((plan) => (
                       <tr key={plan.id} className="border-t border-[#1A2540] hover:bg-[#1A2540]/40">
                         <td className="px-4 py-4">
-                          <div className="font-bold text-[#F8FAFC]">{plan.name}</div>
+                          <div className="font-bold text-[#F8FAFC]">{packName(plan, en)}</div>
                           <div className="text-xs text-[#94A3B8]">
-                            Tối đa {plan.maxConcurrent} tác vụ chạy song song
+                            {v(
+                              `Tối đa ${plan.maxConcurrent} tác vụ chạy song song`,
+                              `Up to ${plan.maxConcurrent} jobs running in parallel`
+                            )}
                           </div>
                         </td>
-                        <td className="px-4 py-4 text-right tabular-nums">{plan.credits.toLocaleString('vi-VN')}</td>
-                        <td className="px-4 py-4 text-right tabular-nums">{(plan.dailyRegenTokens ?? 0).toLocaleString('vi-VN')}</td>
+                        <td className="px-4 py-4 text-right tabular-nums">{nf(plan.credits)}</td>
+                        <td className="px-4 py-4 text-right tabular-nums">{nf(plan.dailyRegenTokens ?? 0)}</td>
                         <td className="px-4 py-4 text-right tabular-nums">
-                          {((plan.dailyRegenTokens ?? 0) * REGEN_WINDOW_DAYS).toLocaleString('vi-VN')}
+                          {nf((plan.dailyRegenTokens ?? 0) * REGEN_WINDOW_DAYS)}
                         </td>
                         <td className="px-4 py-4 text-right tabular-nums font-semibold text-[#F8FAFC]">
-                          {planMonthlyTotal(plan).toLocaleString('vi-VN')}
+                          {nf(planMonthlyTotal(plan))}
                         </td>
-                        <td className="px-4 py-4 text-right tabular-nums">{videosPerMonth(plan).toLocaleString('vi-VN')}</td>
+                        <td className="px-4 py-4 text-right tabular-nums">{nf(videosPerMonth(plan))}</td>
                         <td className="px-4 py-4 text-right tabular-nums font-semibold text-[#34D399]">
                           {formatVnd(plan.priceVnd)}
                         </td>
@@ -175,7 +274,7 @@ export default function PricingPage() {
                             href={`/checkout?pack=${plan.id}`}
                             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#34D399] hover:bg-[#34D399]/90 text-[#0B1220] font-bold text-xs whitespace-nowrap"
                           >
-                            Đăng ký <ArrowRight className="w-3.5 h-3.5" />
+                            {v('Đăng ký', 'Subscribe')} <ArrowRight className="w-3.5 h-3.5" />
                           </Link>
                         </td>
                       </tr>
@@ -184,7 +283,10 @@ export default function PricingPage() {
                 </table>
               </div>
               <p className="text-xs text-[#94A3B8] mt-3">
-                Quy đổi: 10 token = 1 video 5 giây (720p). Video 5s/tháng tính trên tổng token của một kỳ.
+                {v(
+                  'Quy đổi: 10 token = 1 video 5 giây (720p). Video 5s/tháng tính trên tổng token của một kỳ.',
+                  'Conversion: 10 tokens = 1 five-second video (720p). Five-second videos per month are calculated on the total tokens for one period.'
+                )}
               </p>
             </div>
           )}
@@ -194,16 +296,19 @@ export default function PricingPage() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
               <div>
                 <h2 className="text-xl font-bold text-[#F8FAFC]">
-                  Bảng quy đổi chi phí Credit cho mỗi lượt tạo Video
+                  {v('Bảng quy đổi chi phí Credit cho mỗi lượt tạo Video', 'Credit cost per video generation')}
                 </h2>
                 <p className="text-xs text-[#94A3B8] mt-1">
-                  Mỗi video chỉ trừ credit khi tác vụ được kết xuất thành công. Lỗi hệ thống sẽ hoàn 100% credit tự động.
+                  {v(
+                    'Mỗi video chỉ trừ credit khi tác vụ được kết xuất thành công. Lỗi hệ thống sẽ hoàn 100% credit tự động.',
+                    'Credits are only deducted when a job renders successfully. System errors are refunded 100% automatically.'
+                  )}
                 </p>
               </div>
               <div className="shrink-0">
                 <span className="inline-flex items-center gap-1.5 bg-[#34D399]/10 text-[#34D399] border border-[#34D399]/30 text-xs px-3 py-1 rounded-full font-medium">
                   <ShieldCheck className="w-4 h-4" />
-                  <span>Hoàn credit tự động khi lỗi</span>
+                  <span>{v('Hoàn credit tự động khi lỗi', 'Automatic credit refund on errors')}</span>
                 </span>
               </div>
             </div>
@@ -212,18 +317,18 @@ export default function PricingPage() {
               <table className="w-full text-left text-sm">
                 <thead>
                   <tr className="border-b border-[#26324D] text-xs uppercase tracking-wider text-[#94A3B8]">
-                    <th className="py-3 px-4 font-semibold">Thời lượng video</th>
-                    <th className="py-3 px-4 font-semibold">Độ phân giải</th>
-                    <th className="py-3 px-4 font-semibold">Tỉ lệ hỗ trợ</th>
-                    <th className="py-3 px-4 font-semibold text-right">Chi phí Credit</th>
-                    <th className="py-3 px-4 font-semibold text-right">Quy đổi ước tính</th>
+                    <th className="py-3 px-4 font-semibold">{v('Thời lượng video', 'Video length')}</th>
+                    <th className="py-3 px-4 font-semibold">{v('Độ phân giải', 'Resolution')}</th>
+                    <th className="py-3 px-4 font-semibold">{v('Tỉ lệ hỗ trợ', 'Aspect ratios')}</th>
+                    <th className="py-3 px-4 font-semibold text-right">{v('Chi phí Credit', 'Credit cost')}</th>
+                    <th className="py-3 px-4 font-semibold text-right">{v('Quy đổi ước tính', 'Estimated value')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#1A2540] text-xs sm:text-sm">
                   {CREDIT_COST_MATRIX.map((item, idx) => (
                     <tr key={idx} className="hover:bg-[#1A2540]/50 transition-colors">
                       <td className="py-3.5 px-4 font-semibold text-[#F8FAFC]">
-                        {durationLabel(item.duration)}
+                        {durationText(item.duration, en)}
                       </td>
                       <td className="py-3.5 px-4">
                         <span

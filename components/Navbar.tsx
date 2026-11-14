@@ -7,6 +7,8 @@ import { usePathname } from 'next/navigation';
 import { Sparkles, Menu, X } from 'lucide-react';
 import { BRAND } from '@/config/brand';
 import AuthMenu from '@/components/AuthMenu';
+import { LocaleSwitch, useT } from '@/components/i18n/LocaleProvider';
+import type { MessageKey } from '@/lib/i18n/messages';
 import ChodevBadge from '@/components/ChodevBadge';
 import { useSession } from '@/hooks/use-session';
 import { CREDITS_EVENT } from '@/lib/credits-events';
@@ -22,14 +24,14 @@ const REGEN_NOTICE_MS = 8000;
 const TOKEN_REFRESH_MS = 60_000;
 
 /** Thứ tự theo luồng làm việc: ảnh → video, sau đó là gói dùng thử và thông tin. */
-const NAV_LINKS = [
-  { href: '/image', label: 'Tạo ảnh' },
-  { href: '/voice', label: 'Giọng nói' },
-  { href: '/create', label: 'Tạo video' },
-  { href: '/create/free', label: 'Miễn phí' },
-  { href: '/products', label: 'Sản phẩm' },
-  { href: '/pricing', label: 'Bảng giá' },
-  { href: '/updates', label: 'Cập nhật' },
+const NAV_LINKS: Array<{ href: string; labelKey: MessageKey }> = [
+  { href: '/image', labelKey: 'nav.createImage' },
+  { href: '/voice', labelKey: 'nav.voice' },
+  { href: '/create', labelKey: 'nav.createVideo' },
+  { href: '/create/free', labelKey: 'nav.free' },
+  { href: '/products', labelKey: 'nav.products' },
+  { href: '/pricing', labelKey: 'nav.pricing' },
+  { href: '/updates', labelKey: 'nav.updates' },
 ];
 
 function isActive(pathname: string, href: string) {
@@ -61,6 +63,7 @@ export default function Navbar({ currentCredits }: NavbarProps = {}) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [regenNotice, setRegenNotice] = useState<{ amount: number; key: number } | null>(null);
   const inShell = useContext(InShellContext);
+  const t = useT();
 
   const userId = user?.id ?? null;
   const balance = tokens?.balance ?? currentCredits ?? null;
@@ -168,7 +171,7 @@ export default function Navbar({ currentCredits }: NavbarProps = {}) {
                     : 'text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-white/[0.05]'
                 }`}
               >
-                {link.label}
+                {t(link.labelKey)}
               </Link>
             );
           })}
@@ -183,10 +186,11 @@ export default function Navbar({ currentCredits }: NavbarProps = {}) {
 
         <div className="hidden xl:flex items-center gap-2 2xl:gap-3 shrink-0">
           {meter}
-          <Link href="/create" title="Tạo video ngay" aria-label="Tạo video ngay" className="btn-primary btn-sm whitespace-nowrap">
+          <Link href="/create" title={t('nav.createNow')} aria-label={t('nav.createNow')} className="btn-primary btn-sm whitespace-nowrap">
             <Sparkles className="w-4 h-4" />
-            <span className="hidden 2xl:inline">Tạo video ngay</span>
+            <span className="hidden 2xl:inline">{t('nav.createNow')}</span>
           </Link>
+          <LocaleSwitch />
           <AuthMenu />
         </div>
 
@@ -195,7 +199,7 @@ export default function Navbar({ currentCredits }: NavbarProps = {}) {
           <button
             onClick={() => setMobileOpen((v) => !v)}
             className="p-2 text-[#94A3B8] hover:text-[#F8FAFC] rounded-lg focus:outline-none"
-            aria-label={mobileOpen ? 'Đóng menu' : 'Mở menu'}
+            aria-label={mobileOpen ? t('nav.closeMenu') : t('nav.openMenu')}
             aria-expanded={mobileOpen}
           >
             {mobileOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
@@ -216,15 +220,16 @@ export default function Navbar({ currentCredits }: NavbarProps = {}) {
                   active ? 'bg-[#FF9F1C]/10 text-[#FF9F1C]' : 'text-[#F8FAFC] hover:bg-white/[0.05]'
                 }`}
               >
-                {link.label}
+                {t(link.labelKey)}
               </Link>
             );
           })}
           <div className="pt-3 mt-2 border-t border-[#26324D] space-y-3">
             <Link href="/create" onClick={closeMobile} className="btn-primary w-full">
               <Sparkles className="w-4 h-4" />
-              <span>Tạo video ngay</span>
+              <span>{t('nav.createNow')}</span>
             </Link>
+            <LocaleSwitch />
             <AuthMenu variant="mobile" onNavigate={closeMobile} />
           </div>
         </div>

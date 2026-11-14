@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { LogIn, UserPlus, ShieldCheck } from 'lucide-react';
 import { useSession } from '@/hooks/use-session';
+import { useT } from '@/components/i18n/LocaleProvider';
 
 interface AuthGateProps {
   /** Đường dẫn quay lại sau khi đăng nhập */
@@ -16,11 +17,12 @@ interface AuthGateProps {
 /** Chỉ hiển thị nội dung khi đã đăng nhập. Chưa đăng nhập thì hiện thẻ hướng dẫn. */
 export default function AuthGate({ next, title, description, children }: AuthGateProps) {
   const { user, loading } = useSession();
+  const t = useT();
 
   if (loading) {
     return (
       <div className="min-h-[60vh] flex items-center justify-center text-sm text-[#94A3B8]">
-        Đang kiểm tra đăng nhập...
+        {t('auth.checking')}
       </div>
     );
   }
@@ -41,17 +43,15 @@ export default function AuthGate({ next, title, description, children }: AuthGat
         <div className="mt-8 flex flex-col gap-3">
           <Link href={`/auth/login?next=${encoded}`} className="btn-primary">
             <LogIn className="w-4 h-4" />
-            <span>Đăng nhập</span>
+            <span>{t('auth.login')}</span>
           </Link>
           <Link href={`/auth/login?mode=register&next=${encoded}`} className="btn-secondary">
             <UserPlus className="w-4 h-4" />
-            <span>Tạo tài khoản</span>
+            <span>{t('auth.register')}</span>
           </Link>
         </div>
 
-        <p className="mt-6 text-xs text-[#64748B]">
-          Đăng nhập bằng email hoặc Google. Không cần mật khẩu.
-        </p>
+        <p className="mt-6 text-xs text-[#64748B]">{t('auth.noPassword')}</p>
       </div>
     </div>
   );

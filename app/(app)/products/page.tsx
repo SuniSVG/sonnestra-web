@@ -12,6 +12,9 @@ import {
   type VideoService,
 } from '@/config/pricing';
 import { SONNESTRA_PRESETS } from '@/config/presets';
+import { getLocale } from '@/lib/i18n/server';
+import { translate } from '@/lib/i18n/translate';
+import type { MessageKey } from '@/lib/i18n/messages';
 import {
   Film,
   Image as ImageIcon,
@@ -87,7 +90,9 @@ export const metadata = {
   description: 'Các động cơ tạo video, tạo ảnh và công cụ hỗ trợ của SONNESTRA kèm mức credit.',
 };
 
-export default function ProductsPage() {
+export default async function ProductsPage() {
+  const locale = await getLocale();
+  const t = (key: MessageKey) => translate(locale, key);
   const videoPrice = (service: VideoService, d: Duration) => videoCreditCost(service, d, '720p');
   const imageCost = imageCreditCost();
   const promptCost = promptCreditCost();
@@ -110,10 +115,10 @@ export default function ProductsPage() {
               <div className="space-y-4">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-[#60A5FA]/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#93C5FD]">
-                    <Monitor className="w-3.5 h-3.5" aria-hidden /> Sản phẩm mới
+                    <Monitor className="w-3.5 h-3.5" aria-hidden /> {t('desktop.badgeNew')}
                   </span>
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FBBF24]/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#FBBF24]">
-                    Dành cho chuyên nghiệp
+                    {t('desktop.badgePro')}
                   </span>
                 </div>
 
@@ -121,18 +126,17 @@ export default function ProductsPage() {
                   Sonnestra Desktop App
                 </h2>
                 <p className="max-w-2xl text-sm sm:text-base leading-relaxed text-[#CBD5E1]">
-                  Ứng dụng máy tính cho các tác vụ sản xuất hàng loạt, tự động hóa và tích hợp hệ thống, bao gồm node n8n.
-                  Ứng dụng này không dành cho nhu cầu tạo video cá nhân thông thường.
+                  {t('desktop.desc')}
                 </p>
 
                 <ul className="space-y-2 text-sm text-[#CBD5E1]">
                   <li className="flex items-start gap-2">
                     <ShieldCheck className="mt-0.5 w-4 h-4 shrink-0 text-[#34D399]" aria-hidden />
-                    Chỉ dùng API chính thức của Sonnestra. Các công cụ kết nối không chính thức không được hỗ trợ.
+                    {t('desktop.noteApi')}
                   </li>
                   <li className="flex items-start gap-2">
                     <KeyRound className="mt-0.5 w-4 h-4 shrink-0 text-[#FBBF24]" aria-hidden />
-                    Cần API key cấp từ tài khoản của bạn. Không chia sẻ key cho người khác và thu hồi ngay nếu key bị lộ.
+                    {t('desktop.noteKey')}
                   </li>
                 </ul>
               </div>
@@ -140,13 +144,13 @@ export default function ProductsPage() {
               <div className="flex flex-col gap-3 sm:flex-row lg:flex-col">
                 {/* Route handler, dùng thẻ a thường để trình duyệt chuyển hướng tới Google Drive */}
                 <a href="/download/desktop" className="btn-primary justify-center">
-                  <Monitor className="w-4 h-4" /> Tải Desktop App
+                  <Monitor className="w-4 h-4" /> {t('desktop.download')}
                 </a>
                 <Link href="/settings#api" className="btn-secondary justify-center">
-                  <KeyRound className="w-4 h-4" /> Lấy API key
+                  <KeyRound className="w-4 h-4" /> {t('desktop.getKey')}
                 </Link>
                 <Link href="/contact" className="btn-secondary justify-center">
-                  Liên hệ tư vấn <ArrowRight className="w-4 h-4" />
+                  {t('desktop.contact')} <ArrowRight className="w-4 h-4" />
                 </Link>
               </div>
             </div>

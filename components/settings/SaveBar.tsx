@@ -2,6 +2,7 @@
 
 import React, { useEffect } from 'react';
 import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
+import { useT } from '@/components/i18n/LocaleProvider';
 
 export interface Notice {
   type: 'success' | 'error';
@@ -59,26 +60,27 @@ interface SaveBarProps {
 
 /** Thanh lưu cố định ở đáy, chỉ hiện khi có thay đổi chưa lưu. Nằm bên phải thanh điều hướng trên máy tính. */
 export default function SaveBar({ dirty, saving, onSave, onDiscard }: SaveBarProps) {
+  const t = useT();
   if (!dirty) return null;
 
   return (
     <div
       role="region"
-      aria-label="Thanh lưu thay đổi"
+      aria-label={t('save.regionLabel')}
       className="fixed inset-x-0 bottom-0 z-30 border-t border-[#26324D] bg-[#0B1220]/95 backdrop-blur md:left-60"
     >
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
         <span className="text-xs text-[#FBBF24]">
-          Bạn có thay đổi chưa lưu
-          <span className="hidden sm:inline text-[#64748B]"> · Ctrl + S để lưu</span>
+          {t('save.unsaved')}
+          <span className="hidden sm:inline text-[#64748B]">{t('save.shortcut')}</span>
         </span>
         <div className="flex gap-2">
           <button type="button" onClick={onDiscard} disabled={saving} className="btn-secondary btn-sm">
-            Hoàn tác
+            {t('save.discard')}
           </button>
           <button type="button" onClick={onSave} disabled={saving} className="btn-primary btn-sm">
             {saving && <Loader2 className="w-4 h-4 animate-spin" />}
-            {saving ? 'Đang lưu...' : 'Lưu thay đổi'}
+            {saving ? t('save.saving') : t('save.save')}
           </button>
         </div>
       </div>

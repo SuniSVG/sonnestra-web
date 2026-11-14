@@ -28,49 +28,51 @@ import AuthMenu from '@/components/AuthMenu';
 import ChodevBadge from '@/components/ChodevBadge';
 import TokenMeter from '@/components/tokens/TokenMeter';
 import { InShellContext } from '@/components/shell/InShell';
+import { LocaleSwitch, useT } from '@/components/i18n/LocaleProvider';
 import { isTokenBreakdown, type TokenBreakdown } from '@/lib/tokens/types';
+import type { MessageKey } from '@/lib/i18n/messages';
 
 interface NavItem {
   href: string;
-  label: string;
+  labelKey: MessageKey;
   icon: LucideIcon;
 }
 
 interface NavGroup {
-  label: string;
+  labelKey: MessageKey;
   items: NavItem[];
 }
 
 /** Điều hướng theo luồng làm việc: studio, tạo nội dung, thư viện, rồi các trang phụ. */
 const GROUPS: NavGroup[] = [
   {
-    label: 'Studio',
-    items: [{ href: '/', label: 'Trang chủ', icon: Home }],
+    labelKey: 'nav.groupStudio',
+    items: [{ href: '/', labelKey: 'nav.home', icon: Home }],
   },
   {
-    label: 'Tạo',
+    labelKey: 'nav.groupCreate',
     items: [
-      { href: '/create', label: 'Tạo video', icon: Video },
-      { href: '/image', label: 'Tạo ảnh', icon: ImageIcon },
-      { href: '/voice', label: 'Giọng nói', icon: Mic },
-      { href: '/script', label: 'Kịch bản', icon: FileText },
-      { href: '/prompt', label: 'Nâng cấp prompt', icon: Wand2 },
-      { href: '/create/free', label: 'Dùng thử miễn phí', icon: Gift },
+      { href: '/create', labelKey: 'nav.createVideo', icon: Video },
+      { href: '/image', labelKey: 'nav.createImage', icon: ImageIcon },
+      { href: '/voice', labelKey: 'nav.voice', icon: Mic },
+      { href: '/script', labelKey: 'nav.script', icon: FileText },
+      { href: '/prompt', labelKey: 'nav.promptUpgrade', icon: Wand2 },
+      { href: '/create/free', labelKey: 'nav.freeTrial', icon: Gift },
     ],
   },
   {
-    label: 'Thư viện',
-    items: [{ href: '/dashboard', label: 'Tác vụ của tôi', icon: LayoutGrid }],
+    labelKey: 'nav.groupLibrary',
+    items: [{ href: '/dashboard', labelKey: 'nav.myJobs', icon: LayoutGrid }],
   },
   {
-    label: 'Khác',
+    labelKey: 'nav.groupMore',
     items: [
-      { href: '/products', label: 'Sản phẩm', icon: Megaphone },
-      { href: '/pricing', label: 'Bảng giá', icon: Tag },
-      { href: '/updates', label: 'Cập nhật', icon: Sparkles },
-      { href: '/profile', label: 'Hồ sơ', icon: User },
-      { href: '/settings', label: 'Cài đặt', icon: Settings },
-      { href: '/contact', label: 'Hỗ trợ', icon: LifeBuoy },
+      { href: '/products', labelKey: 'nav.products', icon: Megaphone },
+      { href: '/pricing', labelKey: 'nav.pricing', icon: Tag },
+      { href: '/updates', labelKey: 'nav.updates', icon: Sparkles },
+      { href: '/profile', labelKey: 'nav.profile', icon: User },
+      { href: '/settings', labelKey: 'nav.settings', icon: Settings },
+      { href: '/contact', labelKey: 'nav.support', icon: LifeBuoy },
     ],
   },
 ];
@@ -83,11 +85,12 @@ function isActive(pathname: string, href: string): boolean {
 }
 
 function SidebarNav({ pathname, onNavigate }: { pathname: string; onNavigate?: () => void }) {
+  const t = useT();
   return (
-    <nav aria-label="Điều hướng chính" className="flex flex-col gap-5">
+    <nav aria-label={t('nav.mainLabel')} className="flex flex-col gap-5">
       {GROUPS.map((group) => (
-        <div key={group.label} className="space-y-1">
-          <p className="px-3 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">{group.label}</p>
+        <div key={group.labelKey} className="space-y-1">
+          <p className="px-3 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">{t(group.labelKey)}</p>
           {group.items.map((item) => {
             const active = isActive(pathname, item.href);
             const Icon = item.icon;
@@ -104,7 +107,7 @@ function SidebarNav({ pathname, onNavigate }: { pathname: string; onNavigate?: (
                 }`}
               >
                 <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-[#34D399]' : ''}`} />
-                <span className="truncate">{item.label}</span>
+                <span className="truncate">{t(item.labelKey)}</span>
               </Link>
             );
           })}
@@ -131,6 +134,7 @@ function Brand() {
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { user, loading } = useSession();
+  const t = useT();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [tokens, setTokens] = useState<TokenBreakdown | null>(null);
 
@@ -177,14 +181,14 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           <div className="fixed inset-0 z-40 md:hidden">
             <button
               type="button"
-              aria-label="Đóng menu"
+              aria-label={t('nav.closeMenu')}
               onClick={() => setDrawerOpen(false)}
               className="absolute inset-0 bg-black/60"
             />
             <div className="absolute left-0 top-0 flex h-full w-64 flex-col gap-4 overflow-y-auto border-r border-[#1E293B] bg-[#0B1220] p-4">
               <div className="flex items-center justify-between">
                 <Brand />
-                <button type="button" aria-label="Đóng" onClick={() => setDrawerOpen(false)} className="p-2 text-[#94A3B8]">
+                <button type="button" aria-label={t('nav.closeMenu')} onClick={() => setDrawerOpen(false)} className="p-2 text-[#94A3B8]">
                   <X className="w-5 h-5" />
                 </button>
               </div>
@@ -198,7 +202,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             <div className="flex items-center gap-2 md:hidden">
               <button
                 type="button"
-                aria-label="Mở menu"
+                aria-label={t('nav.openMenu')}
                 onClick={() => setDrawerOpen(true)}
                 className="rounded-lg border border-[#26324D] p-2 text-[#CBD5E1]"
               >
@@ -219,12 +223,13 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               {user && tokens && (
                 <TokenMeter balance={tokens.balance} plan={tokens.plan} permanent={tokens.permanent} />
               )}
+              <LocaleSwitch />
               <Link href="/pricing" className="hidden sm:inline-flex btn-secondary btn-sm">
-                Nâng cấp
+                {t('nav.upgrade')}
               </Link>
               {!loading && !user && (
                 <Link href={`/auth/login?next=${encodeURIComponent(pathname)}`} className="btn-primary btn-sm">
-                  Đăng nhập
+                  {t('nav.login')}
                 </Link>
               )}
               <AuthMenu variant="desktop" />
