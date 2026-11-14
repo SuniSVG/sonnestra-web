@@ -16,6 +16,7 @@ import { runRegenNoticeTests } from '../tests/regen-notice.test.ts';
 import { runApiKeyTests } from '../tests/api-v1-keys.test.ts';
 import { runApiJobsTests } from '../tests/api-v1-jobs.test.ts';
 import { runApiReferenceTests } from '../tests/api-v1-reference.test.ts';
+import { runStorageTests } from '../tests/storage.test.ts';
 
 async function main() {
   console.log('========================================');
@@ -45,6 +46,7 @@ async function main() {
     runApiKeyTests();
     runApiJobsTests();
     runApiReferenceTests();
+    runStorageTests();
 
     console.log('========================================');
     console.log('✅ ALL TEST SUITES PASSED SUCCESSFULLY');

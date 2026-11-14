@@ -17,7 +17,8 @@ export async function generateMetadata(): Promise<Metadata> {
   }, '/voice', en);
 }
 
-export default function VoicePage() {
+export default async function VoicePage() {
+  const en = (await getLocale()) === 'en';
   return (
     <>
       <Navbar />

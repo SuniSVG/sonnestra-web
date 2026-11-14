@@ -17,9 +17,9 @@ import { getLocale } from '@/lib/i18n/server';
 import { translate } from '@/lib/i18n/translate';
 import type { MessageKey } from '@/lib/i18n/messages';
 import type { Metadata } from 'next';
-import {
 import Breadcrumbs from '@/components/seo/Breadcrumbs';
 import { siteOrigin } from '@/lib/seo/site';
+import {
   Film,
   Image as ImageIcon,
   Wand2,
