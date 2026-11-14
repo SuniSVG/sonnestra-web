@@ -13,6 +13,7 @@ import { runVieneuTests } from '../tests/vieneu.test.ts';
 import { runVieneuWorkerTests } from '../tests/vieneu-worker.test.ts';
 import { runTokenMeterTests } from '../tests/token-meter.test.ts';
 import { runRegenNoticeTests } from '../tests/regen-notice.test.ts';
+import { runApiKeyTests } from '../tests/api-v1-keys.test.ts';
 
 async function main() {
   console.log('========================================');
@@ -39,6 +40,7 @@ async function main() {
     await runVieneuWorkerTests();
     runTokenMeterTests();
     runRegenNoticeTests();
+    runApiKeyTests();
 
     console.log('========================================');
     console.log('✅ ALL TEST SUITES PASSED SUCCESSFULLY');

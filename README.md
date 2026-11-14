@@ -144,3 +144,9 @@ Bucket `reference-images` riêng tư, tối đa 10MB, chỉ PNG/JPEG/WebP. Ngư�
 - Email Magic Link phải dùng template `token_hash` ở mục "Cấu hình Supabase Auth" phía trên, để link trong thư trỏ về domain của site.
 - Hạn chế: đăng nhập Google vẫn chuyển qua `<project-ref>.supabase.co/auth/v1/callback` và màn hình Google có thể hiện tên Supabase. Muốn ẩn hoàn toàn cần Custom Domain của Supabase (gói trả phí).
 - Tải file ảnh tham chiếu đi thẳng tới Supabase (`createSupabaseStorageClient`), không qua proxy của Netlify.
+
+## API riêng của web (`/api/v1`)
+- Xác thực bằng API key (`Authorization: Bearer snk_...`), tách khỏi API nội bộ dùng cookie phiên.
+- Cần chạy migration `supabase/migrations/024_api_keys.sql` trước khi deploy.
+- Không cần đổi gì trên VPS. Chi tiết endpoint, cách tạo khóa và mã lỗi: `docs/API-V1.md`.
+- Test: `tests/api-v1-keys.test.ts`.
