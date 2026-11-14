@@ -50,6 +50,7 @@ export async function createJobForUser(userId: string, body: unknown): Promise<C
 
   const { kind, prompt, duration, aspectRatio, resolution, style, pipeline, referenceImages, service, voiceover, promptOptions, imageService, scriptOptions, lookbook } = parseResult.data;
 
+
   if (lookbook && kind !== 'image') {
     return fail(400, 'INVALID_INPUT', 'Lookbook phải dùng kind image.');
   }

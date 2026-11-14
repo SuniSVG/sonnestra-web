@@ -130,3 +130,6 @@ export const UGC_SCENES: UgcScene[] = [
 /** Giới hạn hàng đợi gửi lên VPS (theo mô hình của Kurumi: chỉ chạy một việc mỗi lúc). */
 export const UGC_QUEUE_LIMIT = 10;
 export const UGC_JOB_TIMEOUT_MS = 30_000;
+
+/** Video mẫu cho lượt demo (file có sẵn trong public/videos). Lượt demo không trừ token và không gọi VPS. */
+export const UGC_DEMO_VIDEO_SRC = '/videos/login-bg.mp4';

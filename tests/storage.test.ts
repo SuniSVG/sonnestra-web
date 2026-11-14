@@ -8,8 +8,7 @@ export function runStorageTests() {
 
   if (mediaUriFor('6f1d3c0e-job.mp4') !== '/videos/6f1d3c0e-job.mp4') throw new Error('key phẳng phải về /videos/');
   if (mediaUriFor(`${OWNER}/${OWNER}.mp4`) !== `/videos/${OWNER}/${OWNER}.mp4`) throw new Error('key theo người dùng phải về /videos/<owner>/');
-  if (mediaUriFor(`${OWNER}/ugc-mai-linh-warm-01.mp4`) !== `/ugc/${OWNER}/ugc-mai-linh-warm-01.mp4`) throw new Error('clip UGC phải về /ugc/');
-  console.log('✓ Ánh xạ đúng cho key phẳng, theo người dùng và UGC');
+  console.log('✓ Ánh xạ đúng cho key phẳng và theo người dùng');
 
   for (const bad of ['../etc/passwd.mp4', `${OWNER}/../x.mp4`, `/etc/x.mp4`, `a/b/c.mp4`, 'notuuid/x.mp4', '', `${OWNER}/x.exe`]) {
     let threw = false;

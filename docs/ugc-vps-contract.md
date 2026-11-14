@@ -23,11 +23,26 @@ Trả 200 với `{ "worker": "<tên hoặc phiên bản>" }`. Body rỗng.
 Body JSON:
 
 ```json
-{ "promptId": "ugc-01", "title": "Serum dưỡng ẩm buổi sáng", "prompt": "…", "durationSec": 15 }
+{ "videoId": "<uuid của video trên web>", "promptId": "ugc-01", "title": "Serum dưỡng ẩm buổi sáng", "prompt": "…", "durationSec": 15 }
 ```
+
+Web chỉ gọi endpoint này sau khi đã trừ token cho video (20 token mỗi 5 giây). Nếu VPS không nhận việc, web hoàn token.
 
 - `durationSec` chỉ nhận 5, 10, 15, 20.
 - Trả **202** kèm `{ "id": "<mã việc trên VPS>" }` khi đã nhận việc. 429 nếu worker đang bận.
-- Việc tạo video chạy bất đồng bộ. Trạng thái hoàn tất nên được gửi về web qua callback (chưa triển khai trong bản này).
+- Việc tạo video chạy bất đồng bộ. Khi xong, VPS gọi callback bên dưới.
 
-Phía web chỉ coi việc là "đã gửi" khi nhận 202. Không hiển thị là "video xong".
+## POST /api/webhooks/ugc (VPS gọi về web)
+
+Cùng cách ký HMAC với `UGC_VPS_SECRET`. Body JSON, một trong hai dạng:
+
+```json
+{ "videoId": "<uuid>", "status": "ready", "outputKey": "<userId>/ugc-<videoId>.mp4" }
+{ "videoId": "<uuid>", "status": "failed", "error": "mô tả ngắn" }
+```
+
+- `ready`: `outputKey` phải đúng `<userId>/ugc-<videoId>.mp4`, nếu không web trả 422. Video được phát qua media server (`/ugc/...`), link ký hết hạn sau 10 phút.
+- `failed`: web hoàn token cho video đó (chỉ một lần).
+- Gọi lại nhiều lần vẫn an toàn.
+
+Trình duyệt chỉ coi video "sẵn sàng" khi web nhận callback `ready`, không coi là xong khi VPS nhận việc.

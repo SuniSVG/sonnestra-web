@@ -35,13 +35,9 @@ const nextConfig: NextConfig = {
   transpilePackages: ['motion'],
   // Chuyển tiếp yêu cầu xác thực từ /_sb sang Supabase, để trình duyệt chỉ thấy domain của site.
   async rewrites() {
-    // Danh mục cho tác nhân AI nằm ở đường dẫn chuẩn /.well-known/ (xem lib/seo/agent-discovery.ts)
-    const rules: Array<{ source: string; destination: string }> = [
-      { source: '/.well-known/ai-catalog.json', destination: '/ai-catalog.json' },
-    ];
     const upstream = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    if (upstream) rules.push({ source: '/_sb/:path*', destination: `${upstream.replace(/\/$/, '')}/:path*` });
-    return rules;
+    if (!upstream) return [];
+    return [{ source: '/_sb/:path*', destination: `${upstream.replace(/\/$/, '')}/:path*` }];
   },
   async headers() {
     return [

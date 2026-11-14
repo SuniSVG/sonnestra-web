@@ -119,8 +119,8 @@ export async function runUgcTests() {
   console.log('✓ Cấu hình VPS được kiểm tra đúng');
 
   // Validate payload
-  check(ugcJobRequestSchema.safeParse({ promptId: 'ugc-01', title: 'T', prompt: 'mô tả đủ dài để gửi', durationSec: 7 }).success === false, 'Thời lượng ngoài danh sách bị từ chối');
-  check(ugcJobRequestSchema.safeParse({ promptId: 'ugc-01', title: 'T', prompt: 'mô tả đủ dài để gửi', durationSec: 15 }).success === true, 'Payload hợp lệ được chấp nhận');
+  check(ugcJobRequestSchema.safeParse({ videoId: '6f1d3c0e-1111-4aaa-9bbb-222233334444', promptId: 'ugc-01', title: 'T', prompt: 'mô tả đủ dài để gửi', durationSec: 7 }).success === false, 'Thời lượng ngoài danh sách bị từ chối');
+  check(ugcJobRequestSchema.safeParse({ videoId: '6f1d3c0e-1111-4aaa-9bbb-222233334444', promptId: 'ugc-01', title: 'T', prompt: 'mô tả đủ dài để gửi', durationSec: 15 }).success === true, 'Payload hợp lệ được chấp nhận');
   console.log('✓ Payload gửi VPS được kiểm tra');
 
   // Chữ ký: VPS xác thực được bằng cùng cơ chế với n8n; sai khóa thì không khớp
@@ -136,7 +136,7 @@ export async function runUgcTests() {
     const now = 1_700_000_000;
     const health = await checkUgcVps(cfg, fakeFetch as never, now);
     check(health.ok === true, 'Health thành công khi VPS trả 200');
-    const sub = await submitUgcJob(cfg, { promptId: 'ugc-01', title: 'T', prompt: 'mô tả đủ dài để gửi', durationSec: 15 }, fakeFetch as never, now);
+    const sub = await submitUgcJob(cfg, { videoId: '6f1d3c0e-1111-4aaa-9bbb-222233334444', promptId: 'ugc-01', title: 'T', prompt: 'mô tả đủ dài để gửi', durationSec: 15 }, fakeFetch as never, now);
     check(sub.ok === true && sub.remoteId === 'remote-1', 'Gửi việc thành công khi VPS trả 202');
     const post = seen[seen.length - 1];
     check(verifyN8nSignature(post.body, post[N8N_TIMESTAMP_HEADER], post[N8N_SIGNATURE_HEADER], SECRET, now), 'Chữ ký gửi VPS phải đúng với khóa chung');
@@ -145,10 +145,10 @@ export async function runUgcTests() {
   {
     const cfg = { url: 'https://ugc.example.com', secret: SECRET };
     const unauthorized = async () => new Response('no', { status: 401 });
-    const r = await submitUgcJob(cfg, { promptId: 'ugc-01', title: 'T', prompt: 'mô tả đủ dài để gửi', durationSec: 15 }, unauthorized as never, 1);
+    const r = await submitUgcJob(cfg, { videoId: '6f1d3c0e-1111-4aaa-9bbb-222233334444', promptId: 'ugc-01', title: 'T', prompt: 'mô tả đủ dài để gửi', durationSec: 15 }, unauthorized as never, 1);
     check(!r.ok && r.error === 'VPS_BAD_SECRET', 'VPS trả 401 phải báo VPS_BAD_SECRET');
     const busy = async () => new Response('busy', { status: 429 });
-    const r2 = await submitUgcJob(cfg, { promptId: 'ugc-01', title: 'T', prompt: 'mô tả đủ dài để gửi', durationSec: 15 }, busy as never, 1);
+    const r2 = await submitUgcJob(cfg, { videoId: '6f1d3c0e-1111-4aaa-9bbb-222233334444', promptId: 'ugc-01', title: 'T', prompt: 'mô tả đủ dài để gửi', durationSec: 15 }, busy as never, 1);
     check(!r2.ok && r2.error === 'VPS_BUSY', 'VPS trả 429 phải báo VPS_BUSY');
     const down = async () => { throw new TypeError('network down'); };
     const r3 = await checkUgcVps(cfg, down as never, 1);

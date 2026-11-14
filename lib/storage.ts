@@ -8,7 +8,6 @@ import crypto from 'crypto';
  * Hai dạng output_key được hỗ trợ:
  *   - phẳng (video cũ):          "<jobId>.mp4"             → /videos/<jobId>.mp4
  *   - theo người dùng (mới):     "<ownerId>/<jobId>.mp4"   → /videos/<ownerId>/<jobId>.mp4
- *   - clip nền UGC:              "<ownerId>/ugc-<...>.mp4" → /ugc/<ownerId>/ugc-<...>.mp4
  * Nginx ký theo $uri nên URI phải đúng từng đoạn đường dẫn trên đĩa.
  */
 
@@ -35,9 +34,7 @@ export function mediaUriFor(outputKey: string): string {
     return `/videos/${parts[0]}`;
   }
   if (parts.length === 2 && UUID_RE.test(parts[0]) && FILE_RE.test(parts[1])) {
-    // Clip UGC có tiền tố "ugc-" được phục vụ từ /ugc/, còn lại thuộc /videos/
-    const root = parts[1].startsWith('ugc-') ? 'ugc' : 'videos';
-    return `/${root}/${parts[0]}/${parts[1]}`;
+    return `/videos/${parts[0]}/${parts[1]}`;
   }
   throw new Error('output_key không hợp lệ');
 }

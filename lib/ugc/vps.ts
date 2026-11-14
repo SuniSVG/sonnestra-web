@@ -33,6 +33,7 @@ export function getUgcVpsConfig(env: Record<string, string | undefined> = proces
 }
 
 export const ugcJobRequestSchema = z.object({
+  videoId: z.string().uuid(),
   promptId: z.string().min(1).max(40),
   title: z.string().min(1).max(120),
   prompt: z.string().min(10).max(1200),

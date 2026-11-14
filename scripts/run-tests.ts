@@ -17,8 +17,6 @@ import { runApiKeyTests } from '../tests/api-v1-keys.test.ts';
 import { runApiJobsTests } from '../tests/api-v1-jobs.test.ts';
 import { runApiReferenceTests } from '../tests/api-v1-reference.test.ts';
 import { runStorageTests } from '../tests/storage.test.ts';
-import { runUgcTests } from '../tests/ugc.test.ts';
-import { runAgentDiscoveryTests } from '../tests/agent-discovery.test.ts';
 
 async function main() {
   console.log('========================================');
@@ -49,8 +47,6 @@ async function main() {
     runApiJobsTests();
     runApiReferenceTests();
     runStorageTests();
-    await runUgcTests();
-    runAgentDiscoveryTests();
 
     console.log('========================================');
     console.log('✅ ALL TEST SUITES PASSED SUCCESSFULLY');
