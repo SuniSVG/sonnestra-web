@@ -3,20 +3,25 @@
 import React, { useState, useRef } from 'react';
 import { Play, Sparkles, Film, Copy, Check } from 'lucide-react';
 import { GALLERY_SAMPLES, GallerySample } from '@/config/gallery';
-import Link from 'next/link';
+import Link from '@/components/i18n/LocalizedLink';
+import { useLocale } from '@/components/i18n/LocaleProvider';
+
+/** Khóa nội bộ cho nút "Tất cả", tách khỏi nhãn hiển thị theo ngôn ngữ. */
+const ALL = '__all__';
 
 export default function SampleGallery() {
-  const [activeCategory, setActiveCategory] = useState<string>('Tất cả');
+  const en = useLocale() === 'en';
+  const [activeCategory, setActiveCategory] = useState<string>(ALL);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  const categories = ['Tất cả', ...Array.from(new Set(GALLERY_SAMPLES.map((s) => s.category)))];
+  const categories = [ALL, ...Array.from(new Set(GALLERY_SAMPLES.map((s) => s.category)))];
 
-  const filteredSamples = activeCategory === 'Tất cả'
+  const filteredSamples = activeCategory === ALL
     ? GALLERY_SAMPLES
     : GALLERY_SAMPLES.filter((s) => s.category === activeCategory);
 
   const handleCopyPrompt = (sample: GallerySample) => {
-    navigator.clipboard.writeText(sample.prompt);
+    navigator.clipboard.writeText(en ? sample.promptEn : sample.prompt);
     setCopiedId(sample.id);
     setTimeout(() => setCopiedId(null), 2000);
   };
@@ -27,13 +32,15 @@ export default function SampleGallery() {
         <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 gap-4">
           <div>
             <span className="text-xs uppercase tracking-widest text-[#FF9F1C] font-bold bg-[#FF9F1C]/10 px-3 py-1 rounded-full border border-[#FF9F1C]/20">
-              Thư viện tác phẩm mẫu
+              {en ? 'Sample works gallery' : 'Thư viện tác phẩm mẫu'}
             </span>
             <h2 className="text-2xl sm:text-3xl font-bold text-[#F8FAFC] mt-3">
-              Chất lượng video AI chân thực & chuẩn điện ảnh
+              {en ? 'Realistic, cinematic-quality AI video' : 'Chất lượng video AI chân thực & chuẩn điện ảnh'}
             </h2>
             <p className="text-[#94A3B8] text-sm sm:text-base mt-2">
-              Khám phá các tác phẩm được tạo trực tiếp từ câu lệnh mô tả. Bấm "Sao chép Prompt" để dùng lại ý tưởng của bạn.
+              {en
+                ? 'Explore works created directly from text prompts. Click "Copy prompt" to reuse the idea.'
+                : 'Khám phá các tác phẩm được tạo trực tiếp từ câu lệnh mô tả. Bấm "Sao chép Prompt" để dùng lại ý tưởng của bạn.'}
             </p>
           </div>
           <Link
@@ -41,7 +48,7 @@ export default function SampleGallery() {
             className="inline-flex items-center gap-2 bg-[#121B2E] hover:bg-[#1A2540] border border-[#26324D] text-[#F8FAFC] px-4 py-2 rounded-full text-sm font-semibold transition-colors shrink-0"
           >
             <Sparkles className="w-4 h-4 text-[#FF9F1C]" />
-            <span>Thử tạo với ý tưởng của bạn</span>
+            <span>{en ? 'Try creating with your own idea' : 'Thử tạo với ý tưởng của bạn'}</span>
           </Link>
         </div>
 
@@ -57,7 +64,7 @@ export default function SampleGallery() {
                   : 'bg-[#121B2E] text-[#94A3B8] hover:text-[#F8FAFC] border border-[#26324D]'
               }`}
             >
-              {cat}
+              {cat === ALL ? (en ? 'All' : 'Tất cả') : en ? (GALLERY_SAMPLES.find((s) => s.category === cat)?.categoryEn ?? cat) : cat}
             </button>
           ))}
         </div>
@@ -87,6 +94,7 @@ function SampleVideoCard({
   onCopyPrompt: () => void;
   isCopied: boolean;
 }) {
+  const en = useLocale() === 'en';
   const [isHovered, setIsHovered] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
 
@@ -133,7 +141,7 @@ function SampleVideoCard({
         ) : (
           <img
             src={sample.thumbnailUrl}
-            alt={sample.title}
+            alt={en ? sample.titleEn : sample.title}
             loading="lazy"
             className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
           />
@@ -171,13 +179,13 @@ function SampleVideoCard({
       <div className="p-4 flex-1 flex flex-col justify-between space-y-3 bg-[#121B2E]">
         <div>
           <span className="text-[11px] uppercase tracking-wider text-[#94A3B8] font-medium">
-            {sample.category}
+            {en ? sample.categoryEn : sample.category}
           </span>
           <h3 className="text-base font-semibold text-[#F8FAFC] line-clamp-1 mt-0.5">
-            {sample.title}
+            {en ? sample.titleEn : sample.title}
           </h3>
           <p className="text-xs text-[#94A3B8] line-clamp-2 mt-1.5 leading-relaxed bg-[#1A2540] p-2 rounded-lg border border-[#26324D]/60 font-mono">
-            &ldquo;{sample.prompt}&rdquo;
+            &ldquo;{en ? sample.promptEn : sample.prompt}&rdquo;
           </p>
         </div>
 
@@ -185,26 +193,26 @@ function SampleVideoCard({
           <button
             onClick={onCopyPrompt}
             className="flex items-center gap-1.5 text-[#94A3B8] hover:text-[#FF9F1C] transition-colors py-1 px-2 rounded-md hover:bg-[#1A2540]"
-            title="Sao chép câu lệnh này để dùng thử"
+            title={en ? 'Copy this prompt to try it' : 'Sao chép câu lệnh này để dùng thử'}
           >
             {isCopied ? (
               <>
                 <Check className="w-3.5 h-3.5 text-[#34D399]" />
-                <span className="text-[#34D399] font-medium">Đã chép</span>
+                <span className="text-[#34D399] font-medium">{en ? 'Copied' : 'Đã chép'}</span>
               </>
             ) : (
               <>
                 <Copy className="w-3.5 h-3.5" />
-                <span>Sao chép Prompt</span>
+                <span>{en ? 'Copy prompt' : 'Sao chép Prompt'}</span>
               </>
             )}
           </button>
 
           <Link
-            href={`/create?prompt=${encodeURIComponent(sample.prompt)}&ratio=${sample.aspectRatio}`}
+            href={`/create?prompt=${encodeURIComponent(en ? sample.promptEn : sample.prompt)}&ratio=${sample.aspectRatio}`}
             className="flex items-center gap-1 text-[#FF9F1C] hover:text-[#FFB347] font-medium"
           >
-            <span>Tạo tương tự</span>
+            <span>{en ? 'Create similar' : 'Tạo tương tự'}</span>
             <Film className="w-3.5 h-3.5" />
           </Link>
         </div>

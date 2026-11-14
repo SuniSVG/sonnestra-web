@@ -23,6 +23,6 @@ export async function GET(req: NextRequest) {
     });
   } catch (err) {
     console.error('[api/v1/me] lỗi:', err);
-    return apiError(500, 'INTERNAL', 'Không tải được thông tin tài khoản.');
+    return apiError(500, 'INTERNAL', 'Could not load account details.');
   }
 }

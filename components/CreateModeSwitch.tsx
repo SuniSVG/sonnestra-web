@@ -1,7 +1,8 @@
 'use client';
 
 import React from 'react';
-import Link from 'next/link';
+import Link from '@/components/i18n/LocalizedLink';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 import { Film, Image as ImageIcon } from 'lucide-react';
 
 interface CreateModeSwitchProps {
@@ -9,15 +10,16 @@ interface CreateModeSwitchProps {
 }
 
 const MODES = [
-  { key: 'video', href: '/create/free', label: 'Tạo video', Icon: Film },
-  { key: 'image', href: '/create/free/image', label: 'Tạo ảnh', Icon: ImageIcon },
+  { key: 'video', href: '/create/free', label: 'Tạo video', labelEn: 'Create video', Icon: Film },
+  { key: 'image', href: '/create/free/image', label: 'Tạo ảnh', labelEn: 'Create image', Icon: ImageIcon },
 ] as const;
 
 /** Hai nút chuyển đổi giữa tạo video và tạo ảnh trong phần miễn phí */
 export default function CreateModeSwitch({ active }: CreateModeSwitchProps) {
+  const en = useLocale() === 'en';
   return (
-    <div role="tablist" aria-label="Chọn loại nội dung" className="mt-6 grid grid-cols-2 gap-2 rounded-2xl bg-[#111B2E] border border-white/10 p-1.5">
-      {MODES.map(({ key, href, label, Icon }) => {
+    <div role="tablist" aria-label={en ? 'Choose content type' : 'Chọn loại nội dung'} className="mt-6 grid grid-cols-2 gap-2 rounded-2xl bg-[#111B2E] border border-white/10 p-1.5">
+      {MODES.map(({ key, href, label, labelEn, Icon }) => {
         const isActive = key === active;
         return (
           <Link
@@ -33,7 +35,7 @@ export default function CreateModeSwitch({ active }: CreateModeSwitchProps) {
             }`}
           >
             <Icon className="w-4 h-4" />
-            <span>{label}</span>
+            <span>{en ? labelEn : label}</span>
           </Link>
         );
       })}

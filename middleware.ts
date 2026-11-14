@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { publicOrigin } from '@/lib/http/origin';
 import { SUPABASE_AUTH_COOKIE } from '@/lib/supabase/config';
-import { LOCALE_COOKIE, LOCALE_HEADER, resolveLocale } from '@/lib/i18n/config';
+import { LOCALE_COOKIE, LOCALE_HEADER } from '@/lib/i18n/config';
 
 /**
  * Chặn các trang cần đăng nhập ngay ở tầng máy chủ.
@@ -21,42 +21,74 @@ const PROTECTED_PREFIXES = [
   '/image',
 ];
 
-/** Quốc gia của người truy cập: header từ nhà cung cấp hosting hoặc CDN. */
-function countryOf(request: NextRequest): string | undefined {
-  return (
-    request.headers.get('x-country') ??
-    request.headers.get('x-vercel-ip-country') ??
-    request.headers.get('cf-ipcountry') ??
-    undefined
-  );
-}
+/**
+ * Ngôn ngữ nằm trong đường dẫn:
+ *  - Không tiền tố (/pricing): tiếng Việt, là bản chuẩn.
+ *  - /en/pricing: tiếng Anh. Bản này được viết lại (rewrite) về cùng trang, nên không cần thư mục riêng.
+ *  - /vi/pricing: chuyển 301 về /pricing để không có hai URL cho cùng một nội dung.
+ * Lý do: trước đây ngôn ngữ theo IP, nên trình thu thập dữ liệu ở Mỹ chỉ thấy bản tiếng Anh.
+ */
+const LOCALE_PREFIX_RE = /^\/(en|vi)(?=\/|$)/;
+
+const LOCALE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 
 export async function middleware(request: NextRequest) {
-  const { pathname, search } = request.nextUrl;
+  const { search } = request.nextUrl;
+  const rawPath = request.nextUrl.pathname;
+  const prefix = rawPath.match(LOCALE_PREFIX_RE)?.[1] as 'en' | 'vi' | undefined;
+  const bare = prefix ? rawPath.slice(prefix.length + 1) || '/' : rawPath;
+  const origin = publicOrigin(request);
 
-  // Ngôn ngữ: cookie người dùng chọn > IP Việt Nam (vi) > nơi khác (en)
-  const locale = resolveLocale(request.cookies.get(LOCALE_COOKIE)?.value, countryOf(request));
+  if (prefix === 'vi') {
+    return NextResponse.redirect(new URL(`${bare}${search}`, origin), 301);
+  }
+
+  // Người đã chọn tiếng Anh mà vào đường dẫn không tiền tố (ví dụ từ liên kết nội bộ) thì chuyển sang /en.
+  // Chỉ áp dụng cho yêu cầu mở trang HTML, không áp dụng cho API hay tài nguyên. Trình thu thập không có cookie nên không bị ảnh hưởng.
+  const cookieLocale = request.cookies.get(LOCALE_COOKIE)?.value;
+  const wantsPage = request.headers.get('accept')?.includes('text/html') ?? false;
+  if (!prefix && cookieLocale === 'en' && wantsPage && !bare.startsWith('/api/')) {
+    const redirect = NextResponse.redirect(new URL(`${bare === '/' ? '/en' : `/en${bare}`}${search}`, origin), 302);
+    redirect.headers.append('Vary', 'Cookie');
+    return redirect;
+  }
+
+  const isEn = prefix === 'en';
+  const locale = isEn ? 'en' : 'vi';
+  const publicPath = isEn ? (bare === '/' ? '/en' : `/en${bare}`) : bare;
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set(LOCALE_HEADER, locale);
+
   const passThrough = () => {
-    const response = NextResponse.next({ request: { headers: requestHeaders } });
-    // Cùng một URL nhưng khác ngôn ngữ thì không được dùng chung cache
-    response.headers.append('Vary', 'Cookie, X-Country');
+    let response: NextResponse;
+    if (isEn) {
+      const target = request.nextUrl.clone();
+      target.pathname = bare;
+      response = NextResponse.rewrite(target, { request: { headers: requestHeaders } });
+      response.cookies.set(LOCALE_COOKIE, 'en', {
+        path: '/',
+        maxAge: LOCALE_COOKIE_MAX_AGE,
+        sameSite: 'lax',
+        secure: origin.startsWith('https:'),
+      });
+    } else {
+      response = NextResponse.next({ request: { headers: requestHeaders } });
+    }
+    // Cùng một URL nhưng khác nội dung theo cookie ngôn ngữ thì không được dùng chung cache
+    response.headers.append('Vary', 'Cookie');
     return response;
   };
 
   // Mã đăng nhập lạc sang trang khác /auth/confirm: chỉ bỏ tham số code khỏi URL rồi chuyển về đúng đường dẫn đó.
-  // Không đưa lại về /auth/confirm, nên không thể tạo vòng lặp chuyển hướng. Phiên đăng nhập được xử lý ở /auth/confirm.
-  if (request.nextUrl.searchParams.has('code') && !pathname.startsWith('/auth/confirm')) {
-    const clean = new URL(pathname, publicOrigin(request));
+  if (request.nextUrl.searchParams.has('code') && !bare.startsWith('/auth/confirm')) {
+    const clean = new URL(publicPath, origin);
     request.nextUrl.searchParams.forEach((value, key) => {
       if (key !== 'code') clean.searchParams.append(key, value);
     });
     return NextResponse.redirect(clean);
   }
-  const isProtected = PROTECTED_PREFIXES.some(
-    (p) => pathname === p || pathname.startsWith(`${p}/`)
-  );
+
+  const isProtected = PROTECTED_PREFIXES.some((p) => bare === p || bare.startsWith(`${p}/`));
   if (!isProtected) return passThrough();
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -85,8 +117,8 @@ export async function middleware(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   if (!user) {
-    const loginUrl = new URL('/auth/login', publicOrigin(request));
-    loginUrl.searchParams.set('next', `${pathname}${search}`);
+    const loginUrl = new URL('/auth/login', origin);
+    loginUrl.searchParams.set('next', `${publicPath}${search}`);
     return NextResponse.redirect(loginUrl);
   }
 

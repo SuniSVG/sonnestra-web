@@ -1,5 +1,6 @@
 import React from 'react';
-import Link from 'next/link';
+import { withSeo } from '@/lib/seo/meta';
+import Link from '@/components/i18n/LocalizedLink';
 import type { Metadata } from 'next';
 import { BRAND } from '@/config/brand';
 import { LegalLayout, LegalSection, LegalTable, LegalList, OwnerNote, type LegalTocItem } from '@/components/LegalLayout';
@@ -7,12 +8,12 @@ import { getLocale } from '@/lib/i18n/server';
 
 export async function generateMetadata(): Promise<Metadata> {
   const en = (await getLocale()) === 'en';
-  return {
+  return withSeo({
     title: en ? `AI-Generated Content Disclosure - ${BRAND.name}` : `Minh bạch nội dung do AI tạo - ${BRAND.name}`,
     description: en
       ? `How ${BRAND.name} and its users disclose, label and use AI-generated video, images and voices.`
       : `Cách ${BRAND.name} và người dùng công bố, gắn nhãn và sử dụng video, ảnh và giọng nói do AI tạo.`,
-  };
+  }, '/ai-disclosure', en);
 }
 
 export default async function AiDisclosurePage() {

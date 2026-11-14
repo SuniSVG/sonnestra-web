@@ -13,11 +13,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     const { id } = await params;
     const job = await getJobById(id);
     if (!job || job.user_id !== auth.ctx.userId) {
-      return apiError(404, 'NOT_FOUND', 'Không tìm thấy tác vụ này.');
+      return apiError(404, 'NOT_FOUND', 'Job not found.');
     }
     return apiOk(presentJob(job));
   } catch (err) {
     console.error('[api/v1/jobs/:id GET] lỗi:', err);
-    return apiError(500, 'INTERNAL', 'Không tải được tác vụ.');
+    return apiError(500, 'INTERNAL', 'Could not load the job.');
   }
 }

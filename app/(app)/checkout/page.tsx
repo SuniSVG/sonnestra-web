@@ -2,12 +2,14 @@
 
 import React, { useState, useEffect, Suspense, useRef } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
-import Link from 'next/link';
+import Link from '@/components/i18n/LocalizedLink';
 import Image from 'next/image';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import { CREDIT_PACKS, CreditPack, formatVnd } from '@/config/pricing';
 import { BRAND } from '@/config/brand';
+import { packName } from '@/config/pack-i18n';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 import { buildVietQrPayload } from '@/lib/payment/vietqr';
 import QRCode from 'qrcode';
 import {
@@ -37,6 +39,8 @@ interface OrderData {
 function CheckoutContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
+  const en = useLocale() === 'en';
+  const v = (vi: string, e: string) => (en ? e : vi);
 
   const initialPackId = searchParams.get('pack') || 'pack_creator';
   const [selectedPack, setSelectedPack] = useState<CreditPack>(
@@ -114,7 +118,7 @@ function CheckoutContent() {
 
       const data = await res.json();
       if (!res.ok) {
-        setErrorMsg(data.error?.message || 'Không thể tạo đơn hàng');
+        setErrorMsg(data.error?.message || v('Không thể tạo đơn hàng', 'Could not create the order'));
       } else {
         const ord = data.order;
         setOrder({
@@ -134,7 +138,7 @@ function CheckoutContent() {
         setTimeLeftSeconds(seconds);
       }
     } catch {
-      setErrorMsg('Lỗi kết nối máy chủ khi tạo đơn hàng');
+      setErrorMsg(v('Lỗi kết nối máy chủ khi tạo đơn hàng', 'Connection error while creating the order'));
     } finally {
       setLoadingOrder(false);
     }
@@ -215,13 +219,16 @@ function CheckoutContent() {
       {/* Header */}
       <div className="mb-10 text-center sm:text-left">
         <span className="text-xs uppercase tracking-widest text-[#FF9F1C] font-bold bg-[#FF9F1C]/10 px-3 py-1 rounded-full border border-[#FF9F1C]/20">
-          Cổng thanh toán tự động SePay
+          {v('Cổng thanh toán tự động SePay', 'Automatic SePay payment gateway')}
         </span>
         <h1 className="text-2xl sm:text-4xl font-extrabold text-[#F8FAFC] mt-3">
-          Thanh toán nạp Credit
+          {v('Thanh toán nạp Credit', 'Pay to top up credits')}
         </h1>
         <p className="text-sm text-[#94A3B8] mt-1">
-          Chuyển khoản chính xác số tiền và nội dung để hệ thống tự động cộng credit sau 15-30 giây.
+          {v(
+            'Chuyển khoản chính xác số tiền và nội dung để hệ thống tự động cộng credit sau 15-30 giây.',
+            'Transfer the exact amount with the exact note and the system will add your credits automatically within 15–30 seconds.'
+          )}
         </p>
       </div>
 
@@ -249,15 +256,15 @@ function CheckoutContent() {
             >
               {pack.popular && (
                 <span className="absolute top-2 right-2 bg-[#FF9F1C] text-[#0B1220] text-[9px] font-bold px-1.5 py-0.5 rounded-full">
-                  Phổ biến
+                  {v('Phổ biến', 'Popular')}
                 </span>
               )}
               {pack.kind === 'plan' && (
                 <span className="absolute top-2 right-2 bg-[#34D399] text-[#0B1220] text-[9px] font-bold px-1.5 py-0.5 rounded-full">
-                  30 ngày
+                  {v('30 ngày', '30 days')}
                 </span>
               )}
-              <div className="font-bold text-xs sm:text-sm text-[#F8FAFC]">{pack.name}</div>
+              <div className="font-bold text-xs sm:text-sm text-[#F8FAFC]">{packName(pack, en)}</div>
               <div className="text-sm sm:text-base font-extrabold text-[#FF9F1C] mt-1">
                 {formatVnd(pack.priceVnd)}
               </div>
@@ -277,13 +284,13 @@ function CheckoutContent() {
           </div>
           <div>
             <span className="text-xs font-bold text-[#34D399] uppercase tracking-wider">
-              Giao dịch hoàn tất
+              {v('Giao dịch hoàn tất', 'Transaction complete')}
             </span>
             <h2 className="text-2xl font-bold text-[#F8FAFC] mt-1">
-              Thanh toán thành công!
+              {v('Thanh toán thành công!', 'Payment successful!')}
             </h2>
             <p className="text-sm text-[#94A3B8] mt-2 max-w-md mx-auto">
-              Đơn hàng <strong className="text-[#F8FAFC] font-mono">{order.code}</strong> đã được xác nhận. Chúng tôi đã cộng <strong className="text-[#FF9F1C]">{order.credits} credits</strong> vào tài khoản của bạn.
+              {en ? 'Order ' : 'Đơn hàng '}<strong className="text-[#F8FAFC] font-mono">{order.code}</strong>{en ? ' is confirmed. We have added ' : ' đã được xác nhận. Chúng tôi đã cộng '}<strong className="text-[#FF9F1C]">{order.credits} credits</strong>{en ? ' to your account.' : ' vào tài khoản của bạn.'}
             </p>
           </div>
 
@@ -293,13 +300,13 @@ function CheckoutContent() {
               className="w-full sm:w-auto bg-[#FF9F1C] hover:bg-[#FFB347] text-[#0B1220] px-8 py-3 rounded-full font-bold text-sm transition-all shadow-lg flex items-center justify-center gap-2"
             >
               <Sparkles className="w-4 h-4" />
-              <span>Tạo video ngay</span>
+              <span>{v('Tạo video ngay', 'Create video now')}</span>
             </Link>
             <Link
               href="/dashboard"
               className="w-full sm:w-auto bg-[#1A2540] hover:bg-[#26324D] text-[#F8FAFC] px-6 py-3 rounded-full font-semibold text-sm transition-colors border border-[#26324D]"
             >
-              Xem lịch sử đơn hàng
+              {v('Xem lịch sử đơn hàng', 'View order history')}
             </Link>
           </div>
         </div>
@@ -312,16 +319,19 @@ function CheckoutContent() {
             <AlertCircle className="w-10 h-10" />
           </div>
           <h2 className="text-xl font-bold text-[#F87171]">
-            Đơn hàng đã hết thời gian hiệu lực
+            {v('Đơn hàng đã hết thời gian hiệu lực', 'This order has expired')}
           </h2>
           <p className="text-xs text-[#94A3B8] max-w-md mx-auto">
-            Mỗi mã đơn hàng có thời hạn thanh toán 30 phút. Bạn có thể nhấn bên dưới để tạo lại mã chuyển khoản mới.
+            {v(
+              'Mỗi mã đơn hàng có thời hạn thanh toán 30 phút. Bạn có thể nhấn bên dưới để tạo lại mã chuyển khoản mới.',
+              'Each order code is valid for payment for 30 minutes. Click below to create a new transfer code.'
+            )}
           </p>
           <button
             onClick={() => handleCreateOrder(selectedPack.id)}
             className="bg-[#FF9F1C] text-[#0B1220] px-6 py-2.5 rounded-full font-bold text-xs"
           >
-            Tạo lại đơn thanh toán mới
+            {v('Tạo lại đơn thanh toán mới', 'Create a new payment order')}
           </button>
         </div>
       )}
@@ -335,7 +345,7 @@ function CheckoutContent() {
             <div className="flex items-center justify-between border-b border-[#1A2540] pb-4">
               <div className="flex items-center gap-2 text-xs text-[#94A3B8]">
                 <Clock className="w-4 h-4 text-[#FF9F1C]" />
-                <span>Thời gian thanh toán còn lại:</span>
+                <span>{v('Thời gian thanh toán còn lại:', 'Time left to pay:')}</span>
               </div>
               <span className="font-mono text-base font-bold text-[#FF9F1C] bg-[#FF9F1C]/10 px-3 py-1 rounded-full border border-[#FF9F1C]/20">
                 {formatTimer(timeLeftSeconds)}
@@ -348,7 +358,7 @@ function CheckoutContent() {
               <div className="bg-[#0B1220] p-4 rounded-xl border border-[#26324D] flex items-center justify-between">
                 <div>
                   <span className="text-[11px] uppercase tracking-wider text-[#94A3B8] block">
-                    Ngân hàng thụ hưởng
+                    {v('Ngân hàng thụ hưởng', 'Beneficiary bank')}
                   </span>
                   <span className="text-sm font-bold text-[#F8FAFC]">
                     {BRAND.bankTransfer.bankName}
@@ -361,7 +371,7 @@ function CheckoutContent() {
               <div className="bg-[#0B1220] p-4 rounded-xl border border-[#26324D] flex items-center justify-between">
                 <div>
                   <span className="text-[11px] uppercase tracking-wider text-[#94A3B8] block">
-                    Số tài khoản
+                    {v('Số tài khoản', 'Account number')}
                   </span>
                   <span className="text-lg font-mono font-bold text-[#F8FAFC]">
                     {BRAND.bankTransfer.accountNumber}
@@ -370,17 +380,17 @@ function CheckoutContent() {
                 <button
                   onClick={() => copyToClipboard(BRAND.bankTransfer.accountNumber, 'acc')}
                   className="p-2 rounded-lg bg-[#1A2540] hover:bg-[#26324D] text-[#94A3B8] hover:text-[#FF9F1C] transition-colors flex items-center gap-1.5 text-xs font-semibold"
-                  title="Sao chép số tài khoản"
+                  title={v('Sao chép số tài khoản', 'Copy account number')}
                 >
                   {copiedField === 'acc' ? (
                     <>
                       <Check className="w-4 h-4 text-[#34D399]" />
-                      <span className="text-[#34D399]">Đã chép</span>
+                      <span className="text-[#34D399]">{v('Đã chép', 'Copied')}</span>
                     </>
                   ) : (
                     <>
                       <Copy className="w-4 h-4" />
-                      <span>Sao chép</span>
+                      <span>{v('Sao chép', 'Copy')}</span>
                     </>
                   )}
                 </button>
@@ -389,7 +399,7 @@ function CheckoutContent() {
               {/* Field 3: Tên chủ tài khoản */}
               <div className="bg-[#0B1220] p-4 rounded-xl border border-[#26324D]">
                 <span className="text-[11px] uppercase tracking-wider text-[#94A3B8] block">
-                  Tên chủ tài khoản
+                  {v('Tên chủ tài khoản', 'Account holder')}
                 </span>
                 <span className="text-sm font-bold text-[#F8FAFC]">
                   {BRAND.bankTransfer.accountHolder}
@@ -400,7 +410,7 @@ function CheckoutContent() {
               <div className="bg-[#0B1220] p-4 rounded-xl border-2 border-[#FF9F1C]/40 flex items-center justify-between">
                 <div>
                   <span className="text-[11px] uppercase tracking-wider text-[#FF9F1C] font-bold block">
-                    Số tiền chính xác
+                    {v('Số tiền chính xác', 'Exact amount')}
                   </span>
                   <span className="text-2xl font-mono font-extrabold text-[#F8FAFC]">
                     {formatVnd(order.amountVnd)}
@@ -409,17 +419,17 @@ function CheckoutContent() {
                 <button
                   onClick={() => copyToClipboard(order.amountVnd.toString(), 'amount')}
                   className="p-2 rounded-lg bg-[#1A2540] hover:bg-[#26324D] text-[#94A3B8] hover:text-[#FF9F1C] transition-colors flex items-center gap-1.5 text-xs font-semibold"
-                  title="Sao chép số tiền"
+                  title={v('Sao chép số tiền', 'Copy amount')}
                 >
                   {copiedField === 'amount' ? (
                     <>
                       <Check className="w-4 h-4 text-[#34D399]" />
-                      <span className="text-[#34D399]">Đã chép</span>
+                      <span className="text-[#34D399]">{v('Đã chép', 'Copied')}</span>
                     </>
                   ) : (
                     <>
                       <Copy className="w-4 h-4" />
-                      <span>Sao chép</span>
+                      <span>{v('Sao chép', 'Copy')}</span>
                     </>
                   )}
                 </button>
@@ -429,32 +439,35 @@ function CheckoutContent() {
               <div className="bg-[#0B1220] p-4 rounded-xl border-2 border-[#FF9F1C] flex items-center justify-between relative overflow-hidden">
                 <div className="pr-4">
                   <span className="text-[11px] uppercase tracking-wider text-[#FF9F1C] font-bold block">
-                    Nội dung chuyển khoản (Bắt buộc chính xác)
+                    {v('Nội dung chuyển khoản (Bắt buộc chính xác)', 'Transfer note (must be exact)')}
                   </span>
                   <span className="text-2xl font-mono font-extrabold text-[#FF9F1C] tracking-wider">
                     {order.code}
                   </span>
                   <p className="text-[11px] text-[#94A3B8] mt-1">
-                    Hệ thống căn cứ vào mã này để cộng credit tự động cho bạn.
+                    {v('Hệ thống căn cứ vào mã này để cộng credit tự động cho bạn.', 'The system uses this code to add your credits automatically.')}
                   </p>
                   <p className="text-[11px] text-[#FBBF24] mt-2 leading-relaxed">
-                    Nếu ứng dụng ngân hàng không tự điền nội dung, hãy nhập tay đúng mã trên. Giao dịch thiếu mã sẽ không tự cộng credit. Khi đó hãy gửi ảnh chụp giao dịch tới {BRAND.supportEmail} kèm mã đơn để được đối soát.
+                    {v(
+                      'Nếu ứng dụng ngân hàng không tự điền nội dung, hãy nhập tay đúng mã trên. Giao dịch thiếu mã sẽ không tự cộng credit. Khi đó hãy gửi ảnh chụp giao dịch tới',
+                      'If your banking app does not fill in the note automatically, type the code above exactly. A transfer without the code will not add credits automatically. In that case, send a screenshot of the transfer to'
+                    )}{' '}{BRAND.supportEmail}{' '}{v('kèm mã đơn để được đối soát.', 'with your order code for reconciliation.')}
                   </p>
                 </div>
                 <button
                   onClick={() => copyToClipboard(order.code, 'code')}
                   className="px-3 py-2 rounded-xl bg-[#FF9F1C] hover:bg-[#FFB347] text-[#0B1220] font-bold text-xs transition-colors flex items-center gap-1.5 shrink-0 shadow-md"
-                  title="Sao chép nội dung chuyển khoản"
+                  title={v('Sao chép nội dung chuyển khoản', 'Copy transfer note')}
                 >
                   {copiedField === 'code' ? (
                     <>
                       <Check className="w-4 h-4" />
-                      <span>Đã chép</span>
+                      <span>{v('Đã chép', 'Copied')}</span>
                     </>
                   ) : (
                     <>
                       <Copy className="w-4 h-4" />
-                      <span>Sao chép mã</span>
+                      <span>{v('Sao chép mã', 'Copy code')}</span>
                     </>
                   )}
                 </button>
@@ -466,7 +479,10 @@ function CheckoutContent() {
               <div className="flex items-center gap-2">
                 <RefreshCw className="w-4 h-4 text-[#FF9F1C] animate-spin" />
                 <span aria-live="polite">
-                  Đang chờ tín hiệu thanh toán từ ngân hàng (tự động cập nhật mỗi 5 giây)...
+                  {v(
+                    'Đang chờ tín hiệu thanh toán từ ngân hàng (tự động cập nhật mỗi 5 giây)...',
+                    'Waiting for the payment signal from the bank (updates automatically every 5 seconds)...'
+                  )}
                 </span>
               </div>
             </div>
@@ -477,10 +493,13 @@ function CheckoutContent() {
             <div className="bg-[#121B2E] border border-[#26324D] rounded-2xl p-6 sm:p-8 text-center space-y-4 shadow-xl">
               <h2 className="text-base font-bold text-[#F8FAFC] flex items-center justify-center gap-2">
                 <QrCode className="w-5 h-5 text-[#FF9F1C]" />
-                <span>Quét mã VietQR bằng App Ngân hàng</span>
+                <span>{v('Quét mã VietQR bằng App Ngân hàng', 'Scan the VietQR code with your banking app')}</span>
               </h2>
               <p className="text-xs text-[#94A3B8]">
-                Mở ứng dụng ngân hàng bất kỳ (Vietcombank, MB, Techcombank, TPBank...) và quét mã để tự động điền đúng số tiền và nội dung.
+                {v(
+                  'Mở ứng dụng ngân hàng bất kỳ (Vietcombank, MB, Techcombank, TPBank...) và quét mã để tự động điền đúng số tiền và nội dung.',
+                  'Open any banking app (Vietcombank, MB, Techcombank, TPBank…) and scan the code to fill in the exact amount and note automatically.'
+                )}
               </p>
 
               {/* VietQR Generated Image */}
@@ -489,19 +508,21 @@ function CheckoutContent() {
                   /* eslint-disable-next-line @next/next/no-img-element */
                   <img
                     src={qrForOrder}
-                    alt={`Mã QR Chuyển khoản đơn hàng ${order.code}`}
+                    alt={v(`Mã QR Chuyển khoản đơn hàng ${order.code}`, `Transfer QR code for order ${order.code}`)}
                     className="w-full h-auto aspect-square object-contain"
                   />
                 ) : (
                   <div className="w-[240px] h-[240px] flex items-center justify-center text-xs text-[#64748B] text-center px-4">
-                    {qrError ? 'Không tạo được mã QR. Hãy chuyển khoản theo số tài khoản và nội dung bên dưới.' : 'Đang tạo mã QR...'}
+                    {qrError
+                      ? v('Không tạo được mã QR. Hãy chuyển khoản theo số tài khoản và nội dung bên dưới.', 'Could not create the QR code. Please transfer using the account number and note below.')
+                      : v('Đang tạo mã QR...', 'Creating QR code...')}
                   </div>
                 )}
               </div>
 
               <div className="text-[11px] text-[#94A3B8] border-t border-[#1A2540] pt-3 flex items-center justify-center gap-2">
                 <ShieldCheck className="w-4 h-4 text-[#34D399]" />
-                <span>Bảo mật giao dịch theo chuẩn NAPAS 24/7</span>
+                <span>{v('Bảo mật giao dịch theo chuẩn NAPAS 24/7', 'Transactions secured to NAPAS standards, 24/7')}</span>
               </div>
             </div>
 
@@ -513,11 +534,12 @@ function CheckoutContent() {
 }
 
 export default function CheckoutPage() {
+  const en = useLocale() === 'en';
   return (
     <div className="min-h-screen bg-[#0B1220] text-[#F8FAFC] flex flex-col">
       <Navbar />
       <main className="flex-1">
-        <Suspense fallback={<div className="p-12 text-center text-[#94A3B8]">Đang tải dữ liệu thanh toán...</div>}>
+        <Suspense fallback={<div className="p-12 text-center text-[#94A3B8]">{en ? 'Loading payment details...' : 'Đang tải dữ liệu thanh toán...'}</div>}>
           <CheckoutContent />
         </Suspense>
       </main>

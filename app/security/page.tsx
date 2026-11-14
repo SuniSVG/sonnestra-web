@@ -1,5 +1,6 @@
 import React from 'react';
-import Link from 'next/link';
+import { withSeo } from '@/lib/seo/meta';
+import Link from '@/components/i18n/LocalizedLink';
 import type { Metadata } from 'next';
 import { BRAND } from '@/config/brand';
 import { LegalLayout, LegalSection, LegalTable, LegalList, OwnerNote, type LegalTocItem } from '@/components/LegalLayout';
@@ -7,12 +8,12 @@ import { getLocale } from '@/lib/i18n/server';
 
 export async function generateMetadata(): Promise<Metadata> {
   const en = (await getLocale()) === 'en';
-  return {
+  return withSeo({
     title: en ? `System & Account Security - ${BRAND.name}` : `Bảo mật Hệ thống & Tài khoản - ${BRAND.name}`,
     description: en
       ? `How ${BRAND.name} protects accounts, data, videos, reference images and payments, and how to report a security vulnerability.`
       : 'Cách SONNESTRA bảo vệ tài khoản, dữ liệu, video, ảnh tham chiếu và thanh toán; cách báo cáo lỗ hổng bảo mật.',
-  };
+  }, '/security', en);
 }
 
 export default async function SecurityPage() {

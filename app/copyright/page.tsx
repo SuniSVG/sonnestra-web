@@ -1,5 +1,6 @@
 import React from 'react';
-import Link from 'next/link';
+import { withSeo } from '@/lib/seo/meta';
+import Link from '@/components/i18n/LocalizedLink';
 import type { Metadata } from 'next';
 import { BRAND } from '@/config/brand';
 import { LegalLayout, LegalSection, LegalList, OwnerNote, type LegalTocItem } from '@/components/LegalLayout';
@@ -7,12 +8,12 @@ import { getLocale } from '@/lib/i18n/server';
 
 export async function generateMetadata(): Promise<Metadata> {
   const en = (await getLocale()) === 'en';
-  return {
+  return withSeo({
     title: en ? `Copyright & Takedowns - ${BRAND.name}` : `Bản quyền & gỡ nội dung - ${BRAND.name}`,
     description: en
       ? `The copyright notice process, counter-notices and repeat-infringer policy of ${BRAND.name}.`
       : `Quy trình thông báo vi phạm bản quyền, phản đối và chính sách tài khoản tái phạm của ${BRAND.name}.`,
-  };
+  }, '/copyright', en);
 }
 
 export default async function CopyrightPage() {

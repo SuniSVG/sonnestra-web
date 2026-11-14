@@ -1,5 +1,6 @@
 import React from 'react';
-import Link from 'next/link';
+import { withSeo } from '@/lib/seo/meta';
+import Link from '@/components/i18n/LocalizedLink';
 import type { Metadata } from 'next';
 import { BRAND } from '@/config/brand';
 import Navbar from '@/components/Navbar';
@@ -8,12 +9,12 @@ import { getLocale } from '@/lib/i18n/server';
 
 export async function generateMetadata(): Promise<Metadata> {
   const en = (await getLocale()) === 'en';
-  return {
+  return withSeo({
     title: en ? `Policy center - ${BRAND.name}` : `Trung tâm chính sách - ${BRAND.name}`,
     description: en
       ? `Summary of the terms, privacy, refund, content, copyright, cookie and security policies of ${BRAND.name}.`
       : `Tổng hợp điều khoản, quyền riêng tư, hoàn tiền, nội dung, bản quyền, cookie và bảo mật của ${BRAND.name}.`,
-  };
+  }, '/policies', en);
 }
 
 export default async function PoliciesPage() {

@@ -1,7 +1,8 @@
 'use client';
+import { useLocalizePath } from '@/components/i18n/LocalizedLink';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
+import Link from '@/components/i18n/LocalizedLink';
 import { useRouter } from 'next/navigation';
 import AuthGate from '@/components/AuthGate';
 import ApiKeysSection from '@/components/settings/ApiKeysSection';
@@ -57,6 +58,7 @@ export default function SettingsPage() {
 
 function SettingsContent() {
   const router = useRouter();
+  const lp = useLocalizePath();
   const { user } = useSession();
   const t = useT();
 
@@ -149,7 +151,7 @@ function SettingsContent() {
     try {
       await createSupabaseBrowserClient().auth.signOut({ scope: 'global' });
     } finally {
-      router.push('/');
+      router.push(lp('/'));
       router.refresh();
     }
   };

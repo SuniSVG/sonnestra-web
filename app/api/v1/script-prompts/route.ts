@@ -17,6 +17,6 @@ export async function GET(req: NextRequest) {
     return apiOk({ rows: data ?? [] });
   } catch (err) {
     console.error('[api/v1/script-prompts GET] lỗi:', err);
-    return apiError(500, 'INTERNAL', 'Không tải được prompt kịch bản.');
+    return apiError(500, 'INTERNAL', 'Could not load the script prompt.');
   }
 }

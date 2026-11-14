@@ -67,7 +67,7 @@ export default function ReleaseCard({
                 <span className="text-[11px] font-semibold text-[#FFA51E]">{en ? 'Latest' : 'Mới nhất'}</span>
               )}
             </div>
-            <h2 className="mt-2.5 text-[22px] font-semibold leading-snug text-[#F1F5F9]">{release.title}</h2>
+            <h2 className="mt-2.5 text-[22px] font-semibold leading-snug text-[#F1F5F9]">{en ? release.titleEn : release.title}</h2>
             <p className="mt-1 text-xs text-[#94A3B8]">
               {en ? `${release.items.length} changes` : `${release.items.length} thay đổi`}
             </p>
@@ -92,7 +92,7 @@ export default function ReleaseCard({
                   >
                     {en ? TAG_LABEL_EN[item.tag] : TAG_LABEL[item.tag]}
                   </span>
-                  <span className="text-[15px] leading-[1.65] text-[#CBD5E1]">{item.text}</span>
+                  <span className="text-[15px] leading-[1.65] text-[#CBD5E1]">{en ? item.textEn : item.text}</span>
                 </li>
               ))}
             </ul>

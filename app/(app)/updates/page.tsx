@@ -1,4 +1,5 @@
 import React from 'react';
+import { withSeo } from '@/lib/seo/meta';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import ReleaseCard from '@/components/updates/ReleaseCard';
@@ -8,12 +9,13 @@ import type { Metadata } from 'next';
 
 export async function generateMetadata(): Promise<Metadata> {
   const en = (await getLocale()) === 'en';
-  return {
+  return withSeo({
+    robots: { index: true, follow: true, googleBot: { index: true, follow: true, 'max-image-preview': 'large', 'max-snippet': -1, 'max-video-preview': -1 } },
     title: en ? 'Updates - SONNESTRA' : 'Cập nhật - SONNESTRA',
     description: en
       ? 'Change history and new features of SONNESTRA.'
       : 'Lịch sử thay đổi và tính năng mới của SONNESTRA.',
-  };
+  }, '/updates', en);
 }
 
 // Định dạng cố định (không dùng toLocaleDateString) để server và trình duyệt cho cùng một kết quả

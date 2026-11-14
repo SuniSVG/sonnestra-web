@@ -19,6 +19,6 @@ export async function GET(req: NextRequest) {
     return apiOk({ rows: data ?? [] });
   } catch (err) {
     console.error('[api/v1/prompts GET] lỗi:', err);
-    return apiError(500, 'INTERNAL', 'Không tải được thư viện prompt.');
+    return apiError(500, 'INTERNAL', 'Could not load the prompt library.');
   }
 }

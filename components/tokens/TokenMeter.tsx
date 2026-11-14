@@ -1,9 +1,10 @@
 'use client';
 
 import React from 'react';
-import Link from 'next/link';
+import Link from '@/components/i18n/LocalizedLink';
 import { Coins } from 'lucide-react';
 import { tokenMeterModel } from '@/lib/tokens/meter';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 import type { PlanBreakdown } from '@/lib/tokens/types';
 
 /**
@@ -19,15 +20,16 @@ export default function TokenMeter({
   plan: PlanBreakdown | null;
   permanent: number | null;
 }) {
+  const en = useLocale() === 'en';
   const href = plan ? '/profile#goi-token' : '/pricing#goi-thanh-vien';
-  const model = tokenMeterModel(balance, plan, permanent);
-  const fmt = (n: number) => n.toLocaleString('vi-VN');
+  const model = tokenMeterModel(balance, plan, permanent, en);
+  const fmt = (n: number) => n.toLocaleString(en ? 'en-US' : 'vi-VN');
 
   const bar =
     model.percent !== null ? (
       <div
         role="progressbar"
-        aria-label="Tỷ lệ token gói còn lại"
+        aria-label={en ? 'Share of plan tokens remaining' : 'Tỷ lệ token gói còn lại'}
         aria-valuenow={model.percent}
         aria-valuemin={0}
         aria-valuemax={100}
@@ -52,7 +54,7 @@ export default function TokenMeter({
           <div className="flex items-baseline justify-between gap-2 leading-none">
             <span className="text-sm font-bold text-[#FF9F1C] tabular-nums">{fmt(balance)}</span>
             <span className="text-[10px] uppercase tracking-wider text-[#94A3B8] truncate">
-              {plan ? plan.name : 'token'}
+              {plan ? plan.name : en ? 'tokens' : 'token'}
             </span>
           </div>
           <p className="text-[10px] leading-none text-[#94A3B8] tabular-nums truncate">{model.detail}</p>

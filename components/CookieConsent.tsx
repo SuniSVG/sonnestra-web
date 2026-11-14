@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import Link from 'next/link';
+import Link from '@/components/i18n/LocalizedLink';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 export const CONSENT_KEY = 'sn_cookie_consent';
 type Choice = 'granted' | 'denied';
@@ -28,6 +29,7 @@ function readStoredChoice(): Choice | null {
 
 /** Banner đồng ý cookie. Chỉ hiện khi người dùng chưa chọn; lựa chọn được ghi nhớ trên trình duyệt. */
 export default function CookieConsent() {
+  const en = useLocale() === 'en';
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
@@ -54,21 +56,23 @@ export default function CookieConsent() {
   return (
     <div
       role="dialog"
-      aria-label="Thông báo cookie"
+      aria-label={en ? 'Cookie notice' : 'Thông báo cookie'}
       className="glass animate-fade-up fixed bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:max-w-md z-[60] rounded-2xl p-5"
     >
-      <p className="text-sm font-semibold">Cookie và phân tích</p>
+      <p className="text-sm font-semibold">{en ? 'Cookies and analytics' : 'Cookie và phân tích'}</p>
       <p className="mt-2 text-xs text-[#94A3B8] leading-relaxed">
-        Website dùng cookie cần thiết để đăng nhập. Cookie phân tích (Google Tag Manager) chỉ được bật khi bạn chấp nhận.
-        Xem thêm trong{' '}
-        <Link href="/privacy" className="text-[#FF9F1C] hover:underline">Chính sách bảo mật</Link>.
+        {en
+          ? 'This website uses cookies needed for sign-in. Analytics cookies (Google Tag Manager) are enabled only if you accept.'
+          : 'Website dùng cookie cần thiết để đăng nhập. Cookie phân tích (Google Tag Manager) chỉ được bật khi bạn chấp nhận.'}{' '}
+        {en ? 'Learn more in our ' : 'Xem thêm trong'}{' '}
+        <Link href="/privacy" className="text-[#FF9F1C] hover:underline">{en ? 'Privacy Policy' : 'Chính sách bảo mật'}</Link>.
       </p>
       <div className="mt-4 grid grid-cols-2 gap-2">
         <button type="button" onClick={() => choose('denied')} className="btn-secondary btn-sm">
-          Từ chối
+          {en ? 'Decline' : 'Từ chối'}
         </button>
         <button type="button" onClick={() => choose('granted')} className="btn-primary btn-sm">
-          Chấp nhận
+          {en ? 'Accept' : 'Chấp nhận'}
         </button>
       </div>
     </div>

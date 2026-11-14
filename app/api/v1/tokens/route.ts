@@ -13,6 +13,6 @@ export async function GET(req: NextRequest) {
     return apiOk(data);
   } catch (err) {
     console.error('[api/v1/tokens] lỗi:', err);
-    return apiError(500, 'INTERNAL', 'Không tải được số dư token.');
+    return apiError(500, 'INTERNAL', 'Could not load the token balance.');
   }
 }

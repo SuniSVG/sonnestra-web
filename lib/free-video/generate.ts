@@ -16,10 +16,12 @@ type StreamMessage = {
 export async function generateFreeVideo(
   prompt: string,
   image: File | null,
-  onStatus: (message: string) => void
+  onStatus: (message: string) => void,
+  en = false
 ): Promise<string> {
+  const t = (vi: string, e: string) => (en ? e : vi);
   if (FREE_VIDEO.apiName.startsWith('/REPLACE')) {
-    throw new Error('Bản miễn phí chưa được cấu hình api_name. Vui lòng liên hệ quản trị viên.');
+    throw new Error(t('Bản miễn phí chưa được cấu hình api_name. Vui lòng liên hệ quản trị viên.', 'The free plan is not configured yet. Please contact the administrator.'));
   }
 
   // Import động để gói @gradio/client chỉ tải khi người dùng thực sự tạo video
@@ -33,7 +35,7 @@ export async function generateFreeVideo(
     console.info('[free-video] message:', msg);
 
     if (msg.type === 'status' && msg.stage === 'error') {
-      throw new Error(msg.message ?? msg.output?.error ?? 'Máy chủ tạo video báo lỗi.');
+      throw new Error(msg.message ?? msg.output?.error ?? t('Máy chủ tạo video báo lỗi.', 'The video server reported an error.'));
     }
     if (msg.type === 'status' && msg.message) onStatus(msg.message);
 
@@ -42,13 +44,13 @@ export async function generateFreeVideo(
     if (Array.isArray(outputs)) {
       const url = extractVideoUrl(outputs, FREE_VIDEO.spaceUrl);
       if (url) return url;
-      throw new Error('Không đọc được đường dẫn video từ kết quả. Mở Console (F12) để xem chi tiết.');
+      throw new Error(t('Không đọc được đường dẫn video từ kết quả. Mở Console (F12) để xem chi tiết.', 'Could not read the video link from the result. Open the Console (F12) for details.'));
     }
 
     if (msg.type === 'status' && msg.stage === 'complete' && msg.success === false) {
-      throw new Error(msg.message ?? msg.output?.error ?? 'Tác vụ thất bại trên máy chủ tạo video.');
+      throw new Error(msg.message ?? msg.output?.error ?? t('Tác vụ thất bại trên máy chủ tạo video.', 'The job failed on the video server.'));
     }
   }
 
-  throw new Error('Máy chủ kết thúc mà không trả video. Mở Console (F12) để xem chi tiết các thông điệp.');
+  throw new Error(t('Máy chủ kết thúc mà không trả video. Mở Console (F12) để xem chi tiết các thông điệp.', 'The server finished without returning a video. Open the Console (F12) for details.'));
 }

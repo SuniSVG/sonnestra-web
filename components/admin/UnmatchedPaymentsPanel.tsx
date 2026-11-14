@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { formatVnd, CREDIT_PACKS } from '@/config/pricing';
 import { RefreshCw, AlertCircle, CheckCircle2, Search } from 'lucide-react';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 interface UnmatchedPayment {
   id: string;
@@ -45,6 +46,9 @@ function rankOrders(payment: UnmatchedPayment, orders: OpenOrder[]) {
 }
 
 export default function UnmatchedPaymentsPanel() {
+  const en = useLocale() === 'en';
+  const v = (vi: string, e: string) => (en ? e : vi);
+  const loc = en ? 'en-US' : 'vi-VN';
   const [payments, setPayments] = useState<UnmatchedPayment[]>([]);
   const [orders, setOrders] = useState<OpenOrder[]>([]);
   const [loading, setLoading] = useState(true);
@@ -60,13 +64,13 @@ export default function UnmatchedPaymentsPanel() {
       const res = await fetch('/api/admin/payments');
       const body = await res.json().catch(() => null);
       if (!res.ok) {
-        setFeedback({ type: 'error', text: body?.error?.message ?? 'Không tải được danh sách.' });
+        setFeedback({ type: 'error', text: body?.error?.message ?? v('Không tải được danh sách.', 'Could not load the list.') });
         return;
       }
       setPayments(body.payments ?? []);
       setOrders(body.openOrders ?? []);
     } catch {
-      setFeedback({ type: 'error', text: 'Lỗi kết nối máy chủ.' });
+      setFeedback({ type: 'error', text: v('Lỗi kết nối máy chủ.', 'Server connection error.') });
     } finally {
       setLoading(false);
     }
@@ -99,9 +103,14 @@ export default function UnmatchedPaymentsPanel() {
     if (!order) return;
 
     const ok = window.confirm(
-      `Ghép giao dịch ${formatVnd(payment.amount_vnd)} với đơn ${order.code}?\n` +
-        `Khách: ${order.user_email}\nGói: ${packName(order.pack_id)} (+${order.credits} credit)\n\n` +
-        `Thao tác này sẽ cộng credit và không hoàn tác tự động.`
+      v(
+        `Ghép giao dịch ${formatVnd(payment.amount_vnd)} với đơn ${order.code}?\n` +
+          `Khách: ${order.user_email}\nGói: ${packName(order.pack_id)} (+${order.credits} credit)\n\n` +
+          `Thao tác này sẽ cộng credit và không hoàn tác tự động.`,
+        `Match payment ${formatVnd(payment.amount_vnd)} to order ${order.code}?\n` +
+          `Customer: ${order.user_email}\nPack: ${packName(order.pack_id)} (+${order.credits} credits)\n\n` +
+          `This will add credits and cannot be undone automatically.`
+      )
     );
     if (!ok) return;
 
@@ -115,14 +124,14 @@ export default function UnmatchedPaymentsPanel() {
       });
       const body = await res.json().catch(() => null);
       if (!res.ok) {
-        setFeedback({ type: 'error', text: body?.error?.message ?? 'Không ghép được giao dịch.' });
+        setFeedback({ type: 'error', text: body?.error?.message ?? v('Không ghép được giao dịch.', 'Could not match the payment.') });
         return;
       }
       setFeedback({ type: 'success', text: body.message });
       setReasons((r) => ({ ...r, [payment.id]: '' }));
       await load();
     } catch {
-      setFeedback({ type: 'error', text: 'Lỗi kết nối máy chủ.' });
+      setFeedback({ type: 'error', text: v('Lỗi kết nối máy chủ.', 'Server connection error.') });
     } finally {
       setBusyId(null);
     }
@@ -132,9 +141,12 @@ export default function UnmatchedPaymentsPanel() {
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold">Giao dịch chưa khớp</h2>
+          <h2 className="text-lg font-bold">{v('Giao dịch chưa khớp', 'Unmatched payments')}</h2>
           <p className="text-xs text-[#94A3B8] mt-1">
-            Các khoản tiền về từ SePay nhưng nội dung không có mã đơn. Chọn đúng đơn của khách rồi ghép để cộng credit.
+            {v(
+              'Các khoản tiền về từ SePay nhưng nội dung không có mã đơn. Chọn đúng đơn của khách rồi ghép để cộng credit.',
+              'Transfers received through SePay whose content has no order code. Select the customer\'s order, then match it to add credits.'
+            )}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -143,13 +155,13 @@ export default function UnmatchedPaymentsPanel() {
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Tìm nội dung, số tiền, mã giao dịch"
+              placeholder={v('Tìm nội dung, số tiền, mã giao dịch', 'Search content, amount, transaction ID')}
               className="bg-[#0B1220] border border-[#26324D] rounded-xl pl-9 pr-3 py-2 text-xs text-[#F8FAFC] placeholder-[#64748B] w-64 outline-none focus:border-[#FF9F1C]"
             />
           </div>
           <button onClick={load} className="flex items-center gap-1.5 text-xs bg-[#121B2E] hover:bg-[#1A2540] border border-[#26324D] px-3 py-2 rounded-xl">
             <RefreshCw className={`w-3.5 h-3.5 text-[#FF9F1C] ${loading ? 'animate-spin' : ''}`} />
-            <span>Làm mới</span>
+            <span>{v('Làm mới', 'Refresh')}</span>
           </button>
         </div>
       </div>
@@ -170,7 +182,7 @@ export default function UnmatchedPaymentsPanel() {
 
       {!loading && filtered.length === 0 && (
         <div className="bg-[#121B2E] border border-[#26324D] rounded-2xl p-8 text-center text-sm text-[#94A3B8]">
-          Không có giao dịch chưa khớp nào.
+          {v('Không có giao dịch chưa khớp nào.', 'No unmatched payments.')}
         </div>
       )}
 
@@ -187,23 +199,23 @@ export default function UnmatchedPaymentsPanel() {
               <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-3">
                 <div className="min-w-0">
                   <div className="text-lg font-bold text-[#34D399] tabular-nums">+{formatVnd(p.amount_vnd)}</div>
-                  <div className="text-xs text-[#94A3B8] mt-1">{new Date(p.received_at).toLocaleString('vi-VN')}</div>
+                  <div className="text-xs text-[#94A3B8] mt-1">{new Date(p.received_at).toLocaleString(loc)}</div>
                 </div>
                 <div className="text-xs text-[#94A3B8] md:text-right min-w-0">
-                  <div>Mã giao dịch SePay: <span className="font-mono text-[#CBD5E1]">{p.sepay_transaction_id}</span></div>
-                  {p.account_number && <div className="mt-1">Tài khoản nhận: <span className="font-mono text-[#CBD5E1]">{p.account_number}</span></div>}
+                  <div>{v('Mã giao dịch SePay:', 'SePay transaction ID:')} <span className="font-mono text-[#CBD5E1]">{p.sepay_transaction_id}</span></div>
+                  {p.account_number && <div className="mt-1">{v('Tài khoản nhận:', 'Receiving account:')} <span className="font-mono text-[#CBD5E1]">{p.account_number}</span></div>}
                 </div>
               </div>
 
               <div className="bg-[#0B1220] border border-[#26324D] rounded-xl p-3">
-                <div className="text-[10px] uppercase tracking-wider text-[#64748B] font-semibold">Nội dung chuyển khoản</div>
-                <div className="text-sm font-mono text-[#F8FAFC] break-all mt-1">{p.content || '(trống)'}</div>
+                <div className="text-[10px] uppercase tracking-wider text-[#64748B] font-semibold">{v('Nội dung chuyển khoản', 'Transfer content')}</div>
+                <div className="text-sm font-mono text-[#F8FAFC] break-all mt-1">{p.content || v('(trống)', '(empty)')}</div>
               </div>
 
               <div className="grid md:grid-cols-[1fr_auto] gap-3 items-end">
                 <div className="space-y-1.5 min-w-0">
                   <label htmlFor={`order-${p.id}`} className="block text-[11px] font-semibold text-[#CBD5E1] uppercase tracking-wider">
-                    Chọn đơn của khách
+                    {v('Chọn đơn của khách', 'Select the customer order')}
                   </label>
                   <select
                     id={`order-${p.id}`}
@@ -211,19 +223,24 @@ export default function UnmatchedPaymentsPanel() {
                     onChange={(e) => setSelectedOrder((s) => ({ ...s, [p.id]: e.target.value }))}
                     className="w-full bg-[#0B1220] border border-[#26324D] rounded-xl px-3 py-2.5 text-xs text-[#F8FAFC] outline-none focus:border-[#FF9F1C]"
                   >
-                    <option value="">{ranked.length ? '— Chọn đơn —' : 'Không có đơn đang chờ trong 24 giờ'}</option>
+                    <option value="">
+                      {ranked.length ? v('— Chọn đơn —', '— Select order —') : v('Không có đơn đang chờ trong 24 giờ', 'No pending orders in the last 24 hours')}
+                    </option>
                     {ranked.map((o) => {
                       const exact = o.amount_vnd === p.amount_vnd;
                       return (
                         <option key={o.id} value={o.id}>
-                          {`${exact ? '' : '[khác số tiền] '}${o.code} · ${o.user_email} · ${packName(o.pack_id)} · ${formatVnd(o.amount_vnd)} · tạo ${new Date(o.created_at).toLocaleTimeString('vi-VN')}`}
+                          {`${exact ? '' : v('[khác số tiền] ', '[different amount] ')}${o.code} · ${o.user_email} · ${packName(o.pack_id)} · ${formatVnd(o.amount_vnd)} · ${v('tạo', 'created')} ${new Date(o.created_at).toLocaleTimeString(loc)}`}
                         </option>
                       );
                     })}
                   </select>
                   {chosen && chosen.amount_vnd !== p.amount_vnd && (
                     <p className="text-[11px] text-[#FBBF24]">
-                      Đơn này có giá {formatVnd(chosen.amount_vnd)}, khác số tiền đã nhận {formatVnd(p.amount_vnd)}. Chỉ ghép khi đã kiểm tra với khách.
+                      {v(
+                        `Đơn này có giá ${formatVnd(chosen.amount_vnd)}, khác số tiền đã nhận ${formatVnd(p.amount_vnd)}. Chỉ ghép khi đã kiểm tra với khách.`,
+                        `This order costs ${formatVnd(chosen.amount_vnd)}, which differs from the ${formatVnd(p.amount_vnd)} received. Only match after checking with the customer.`
+                      )}
                     </p>
                   )}
                 </div>
@@ -232,19 +249,19 @@ export default function UnmatchedPaymentsPanel() {
                   disabled={!canSubmit}
                   className="btn-primary btn-sm whitespace-nowrap"
                 >
-                  {busyId === p.id ? 'Đang ghép...' : 'Ghép và cộng credit'}
+                  {busyId === p.id ? v('Đang ghép...', 'Matching...') : v('Ghép và cộng credit', 'Match and add credits')}
                 </button>
               </div>
 
               <div className="space-y-1.5">
                 <label htmlFor={`reason-${p.id}`} className="block text-[11px] font-semibold text-[#CBD5E1] uppercase tracking-wider">
-                  Lý do ghép (bắt buộc)
+                  {v('Lý do ghép (bắt buộc)', 'Reason for matching (required)')}
                 </label>
                 <input
                   id={`reason-${p.id}`}
                   value={reason}
                   onChange={(e) => setReasons((r) => ({ ...r, [p.id]: e.target.value }))}
-                  placeholder="Ví dụ: khách gửi ảnh chụp giao dịch, khớp số tiền và thời gian"
+                  placeholder={v('Ví dụ: khách gửi ảnh chụp giao dịch, khớp số tiền và thời gian', 'For example: the customer sent a screenshot; amount and time match')}
                   maxLength={300}
                   className="w-full bg-[#0B1220] border border-[#26324D] rounded-xl px-3 py-2.5 text-xs text-[#F8FAFC] placeholder-[#64748B] outline-none focus:border-[#FF9F1C]"
                 />

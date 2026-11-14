@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import Link from 'next/link';
+import Link from '@/components/i18n/LocalizedLink';
 import { ShieldCheck, Mail, Phone, MapPin } from 'lucide-react';
 import { BRAND } from '@/config/brand';
 import { LocaleSwitch, useT } from '@/components/i18n/LocaleProvider';

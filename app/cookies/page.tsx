@@ -1,5 +1,6 @@
 import React from 'react';
-import Link from 'next/link';
+import { withSeo } from '@/lib/seo/meta';
+import Link from '@/components/i18n/LocalizedLink';
 import type { Metadata } from 'next';
 import { BRAND } from '@/config/brand';
 import { LegalLayout, LegalSection, LegalTable, LegalList, OwnerNote, type LegalTocItem } from '@/components/LegalLayout';
@@ -7,12 +8,12 @@ import { getLocale } from '@/lib/i18n/server';
 
 export async function generateMetadata(): Promise<Metadata> {
   const en = (await getLocale()) === 'en';
-  return {
+  return withSeo({
     title: en ? `Cookie Policy - ${BRAND.name}` : `Chính sách cookie - ${BRAND.name}`,
     description: en
       ? `The cookies and browser storage ${BRAND.name} uses, their purposes, and how to change your choices.`
       : `Danh sách cookie và bộ nhớ trình duyệt mà ${BRAND.name} sử dụng, mục đích, và cách thay đổi lựa chọn của bạn.`,
-  };
+  }, '/cookies', en);
 }
 
 export default async function CookiesPage() {

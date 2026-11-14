@@ -4,11 +4,14 @@ import React, { createContext, useCallback, useContext, useMemo } from 'react';
 import { DEFAULT_LOCALE, LOCALE_COOKIE, LOCALES, type Locale } from '@/lib/i18n/config';
 import { translate } from '@/lib/i18n/translate';
 import type { MessageKey } from '@/lib/i18n/messages';
+import { installApiErrorTranslation } from '@/lib/i18n/api-error-translator';
 
 const LocaleContext = createContext<Locale>(DEFAULT_LOCALE);
 
 /** Nhận ngôn ngữ đã xác định ở server (root layout) và đưa xuống toàn bộ cây component. */
 export function LocaleProvider({ locale, children }: { locale: Locale; children: React.ReactNode }) {
+  // Dịch thông báo lỗi API theo ngôn ngữ (idempotent, chạy trước mọi lời gọi fetch của con)
+  installApiErrorTranslation(locale === 'en');
   return <LocaleContext.Provider value={locale}>{children}</LocaleContext.Provider>;
 }
 
@@ -36,10 +39,13 @@ export function LocaleSwitch({ className = '' }: { className?: string }) {
   const locale = useLocale();
   const t = useT();
 
+  // Đổi ngôn ngữ bằng cách đổi tiền tố URL (/en) để mỗi bản có địa chỉ riêng, rồi lưu cookie để ghi nhớ.
   const choose = (next: Locale) => {
     if (next === locale) return;
     writeLocaleCookie(next);
-    window.location.reload();
+    const bare = window.location.pathname.replace(/^\/en(?=\/|$)/, '') || '/';
+    const target = next === 'en' ? (bare === '/' ? '/en' : `/en${bare}`) : bare;
+    window.location.href = `${target}${window.location.search}${window.location.hash}`;
   };
 
   const options = useMemo(() => LOCALES, []);

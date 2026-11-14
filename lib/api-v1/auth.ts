@@ -26,7 +26,7 @@ export async function requireApiKey(
       response: apiError(
         401,
         'UNAUTHORIZED',
-        'Thiếu hoặc sai API key. Gửi header: Authorization: Bearer snk_...'
+        'Missing or invalid API key. Send the header: Authorization: Bearer snk_...'
       ),
     };
   }
@@ -40,7 +40,7 @@ export async function requireApiKey(
 
   if (error) throw error;
   if (!data) {
-    return { response: apiError(401, 'UNAUTHORIZED', 'API key không hợp lệ hoặc đã bị thu hồi.') };
+    return { response: apiError(401, 'UNAUTHORIZED', 'The API key is invalid or has been revoked.') };
   }
 
   const rate = checkRateLimit(`apiv1:${data.id}`, API_RATE_LIMIT, API_RATE_WINDOW_MS);
@@ -50,7 +50,7 @@ export async function requireApiKey(
       response: apiError(
         429,
         'RATE_LIMIT_EXCEEDED',
-        `Quá nhiều yêu cầu. Thử lại sau ${retry} giây.`,
+        `Too many requests. Try again in ${retry} seconds.`,
         { 'Retry-After': retry }
       ),
     };

@@ -1,5 +1,6 @@
 import React from 'react';
-import Link from 'next/link';
+import { withSeo } from '@/lib/seo/meta';
+import Link from '@/components/i18n/LocalizedLink';
 import type { Metadata } from 'next';
 import { BRAND } from '@/config/brand';
 import { LegalLayout, LegalSection, LegalTable, LegalList, OwnerNote, type LegalTocItem } from '@/components/LegalLayout';
@@ -7,12 +8,12 @@ import { getLocale } from '@/lib/i18n/server';
 
 export async function generateMetadata(): Promise<Metadata> {
   const en = (await getLocale()) === 'en';
-  return {
+  return withSeo({
     title: en ? `Terms of Service - ${BRAND.name}` : `Điều khoản Dịch vụ - ${BRAND.name}`,
     description: en
       ? `Terms of use for ${BRAND.name}’s AI video service: accounts, credits, acceptable use, content ownership and liability.`
       : 'Điều khoản sử dụng dịch vụ tạo video AI SONNESTRA: tài khoản, credit, quy tắc sử dụng, quyền sở hữu nội dung và trách nhiệm.',
-  };
+  }, '/terms', en);
 }
 
 export default async function TermsPage() {

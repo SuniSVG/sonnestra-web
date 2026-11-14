@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import Link from 'next/link';
+import Link from '@/components/i18n/LocalizedLink';
 import { usePathname } from 'next/navigation';
+import { stripLocalePrefix } from '@/components/i18n/LocalizedLink';
 import {
   Home,
   Video,
@@ -132,7 +133,7 @@ function Brand() {
  * và vùng nội dung. Không thay đổi logic của các trang bên trong.
  */
 export default function AppShell({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
+  const pathname = stripLocalePrefix(usePathname());
   const { user, loading } = useSession();
   const t = useT();
   const [drawerOpen, setDrawerOpen] = useState(false);

@@ -17,4 +17,10 @@ export const FREE_IMAGE = {
     'Hàng chờ có thể lâu, chất lượng và độ ổn định không được đảm bảo.',
     'Lượt được tính khi bắt đầu tạo, kể cả khi tác vụ thất bại.',
   ],
+  notesEn: [
+    'Free plan: sign-up and email confirmation are required.',
+    'Text-to-image only, at 1024 x 1024 px.',
+    'Queues can be long, and quality and stability are not guaranteed.',
+    'A quota is used when generation starts, even if the job fails.',
+  ],
 } as const;

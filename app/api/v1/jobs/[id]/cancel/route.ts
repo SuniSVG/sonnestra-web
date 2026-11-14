@@ -14,12 +14,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return apiOk({ id, status: 'cancelled', credit_balance: result.newBalance });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'CANCEL_FAILED';
-    if (message === 'JOB_NOT_FOUND') return apiError(404, 'NOT_FOUND', 'Không tìm thấy tác vụ này.');
-    if (message === 'FORBIDDEN') return apiError(404, 'NOT_FOUND', 'Không tìm thấy tác vụ này.');
+    if (message === 'JOB_NOT_FOUND') return apiError(404, 'NOT_FOUND', 'Job not found.');
+    if (message === 'FORBIDDEN') return apiError(404, 'NOT_FOUND', 'Job not found.');
     if (message === 'CANNOT_CANCEL_ACTIVE_JOB') {
-      return apiError(409, 'NOT_CANCELLABLE', 'Chỉ hủy được tác vụ đang xếp hàng.');
+      return apiError(409, 'NOT_CANCELLABLE', 'Only queued jobs can be cancelled.');
     }
     console.error('[api/v1/jobs/:id/cancel] lỗi:', err);
-    return apiError(500, 'INTERNAL', 'Không hủy được tác vụ.');
+    return apiError(500, 'INTERNAL', 'Could not cancel the job.');
   }
 }

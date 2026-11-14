@@ -1,5 +1,6 @@
 import React from 'react';
-import Link from 'next/link';
+import { withSeo } from '@/lib/seo/meta';
+import Link from '@/components/i18n/LocalizedLink';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import FaqSection from '@/components/FaqSection';
@@ -19,80 +20,20 @@ import {
 import { CheckCircle2, Coins, ArrowRight, ShieldCheck, Layers, Zap } from 'lucide-react';
 import type { Metadata } from 'next';
 import { getLocale } from '@/lib/i18n/server';
+import { packName, packDescription, packFeatures } from '@/config/pack-i18n';
+import { localizedUrls } from '@/lib/seo/meta';
 
 export async function generateMetadata(): Promise<Metadata> {
   const en = (await getLocale()) === 'en';
-  return {
+  return withSeo({
+    robots: { index: true, follow: true, googleBot: { index: true, follow: true, 'max-image-preview': 'large', 'max-snippet': -1, 'max-video-preview': -1 } },
     title: en
       ? 'Credit Packs & Membership Pricing - SONNESTRA AI Video'
       : 'Bảng giá Gói Credit & Gói Tháng - SONNESTRA AI Video',
     description: en
       ? 'Transparent AI video credit pricing with automatic bank transfer payments through SePay and no maintenance fees.'
       : 'Bảng giá nạp credit tạo video AI minh bạch, thanh toán chuyển khoản ngân hàng SePay tự động, không phí duy trì.',
-  };
-}
-
-/** Bản dịch tiếng Anh của tên, mô tả và đặc tính từng gói (dữ liệu gốc trong config là tiếng Việt). */
-const PACK_EN: Record<string, { name: string; description: string; features?: string[] }> = {
-  pack_trial: {
-    name: 'Trial',
-    description: 'A first-time try-out for new users. Each account can buy it once.',
-    features: [
-      '30 credits for video generation',
-      'Enough for 3 five-second segments (720p)',
-      'Supports both Text-to-Video & Image-to-Video',
-      'One purchase per account',
-      'Automatic credit refund on system errors',
-    ],
-  },
-  pack_topup: {
-    name: 'Quick Top-up',
-    description: 'Flexible top-up when you only need a few more credits.',
-    features: [
-      '60 credits, usable immediately',
-      '6 five-second segments or 3 ten-second videos (720p)',
-      'Full support for 16:9, 9:16 and 1:1',
-      'Videos stored on high-speed VPS servers',
-      'Credits never expire',
-    ],
-  },
-  pack_boost: {
-    name: 'Power Top-up',
-    description: 'More credits at a lower price per minute for regular use.',
-    features: [
-      '120 credits, usable immediately',
-      '12 five-second segments or 6 ten-second videos (720p)',
-      'Full support for 16:9, 9:16 and 1:1',
-      'Videos stored on high-speed VPS servers',
-      'Credits never expire',
-    ],
-  },
-  member_starter: {
-    name: 'Starter Plan',
-    description: '80 main tokens at sign-up, plus 20 tokens regenerated daily.',
-  },
-  member_creator: {
-    name: 'Creator Plan',
-    description: '200 main tokens at sign-up, plus 40 tokens regenerated daily.',
-  },
-  member_agency: {
-    name: 'Business Plan',
-    description: '500 main tokens at sign-up, plus 80 tokens regenerated daily.',
-  },
-  member_bulk: {
-    name: 'Production Plan',
-    description: '1,333 main tokens at sign-up, plus 150 tokens regenerated daily.',
-  },
-};
-
-function packName(pack: CreditPack, en: boolean) {
-  return en ? PACK_EN[pack.id]?.name ?? pack.name : pack.name;
-}
-function packDescription(pack: CreditPack, en: boolean) {
-  return en ? PACK_EN[pack.id]?.description ?? pack.description : pack.description;
-}
-function packFeatures(pack: CreditPack, en: boolean) {
-  return en ? PACK_EN[pack.id]?.features ?? pack.features : pack.features;
+  }, '/pricing', en);
 }
 
 /** Nhãn thời lượng bằng tiếng Anh (VN dùng durationLabel từ config). */
@@ -111,7 +52,33 @@ export default async function PricingPage() {
   const creditPacks = CREDIT_PACKS.filter((p) => p.kind === 'credits');
   const monthlyPlans = CREDIT_PACKS.filter((p) => p.kind === 'plan');
 
+  // Dữ liệu có cấu trúc cho từng gói: giá VND, mô tả và địa chỉ đúng ngôn ngữ
+  const pricingUrl = localizedUrls('/pricing')[en ? 'en' : 'vi'];
+  const pricingJsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    name: en ? 'SONNESTRA credit packs and plans' : 'Gói credit và gói tháng SONNESTRA',
+    itemListElement: [...creditPacks, ...monthlyPlans].map((pack, i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      item: {
+        '@type': 'Product',
+        name: packName(pack, en),
+        description: packDescription(pack, en),
+        offers: {
+          '@type': 'Offer',
+          price: String(pack.priceVnd),
+          priceCurrency: 'VND',
+          availability: 'https://schema.org/InStock',
+          url: pricingUrl,
+        },
+      },
+    })),
+  };
+
   return (
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(pricingJsonLd) }} />
     <div className="min-h-screen bg-[#0B1220] text-[#F8FAFC] flex flex-col">
       <Navbar />
 
@@ -362,5 +329,6 @@ export default async function PricingPage() {
 
       <Footer />
     </div>
+    </>
   );
 }

@@ -15,4 +15,9 @@ export const FREE_VIDEO = {
     'Hàng chờ có thể lâu, chất lượng thấp hơn bản chính thức và không đảm bảo ổn định.',
     'Lượt được tính khi bắt đầu tạo, kể cả khi tác vụ thất bại.',
   ],
+  notesEn: [
+    'Free plan: sign-up and email confirmation are required.',
+    'Queues can be long. Quality is lower than the paid version and stability is not guaranteed.',
+    'A quota is used when generation starts, even if the job fails.',
+  ],
 } as const;

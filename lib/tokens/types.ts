@@ -47,7 +47,22 @@ const LEDGER_LABEL: Record<string, string> = {
   film_refund: 'Hoàn token dựng phim lỗi',
 };
 
-export function ledgerLabel(reason: string): string {
+const LEDGER_LABEL_EN: Record<string, string> = {
+  order_payment: 'Token top-up',
+  plan_regen: 'Daily token regeneration',
+  expired: 'Tokens expired',
+  job_creation: 'Job created',
+  job_cancelled: 'Job cancelled (tokens refunded)',
+  film_charge: 'Lookbook film rendering',
+  film_refund: 'Refund for failed film rendering',
+};
+
+export function ledgerLabel(reason: string, en = false): string {
+  if (en) {
+    if (LEDGER_LABEL_EN[reason]) return LEDGER_LABEL_EN[reason];
+    if (reason.startsWith('job_')) return 'Refund for a failed job';
+    return reason;
+  }
   if (LEDGER_LABEL[reason]) return LEDGER_LABEL[reason];
   if (reason.startsWith('job_')) return 'Hoàn token tác vụ lỗi';
   return reason;

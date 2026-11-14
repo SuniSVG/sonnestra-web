@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 import UnmatchedPaymentsPanel from '@/components/admin/UnmatchedPaymentsPanel';
 import { formatVnd } from '@/config/pricing';
 import type { Order, AuditLogEntry, VideoJob } from '@/lib/types';
@@ -38,6 +39,9 @@ interface MaskedProviderKey {
 }
 
 export default function AdminPage() {
+  const en = useLocale() === 'en';
+  const v = (vi: string, e: string) => (en ? e : vi);
+  const loc = en ? 'en-US' : 'vi-VN';
   const [activeTab, setActiveTab] = useState<'orders' | 'payments' | 'credits' | 'keys' | 'audit'>('orders');
 
   const [orders, setOrders] = useState<Order[]>([]);
@@ -102,10 +106,10 @@ export default function AdminPage() {
         setConfirmReason('');
         fetchAdminData();
       } else {
-        alert(data.error?.message || 'Lỗi khi xác nhận đơn');
+        alert(data.error?.message || v('Lỗi khi xác nhận đơn', 'Error confirming the order'));
       }
     } catch {
-      alert('Lỗi kết nối máy chủ');
+      alert(v('Lỗi kết nối máy chủ', 'Server connection error'));
     } finally {
       setConfirmSubmitting(false);
     }
@@ -133,10 +137,10 @@ export default function AdminPage() {
         setAdjustmentReason('');
         fetchAdminData();
       } else {
-        alert(data.error?.message || 'Lỗi điều chỉnh credit');
+        alert(data.error?.message || v('Lỗi điều chỉnh credit', 'Credit adjustment error'));
       }
     } catch {
-      alert('Lỗi kết nối máy chủ');
+      alert(v('Lỗi kết nối máy chủ', 'Server connection error'));
     } finally {
       setAdjustSubmitting(false);
     }
@@ -164,10 +168,13 @@ export default function AdminPage() {
             </div>
             <div>
               <h1 className="text-xl sm:text-2xl font-bold text-[#F8FAFC]">
-                Trung tâm Quản trị SONNESTRA (Admin)
+                {v('Trung tâm Quản trị SONNESTRA (Admin)', 'SONNESTRA Admin Center')}
               </h1>
               <p className="text-xs text-[#94A3B8]">
-                Quản lý đơn hàng SePay, điều chỉnh số dư credit, kiểm tra sức khỏe khóa GPU provider và nhật ký kiểm toán.
+                {v(
+                  'Quản lý đơn hàng SePay, điều chỉnh số dư credit, kiểm tra sức khỏe khóa GPU provider và nhật ký kiểm toán.',
+                  'Manage SePay orders, adjust credit balances, check GPU provider key health and review the audit log.'
+                )}
               </p>
             </div>
           </div>
@@ -177,7 +184,7 @@ export default function AdminPage() {
             className="flex items-center gap-1.5 text-xs bg-[#121B2E] hover:bg-[#1A2540] border border-[#26324D] text-[#F8FAFC] px-3.5 py-2 rounded-xl transition-colors self-start sm:self-auto"
           >
             <RefreshCw className="w-3.5 h-3.5 text-[#FF9F1C]" />
-            <span>Làm mới dữ liệu</span>
+            <span>{v('Làm mới dữ liệu', 'Refresh data')}</span>
           </button>
         </div>
 
@@ -191,7 +198,7 @@ export default function AdminPage() {
                 : 'text-[#94A3B8] hover:text-[#F8FAFC] bg-[#121B2E]'
             }`}
           >
-            Quản lý Đơn hàng ({orders.length})
+            {v('Quản lý Đơn hàng', 'Orders')} ({orders.length})
           </button>
 
           <button
@@ -202,7 +209,7 @@ export default function AdminPage() {
                 : 'text-[#94A3B8] hover:text-[#F8FAFC] bg-[#121B2E]'
             }`}
           >
-            Thanh toán chưa khớp
+            {v('Thanh toán chưa khớp', 'Unmatched payments')}
           </button>
 
           <button
@@ -213,7 +220,7 @@ export default function AdminPage() {
                 : 'text-[#94A3B8] hover:text-[#F8FAFC] bg-[#121B2E]'
             }`}
           >
-            Điều chỉnh Credit & Audit Log
+            {v('Điều chỉnh Credit & Audit Log', 'Credit adjustments & audit log')}
           </button>
 
           <button
@@ -224,7 +231,7 @@ export default function AdminPage() {
                 : 'text-[#94A3B8] hover:text-[#F8FAFC] bg-[#121B2E]'
             }`}
           >
-            Cụm Khóa Provider GPU ({keys.length})
+            {v('Cụm Khóa Provider GPU', 'GPU provider keys')} ({keys.length})
           </button>
         </div>
 
@@ -238,16 +245,16 @@ export default function AdminPage() {
             <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-[#121B2E] border border-[#26324D] p-4 rounded-xl">
               <div className="flex items-center gap-2 w-full sm:w-auto">
                 <Filter className="w-4 h-4 text-[#94A3B8]" />
-                <span className="text-xs text-[#94A3B8]">Trạng thái:</span>
+                <span className="text-xs text-[#94A3B8]">{v('Trạng thái:', 'Status:')}</span>
                 <select
                   value={orderStatusFilter}
                   onChange={(e) => setOrderStatusFilter(e.target.value)}
                   className="bg-[#0B1220] border border-[#26324D] text-xs text-[#F8FAFC] rounded-lg px-2.5 py-1.5 outline-none"
                 >
-                  <option value="all">Tất cả ({orders.length})</option>
-                  <option value="pending">Chờ thanh toán</option>
-                  <option value="paid">Đã thanh toán</option>
-                  <option value="expired">Hết hạn</option>
+                  <option value="all">{v('Tất cả', 'All')} ({orders.length})</option>
+                  <option value="pending">{v('Chờ thanh toán', 'Awaiting payment')}</option>
+                  <option value="paid">{v('Đã thanh toán', 'Paid')}</option>
+                  <option value="expired">{v('Hết hạn', 'Expired')}</option>
                 </select>
               </div>
 
@@ -257,7 +264,7 @@ export default function AdminPage() {
                   type="text"
                   value={orderSearch}
                   onChange={(e) => setOrderSearch(e.target.value)}
-                  placeholder="Tìm mã đơn (SN...) hoặc User..."
+                  placeholder={v('Tìm mã đơn (SN...) hoặc User...', 'Search order code (SN...) or user...')}
                   className="w-full bg-[#0B1220] border border-[#26324D] rounded-lg pl-8 pr-3 py-1.5 text-xs text-[#F8FAFC] placeholder-[#64748B] outline-none"
                 />
               </div>
@@ -269,20 +276,20 @@ export default function AdminPage() {
                 <table className="w-full text-left text-xs sm:text-sm">
                   <thead>
                     <tr className="border-b border-[#26324D] text-[11px] uppercase tracking-wider text-[#94A3B8] bg-[#0B1220]/60">
-                      <th className="py-3 px-4 font-semibold">Mã đơn (Code)</th>
-                      <th className="py-3 px-4 font-semibold">Khách hàng (User ID)</th>
-                      <th className="py-3 px-4 font-semibold">Số tiền</th>
+                      <th className="py-3 px-4 font-semibold">{v('Mã đơn (Code)', 'Order code')}</th>
+                      <th className="py-3 px-4 font-semibold">{v('Khách hàng (User ID)', 'Customer (User ID)')}</th>
+                      <th className="py-3 px-4 font-semibold">{v('Số tiền', 'Amount')}</th>
                       <th className="py-3 px-4 font-semibold">Credit</th>
-                      <th className="py-3 px-4 font-semibold">Trạng thái</th>
-                      <th className="py-3 px-4 font-semibold">Ngày tạo</th>
-                      <th className="py-3 px-4 font-semibold text-right">Thao tác Admin</th>
+                      <th className="py-3 px-4 font-semibold">{v('Trạng thái', 'Status')}</th>
+                      <th className="py-3 px-4 font-semibold">{v('Ngày tạo', 'Created')}</th>
+                      <th className="py-3 px-4 font-semibold text-right">{v('Thao tác Admin', 'Admin action')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#1A2540]">
                     {filteredOrders.length === 0 ? (
                       <tr>
                         <td colSpan={7} className="py-8 text-center text-xs text-[#94A3B8]">
-                          Không có đơn hàng nào thỏa mãn bộ lọc.
+                          {v('Không có đơn hàng nào thỏa mãn bộ lọc.', 'No orders match the filter.')}
                         </td>
                       </tr>
                     ) : (
@@ -314,7 +321,7 @@ export default function AdminPage() {
                             </span>
                           </td>
                           <td className="py-3 px-4 text-xs text-[#94A3B8]">
-                            {new Date(ord.created_at).toLocaleDateString('vi-VN')}
+                            {new Date(ord.created_at).toLocaleDateString(loc)}
                           </td>
                           <td className="py-3 px-4 text-right">
                             {ord.status === 'pending' && (
@@ -322,13 +329,13 @@ export default function AdminPage() {
                                 onClick={() => setConfirmModalOrder(ord)}
                                 className="bg-[#FF9F1C] hover:bg-[#FFB347] text-[#0B1220] px-3 py-1 rounded-lg text-xs font-bold transition-colors"
                               >
-                                Xác nhận thủ công
+                                {v('Xác nhận thủ công', 'Confirm manually')}
                               </button>
                             )}
                             {ord.status === 'paid' && (
                               <span className="text-xs text-[#34D399] font-medium flex items-center justify-end gap-1">
                                 <Check className="w-3.5 h-3.5" />
-                                <span>Đã khớp</span>
+                                <span>{v('Đã khớp', 'Matched')}</span>
                               </span>
                             )}
                           </td>
@@ -350,10 +357,13 @@ export default function AdminPage() {
               <div>
                 <h2 className="text-base font-bold text-[#F8FAFC] flex items-center gap-2">
                   <Coins className="w-5 h-5 text-[#FF9F1C]" />
-                  <span>Điều chỉnh Credit Khách hàng</span>
+                  <span>{v('Điều chỉnh Credit Khách hàng', 'Adjust customer credits')}</span>
                 </h2>
                 <p className="text-xs text-[#94A3B8] mt-1">
-                  Cộng hoặc trừ credit trực tiếp vào tài khoản. Mọi thay đổi đều bắt buộc ghi rõ lý do vào sổ kiểm toán.
+                  {v(
+                    'Cộng hoặc trừ credit trực tiếp vào tài khoản. Mọi thay đổi đều bắt buộc ghi rõ lý do vào sổ kiểm toán.',
+                    'Add or deduct credits directly from an account. Every change requires a reason recorded in the audit log.'
+                  )}
                 </p>
               </div>
 
@@ -379,21 +389,21 @@ export default function AdminPage() {
 
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-[#F8FAFC]">
-                    Số lượng Credit (dương để cộng, âm để trừ)
+                    {v('Số lượng Credit (dương để cộng, âm để trừ)', 'Credit amount (positive to add, negative to deduct)')}
                   </label>
                   <input
                     type="number"
                     required
                     value={creditDelta}
                     onChange={(e) => setCreditDelta(parseInt(e.target.value) || 0)}
-                    placeholder="Ví dụ: 50 hoặc -20"
+                    placeholder={v('Ví dụ: 50 hoặc -20', 'For example: 50 or -20')}
                     className="w-full bg-[#0B1220] border border-[#26324D] rounded-xl px-3.5 py-2 text-xs font-mono text-[#F8FAFC] outline-none focus:border-[#FF9F1C]"
                   />
                 </div>
 
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-[#F8FAFC]">
-                    Lý do điều chỉnh (Bắt buộc tối thiểu 5 ký tự)
+                    {v('Lý do điều chỉnh (Bắt buộc tối thiểu 5 ký tự)', 'Reason for adjustment (at least 5 characters required)')}
                   </label>
                   <textarea
                     rows={2}
@@ -401,7 +411,7 @@ export default function AdminPage() {
                     minLength={5}
                     value={adjustmentReason}
                     onChange={(e) => setAdjustmentReason(e.target.value)}
-                    placeholder="Ví dụ: Bù lỗi timeout GPU tác vụ #job_101 hoặc tặng thưởng đối tác..."
+                    placeholder={v('Ví dụ: Bù lỗi timeout GPU tác vụ #job_101 hoặc tặng thưởng đối tác...', 'For example: refund for GPU timeout on job #job_101, or a partner bonus...')}
                     className="w-full bg-[#0B1220] border border-[#26324D] rounded-xl p-3 text-xs text-[#F8FAFC] outline-none focus:border-[#FF9F1C]"
                   />
                 </div>
@@ -411,7 +421,7 @@ export default function AdminPage() {
                   disabled={adjustSubmitting}
                   className="w-full bg-[#FF9F1C] hover:bg-[#FFB347] disabled:opacity-50 text-[#0B1220] py-2.5 rounded-xl font-bold text-xs transition-colors"
                 >
-                  {adjustSubmitting ? 'Đang lưu sổ kiểm toán...' : 'Ghi nhận điều chỉnh'}
+                  {adjustSubmitting ? v('Đang lưu sổ kiểm toán...', 'Saving to audit log...') : v('Ghi nhận điều chỉnh', 'Record adjustment')}
                 </button>
               </form>
             </div>
@@ -421,15 +431,15 @@ export default function AdminPage() {
               <div className="flex items-center justify-between">
                 <h2 className="text-base font-bold text-[#F8FAFC] flex items-center gap-2">
                   <History className="w-5 h-5 text-[#34D399]" />
-                  <span>Sổ kiểm toán hành động (Audit Log)</span>
+                  <span>{v('Sổ kiểm toán hành động (Audit Log)', 'Audit log')}</span>
                 </h2>
-                <span className="text-[11px] text-[#94A3B8]">Ghi bất biến</span>
+                <span className="text-[11px] text-[#94A3B8]">{v('Ghi bất biến', 'Immutable record')}</span>
               </div>
 
               <div className="space-y-2 max-h-[460px] overflow-y-auto pr-1">
                 {auditLogs.length === 0 ? (
                   <div className="text-center py-8 text-xs text-[#94A3B8]">
-                    Chưa có nhật ký ghi nhận.
+                    {v('Chưa có nhật ký ghi nhận.', 'No log entries yet.')}
                   </div>
                 ) : (
                   auditLogs.map((log) => (
@@ -440,11 +450,11 @@ export default function AdminPage() {
                       <div className="flex items-center justify-between">
                         <span className="font-bold text-[#FF9F1C]">{log.action}</span>
                         <span className="text-[10px] text-[#94A3B8]">
-                          {new Date(log.created_at).toLocaleString('vi-VN')}
+                          {new Date(log.created_at).toLocaleString(loc)}
                         </span>
                       </div>
                       <div className="text-[#F8FAFC] font-mono text-[11px]">
-                        Thực hiện bởi: <span className="text-[#34D399]">{log.actor}</span> | Mục tiêu:{' '}
+                        {v('Thực hiện bởi:', 'Actor:')} <span className="text-[#34D399]">{log.actor}</span> | {v('Mục tiêu:', 'Target:')}{' '}
                         {log.target}
                       </div>
                       <pre className="text-[10px] text-[#94A3B8] bg-[#121B2E] p-1.5 rounded overflow-x-auto">
@@ -464,10 +474,13 @@ export default function AdminPage() {
             <div className="bg-[#121B2E] border border-[#26324D] rounded-2xl p-6 shadow-xl">
               <h2 className="text-base font-bold text-[#F8FAFC] mb-2 flex items-center gap-2">
                 <Key className="w-5 h-5 text-[#FF9F1C]" />
-                <span>Bảng theo dõi sức khỏe Cụm Khóa GPU Video Provider</span>
+                <span>{v('Bảng theo dõi sức khỏe Cụm Khóa GPU Video Provider', 'GPU video provider key health')}</span>
               </h2>
               <p className="text-xs text-[#94A3B8] max-w-2xl">
-                Tất cả khóa API của nhà cung cấp GPU (Luma, Runway, Kling...) được quản lý tập trung và chỉ hiển thị giá trị đã che (Masked) để bảo mật tuyệt đối.
+                {v(
+                  'Tất cả khóa API của nhà cung cấp GPU (Luma, Runway, Kling...) được quản lý tập trung và chỉ hiển thị giá trị đã che (Masked) để bảo mật tuyệt đối.',
+                  'All GPU provider API keys (Luma, Runway, Kling...) are managed centrally and only shown masked for maximum security.'
+                )}
               </p>
             </div>
 
@@ -487,7 +500,7 @@ export default function AdminPage() {
                             : 'bg-[#F87171]/15 text-[#F87171]'
                         }`}
                       >
-                        {k.enabled ? 'Đang hoạt động' : 'Tạm dừng / Cooldown'}
+                        {k.enabled ? v('Đang hoạt động', 'Active') : v('Tạm dừng / Cooldown', 'Paused / cooldown')}
                       </span>
                     </div>
 
@@ -495,7 +508,7 @@ export default function AdminPage() {
 
                     <div className="bg-[#0B1220] p-3 rounded-xl border border-[#26324D]">
                       <div className="flex items-center justify-between text-[11px] text-[#94A3B8] mb-1">
-                        <span>Giá trị khóa API:</span>
+                        <span>{v('Giá trị khóa API:', 'API key value:')}</span>
                         <Lock className="w-3 h-3 text-[#FF9F1C]" />
                       </div>
                       <span className="font-mono text-xs text-[#FF9F1C] font-semibold">
@@ -505,24 +518,24 @@ export default function AdminPage() {
 
                     <div className="grid grid-cols-2 gap-2 text-xs">
                       <div className="bg-[#0B1220] p-2.5 rounded-lg border border-[#26324D]">
-                        <span className="text-[10px] text-[#94A3B8] block">Đang chạy (In-flight)</span>
-                        <span className="font-bold text-[#F8FAFC]">{k.inFlight} tác vụ</span>
+                        <span className="text-[10px] text-[#94A3B8] block">{v('Đang chạy (In-flight)', 'Running (in-flight)')}</span>
+                        <span className="font-bold text-[#F8FAFC]">{k.inFlight} {v('tác vụ', 'jobs')}</span>
                       </div>
                       <div className="bg-[#0B1220] p-2.5 rounded-lg border border-[#26324D]">
-                        <span className="text-[10px] text-[#94A3B8] block">Đồng thời tối đa</span>
-                        <span className="font-bold text-[#F8FAFC]">{k.maxConcurrent} slots</span>
+                        <span className="text-[10px] text-[#94A3B8] block">{v('Đồng thời tối đa', 'Max concurrent')}</span>
+                        <span className="font-bold text-[#F8FAFC]">{k.maxConcurrent} {v('slots', 'slots')}</span>
                       </div>
                     </div>
 
                     {k.lastError && (
                       <div className="bg-[#F87171]/10 border border-[#F87171]/30 p-2.5 rounded-lg text-[11px] text-[#F87171]">
-                        <strong>Cảnh báo lỗi:</strong> {k.lastError}
+                        <strong>{v('Cảnh báo lỗi:', 'Error warning:')}</strong> {k.lastError}
                       </div>
                     )}
                   </div>
 
                   <div className="pt-3 border-t border-[#1A2540] text-[10px] text-[#94A3B8]">
-                    Cập nhật lần cuối: {new Date(k.updatedAt).toLocaleTimeString('vi-VN')}
+                    {v('Cập nhật lần cuối:', 'Last updated:')} {new Date(k.updatedAt).toLocaleTimeString(loc)}
                   </div>
                 </div>
               ))}
@@ -535,17 +548,17 @@ export default function AdminPage() {
           <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
             <div className="bg-[#121B2E] border border-[#26324D] rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
               <h3 className="text-base font-bold text-[#F8FAFC]">
-                Xác nhận thanh toán thủ công cho đơn {confirmModalOrder.code}
+                {v('Xác nhận thanh toán thủ công cho đơn', 'Confirm manual payment for order')} {confirmModalOrder.code}
               </h3>
               <p className="text-xs text-[#94A3B8]">
-                Số tiền: <strong className="text-[#F8FAFC]">{formatVnd(confirmModalOrder.amount_vnd)}</strong> | Khách nhận:{' '}
+                {v('Số tiền:', 'Amount:')} <strong className="text-[#F8FAFC]">{formatVnd(confirmModalOrder.amount_vnd)}</strong> | {v('Khách nhận:', 'Customer receives:')}{' '}
                 <strong className="text-[#FF9F1C]">+{confirmModalOrder.credits} credits</strong>.
               </p>
 
               <form onSubmit={handleManualConfirm} className="space-y-3">
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-[#F8FAFC]">
-                    Lý do xác nhận thủ công (Bắt buộc tối thiểu 5 ký tự)
+                    {v('Lý do xác nhận thủ công (Bắt buộc tối thiểu 5 ký tự)', 'Reason for manual confirmation (at least 5 characters required)')}
                   </label>
                   <textarea
                     rows={3}
@@ -553,7 +566,7 @@ export default function AdminPage() {
                     minLength={5}
                     value={confirmReason}
                     onChange={(e) => setConfirmReason(e.target.value)}
-                    placeholder="Ví dụ: Khách gửi ủy nhiệm chi qua Zalo hoặc SePay chưa kịp gửi webhook..."
+                    placeholder={v('Ví dụ: Khách gửi ủy nhiệm chi qua Zalo hoặc SePay chưa kịp gửi webhook...', 'For example: the customer sent a payment order via Zalo, or SePay has not sent the webhook yet...')}
                     className="w-full bg-[#0B1220] border border-[#26324D] rounded-xl p-3 text-xs text-[#F8FAFC] outline-none focus:border-[#FF9F1C]"
                   />
                 </div>
@@ -564,14 +577,14 @@ export default function AdminPage() {
                     onClick={() => setConfirmModalOrder(null)}
                     className="px-4 py-2 rounded-xl text-xs text-[#94A3B8] hover:bg-[#1A2540]"
                   >
-                    Đóng
+                    {v('Đóng', 'Close')}
                   </button>
                   <button
                     type="submit"
                     disabled={confirmSubmitting}
                     className="bg-[#FF9F1C] hover:bg-[#FFB347] text-[#0B1220] px-5 py-2 rounded-xl font-bold text-xs"
                   >
-                    {confirmSubmitting ? 'Đang xác nhận...' : 'Xác nhận & Cộng Credit'}
+                    {confirmSubmitting ? v('Đang xác nhận...', 'Confirming...') : v('Xác nhận & Cộng Credit', 'Confirm & add credits')}
                   </button>
                 </div>
               </form>

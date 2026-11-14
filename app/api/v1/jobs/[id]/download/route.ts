@@ -13,14 +13,14 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     const { id } = await params;
     const job = await getJobById(id);
     if (!job || job.user_id !== auth.ctx.userId) {
-      return apiError(404, 'NOT_FOUND', 'Không tìm thấy tác vụ này.');
+      return apiError(404, 'NOT_FOUND', 'Job not found.');
     }
     if (job.status !== 'done' || !job.output_key) {
-      return apiError(409, 'NOT_READY', 'Tệp chưa sẵn sàng.');
+      return apiError(409, 'NOT_READY', 'File is not ready yet.');
     }
     return NextResponse.redirect(generateMediaUrl(job.output_key), 302);
   } catch (err) {
     console.error('[api/v1/jobs/:id/download] lỗi:', err);
-    return apiError(500, 'INTERNAL', 'Không tạo được link tải.');
+    return apiError(500, 'INTERNAL', 'Could not create the download link.');
   }
 }

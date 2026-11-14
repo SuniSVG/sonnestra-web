@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import Link from 'next/link';
+import Link from '@/components/i18n/LocalizedLink';
 import { LogIn, UserPlus, ShieldCheck } from 'lucide-react';
 import { useSession } from '@/hooks/use-session';
 import { useT } from '@/components/i18n/LocaleProvider';

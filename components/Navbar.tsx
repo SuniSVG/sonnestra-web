@@ -2,8 +2,9 @@
 
 import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { InShellContext } from '@/components/shell/InShell';
-import Link from 'next/link';
+import Link from '@/components/i18n/LocalizedLink';
 import { usePathname } from 'next/navigation';
+import { stripLocalePrefix } from '@/components/i18n/LocalizedLink';
 import { Sparkles, Menu, X } from 'lucide-react';
 import { BRAND } from '@/config/brand';
 import AuthMenu from '@/components/AuthMenu';
@@ -57,7 +58,7 @@ function TokenMeterSkeleton() {
 }
 
 export default function Navbar({ currentCredits }: NavbarProps = {}) {
-  const pathname = usePathname();
+  const pathname = stripLocalePrefix(usePathname());
   const { user, loading } = useSession();
   const [tokens, setTokens] = useState<TokenBreakdown | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);

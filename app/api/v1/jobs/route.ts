@@ -23,7 +23,7 @@ export async function GET(req: NextRequest) {
     const params = Object.fromEntries(req.nextUrl.searchParams.entries());
     const parsed = listQuerySchema.safeParse(params);
     if (!parsed.success) {
-      const issue = parsed.error.issues[0]?.message ?? 'Tham số không hợp lệ';
+      const issue = parsed.error.issues[0]?.message ?? 'Invalid parameters';
       return apiError(400, 'INVALID_INPUT', issue);
     }
 
@@ -31,7 +31,7 @@ export async function GET(req: NextRequest) {
     return apiOk({ jobs: jobs.map(presentJob), limit: parsed.data.limit });
   } catch (err) {
     console.error('[api/v1/jobs GET] lỗi:', err);
-    return apiError(500, 'INTERNAL', 'Không tải được danh sách tác vụ.');
+    return apiError(500, 'INTERNAL', 'Could not load the job list.');
   }
 }
 
@@ -52,14 +52,14 @@ export async function POST(req: NextRequest) {
       return apiError(
         429,
         'RATE_LIMIT_EXCEEDED',
-        `Bạn đang tạo tác vụ quá nhanh. Vui lòng đợi ${retry} giây.`,
+        `You are creating jobs too quickly. Please wait ${retry} seconds.`,
         { 'Retry-After': retry }
       );
     }
 
     const body = await req.json().catch(() => undefined);
     if (body === undefined) {
-      return apiError(400, 'INVALID_INPUT', 'Body phải là JSON hợp lệ.');
+      return apiError(400, 'INVALID_INPUT', 'Request body must be valid JSON.');
     }
 
     const outcome = await createJobForUser(userId, body);
@@ -67,7 +67,7 @@ export async function POST(req: NextRequest) {
       // Lỗi nội bộ không lộ chi tiết kỹ thuật ra ngoài. Chi tiết nằm trong log máy chủ.
       if (outcome.code === 'JOB_CREATION_FAILED') {
         console.error('[api/v1/jobs POST] lỗi:', outcome.message);
-        return apiError(500, 'INTERNAL', 'Không tạo được tác vụ.');
+        return apiError(500, 'INTERNAL', 'Could not create the job.');
       }
       return apiError(outcome.status, outcome.code, outcome.message);
     }
@@ -82,6 +82,6 @@ export async function POST(req: NextRequest) {
     );
   } catch (err) {
     console.error('[api/v1/jobs POST] lỗi:', err);
-    return apiError(500, 'INTERNAL', 'Không tạo được tác vụ.');
+    return apiError(500, 'INTERNAL', 'Could not create the job.');
   }
 }

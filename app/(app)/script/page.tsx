@@ -5,6 +5,7 @@ import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import { scriptCreditCost } from '@/config/pricing';
 import { Clapperboard, Copy, Check, Loader2, AlertCircle } from 'lucide-react';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 interface Shot { seconds: number; text: string; dialogue: string }
 interface Part {
@@ -20,16 +21,19 @@ interface ScriptResult {
 interface ScriptJob { id: string; status: string; result_text?: string | null; error?: string | null }
 
 function CopyBtn({ text }: { text: string }) {
+  const en = useLocale() === 'en';
   const [ok, setOk] = useState(false);
   return (
     <button type="button" onClick={async () => { await navigator.clipboard.writeText(text); setOk(true); setTimeout(() => setOk(false), 1500); }}
       className="bg-[#1A2540] hover:bg-[#26324D] text-[#F8FAFC] border border-[#26324D] px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5">
-      {ok ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />} {ok ? 'Đã chép' : 'Sao chép chuỗi Pika'}
+      {ok ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />} {ok ? (en ? 'Copied' : 'Đã chép') : (en ? 'Copy Pika chain' : 'Sao chép chuỗi Pika')}
     </button>
   );
 }
 
 export default function ScriptPage() {
+  const en = useLocale() === 'en';
+  const v = (vi: string, e: string) => (en ? e : vi);
   const [idea, setIdea] = useState('');
   const [parts, setParts] = useState(3);
   const [secondsPerPart, setSecondsPerPart] = useState(10);
@@ -49,7 +53,7 @@ export default function ScriptPage() {
       try {
         const res = await fetch(`/api/jobs/${id}`);
         const data = await res.json();
-        if (!res.ok) throw new Error(data.error?.message || 'Không tải được kết quả');
+        if (!res.ok) throw new Error(data.error?.message || v('Không tải được kết quả', 'Could not load the result'));
         setJob(data.job);
         if (data.job.status === 'done' && data.job.result_text) {
           setResult(JSON.parse(data.job.result_text));
@@ -57,7 +61,7 @@ export default function ScriptPage() {
         if (['done', 'failed', 'cancelled', 'refunded'].includes(data.job.status) && pollRef.current) clearInterval(pollRef.current);
       } catch (err) {
         if (pollRef.current) clearInterval(pollRef.current);
-        setErrorMsg(err instanceof Error ? err.message : 'Lỗi kết nối');
+        setErrorMsg(err instanceof Error ? err.message : v('Lỗi kết nối', 'Connection error'));
       }
     }, 3000);
   };
@@ -65,7 +69,7 @@ export default function ScriptPage() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null); setJob(null); setResult(null);
-    if (idea.trim().length < 10) { setErrorMsg('Ý tưởng phải có ít nhất 10 ký tự.'); return; }
+    if (idea.trim().length < 10) { setErrorMsg(v('Ý tưởng phải có ít nhất 10 ký tự.', 'The idea must be at least 10 characters.')); return; }
     setSubmitting(true);
     try {
       const res = await fetch('/api/jobs', {
@@ -73,12 +77,12 @@ export default function ScriptPage() {
         body: JSON.stringify({ kind: 'script', prompt: idea.trim(), scriptOptions: { parts, aspect, lang, secondsPerPart } }),
       });
       const data = await res.json();
-      if (!res.ok) { setErrorMsg(data.error?.message || 'Không tạo được kịch bản.'); return; }
+      if (!res.ok) { setErrorMsg(data.error?.message || v('Không tạo được kịch bản.', 'Could not create the script.')); return; }
       setJob({ id: data.job.id, status: 'queued' });
       poll(data.job.id);
       // Đã gửi: xóa ý tưởng để không vô tình gửi lại cùng một tác vụ
       setIdea('');
-    } catch { setErrorMsg('Lỗi kết nối máy chủ.'); }
+    } catch { setErrorMsg(v('Lỗi kết nối máy chủ.', 'Connection error with the server.')); }
     finally { setSubmitting(false); }
   };
 
@@ -91,41 +95,44 @@ export default function ScriptPage() {
       <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-8 md:py-12 space-y-8">
         <div>
           <span className="text-[11px] uppercase tracking-widest font-bold bg-[#FF9F1C]/15 text-[#FF9F1C] px-2.5 py-0.5 rounded-full border border-[#FF9F1C]/30 inline-flex items-center gap-1">
-            <Clapperboard className="w-3 h-3" /> Kịch bản
+            <Clapperboard className="w-3 h-3" /> {v('Kịch bản', 'Script')}
           </span>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#F8FAFC] mt-2">Viết kịch bản và storyboard</h1>
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#F8FAFC] mt-2">{v('Viết kịch bản và storyboard', 'Write a script and storyboard')}</h1>
           <p className="text-xs sm:text-sm text-[#94A3B8] mt-1">
-            Từ một ý tưởng: nhân vật và thế giới, dàn ý, từng phần, rồi storyboard theo shot. Chuỗi shot dán thẳng vào Pika. Mỗi lượt tốn {scriptCreditCost()} credit.
+            {v(
+              `Từ một ý tưởng: nhân vật và thế giới, dàn ý, từng phần, rồi storyboard theo shot. Chuỗi shot dán thẳng vào Pika. Mỗi lượt tốn ${scriptCreditCost()} credit.`,
+              `From one idea: characters and world, outline, each part, then a shot-by-shot storyboard. Paste the shot chain straight into Pika. Each run costs ${scriptCreditCost()} credits.`
+            )}
           </p>
         </div>
 
         <form onSubmit={submit} className="bg-[#121B2E] border border-[#26324D] rounded-2xl p-6 sm:p-8 space-y-5">
           <div>
-            <label htmlFor="idea" className={label}>Ý tưởng</label>
+            <label htmlFor="idea" className={label}>{v('Ý tưởng', 'Idea')}</label>
             <textarea id="idea" rows={4} maxLength={1000} value={idea} onChange={(e) => setIdea(e.target.value)} className={field}
-              placeholder="Ví dụ: một cáo nhỏ đi tìm mẹ trong rừng tuyết, gặp một con cú biết đường" />
+              placeholder={v('Ví dụ: một cáo nhỏ đi tìm mẹ trong rừng tuyết, gặp một con cú biết đường', 'For example: a little fox searches for its mother in a snowy forest and meets an owl who knows the way')} />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
             <div>
-              <label className={label}>Số phần</label>
+              <label className={label}>{v('Số phần', 'Number of parts')}</label>
               <select value={parts} onChange={(e) => setParts(Number(e.target.value))} className={field}>
                 {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => <option key={n} value={n}>{n}</option>)}
               </select>
             </div>
             <div>
-              <label className={label}>Giây mỗi phần</label>
+              <label className={label}>{v('Giây mỗi phần', 'Seconds per part')}</label>
               <select value={secondsPerPart} onChange={(e) => setSecondsPerPart(Number(e.target.value))} className={field}>
-                {[5, 10, 15, 20, 30].map((n) => <option key={n} value={n}>{n} giây</option>)}
+                {[5, 10, 15, 20, 30].map((n) => <option key={n} value={n}>{n} {v('giây', 'seconds')}</option>)}
               </select>
             </div>
             <div>
-              <label className={label}>Tỉ lệ</label>
+              <label className={label}>{v('Tỉ lệ', 'Aspect ratio')}</label>
               <select value={aspect} onChange={(e) => setAspect(e.target.value as '9:16' | '16:9' | '1:1')} className={field}>
                 <option value="9:16">9:16</option><option value="16:9">16:9</option><option value="1:1">1:1</option>
               </select>
             </div>
             <div>
-              <label className={label}>Ngôn ngữ</label>
+              <label className={label}>{v('Ngôn ngữ', 'Script language')}</label>
               <select value={lang} onChange={(e) => setLang(e.target.value as 'vi' | 'en')} className={field}>
                 <option value="vi">Tiếng Việt</option><option value="en">English</option>
               </select>
@@ -137,18 +144,24 @@ export default function ScriptPage() {
             </div>
           )}
           <button type="submit" disabled={submitting} className="w-full bg-[#FF9F1C] hover:bg-[#FFB347] disabled:opacity-40 text-[#0B1220] py-3 rounded-full font-bold text-sm">
-            {submitting ? 'Đang gửi...' : `Viết kịch bản (${scriptCreditCost()} credit)`}
+            {submitting
+              ? v('Đang gửi...', 'Sending...')
+              : v(`Viết kịch bản (${scriptCreditCost()} credit)`, `Write script (${scriptCreditCost()} credits)`)}
           </button>
         </form>
 
         {job && !result && (job.status === 'queued' || job.status === 'running') && (
           <div className="flex items-center gap-3 text-sm text-[#94A3B8]">
             <Loader2 className="w-4 h-4 animate-spin text-[#FF9F1C]" />
-            {job.status === 'queued' ? 'Đang xếp hàng...' : 'Đang viết kịch bản, có thể mất vài phút...'}
+            {job.status === 'queued'
+              ? v('Đang xếp hàng...', 'Waiting in queue...')
+              : v('Đang viết kịch bản, có thể mất vài phút...', 'Writing the script, this may take a few minutes...')}
           </div>
         )}
         {job && (job.status === 'failed' || job.status === 'refunded') && (
-          <p className="text-sm text-[#F87171]">Không viết được kịch bản{job.error ? `: ${job.error}` : '.'} Credit đã được hoàn lại.</p>
+          <p className="text-sm text-[#F87171]">
+            {v('Không viết được kịch bản', 'The script could not be written')}{job.error ? `: ${job.error}` : '.'} {v('Credit đã được hoàn lại.', 'Credits have been refunded.')}
+          </p>
         )}
 
         {result && (
@@ -164,11 +177,11 @@ export default function ScriptPage() {
                   </div>
                 ))}
               </div>
-              {result.bible.world && <p className="text-xs text-[#94A3B8]"><span className="font-bold text-[#F8FAFC]">Thế giới:</span> {result.bible.world}</p>}
+              {result.bible.world && <p className="text-xs text-[#94A3B8]"><span className="font-bold text-[#F8FAFC]">{v('Thế giới:', 'World:')}</span> {result.bible.world}</p>}
             </div>
 
             <div className="space-y-2">
-              <h3 className="text-sm font-bold uppercase tracking-wider text-[#F8FAFC]">Dàn ý</h3>
+              <h3 className="text-sm font-bold uppercase tracking-wider text-[#F8FAFC]">{v('Dàn ý', 'Outline')}</h3>
               <ol className="list-decimal list-inside text-sm text-[#94A3B8] space-y-1">
                 {result.outline.map((o) => <li key={o.n}><span className="text-[#F8FAFC] font-semibold">{o.title}:</span> {o.beat}</li>)}
               </ol>
@@ -177,16 +190,16 @@ export default function ScriptPage() {
             {result.parts.map((p) => (
               <div key={p.n} className="bg-[#121B2E] border border-[#26324D] rounded-2xl p-6 sm:p-8 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <h3 className="text-lg font-bold text-[#F8FAFC]">Phần {p.n}: {p.title}</h3>
+                  <h3 className="text-lg font-bold text-[#F8FAFC]">{v('Phần', 'Part')} {p.n}: {p.title}</h3>
                   <CopyBtn text={p.storyboard.pikaPrompt} />
                 </div>
                 <div className="space-y-2">
                   {p.scenes.map((s) => (
-                    <p key={s.no} className="text-sm text-[#94A3B8]"><span className="text-[#FF9F1C] font-semibold">{s.location || `Cảnh ${s.no}`}:</span> {s.text}</p>
+                    <p key={s.no} className="text-sm text-[#94A3B8]"><span className="text-[#FF9F1C] font-semibold">{s.location || v(`Cảnh ${s.no}`, `Scene ${s.no}`)}:</span> {s.text}</p>
                   ))}
                 </div>
                 <div className="bg-[#0B1220] border border-[#26324D] rounded-xl p-4">
-                  <div className="text-[11px] uppercase tracking-wider text-[#94A3B8] mb-2">Storyboard ({p.storyboard.seconds} giây)</div>
+                  <div className="text-[11px] uppercase tracking-wider text-[#94A3B8] mb-2">Storyboard ({p.storyboard.seconds} {v('giây', 'seconds')})</div>
                   <ol className="space-y-1.5 text-xs text-[#F8FAFC]">
                     {p.storyboard.shots.map((s, i) => (
                       <li key={i}><span className="text-[#FF9F1C] font-mono">{s.seconds}s</span> {s.text}{s.dialogue ? <span className="text-[#94A3B8]"> — “{s.dialogue}”</span> : null}</li>

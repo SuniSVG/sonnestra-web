@@ -1,11 +1,12 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
+import Link from '@/components/i18n/LocalizedLink';
 import AuthGate from '@/components/AuthGate';
 import SaveBar, { InlineNotice, useSaveShortcut, useUnsavedChangesGuard, type Notice } from '@/components/settings/SaveBar';
 import { useSession, displayNameOf, initialsOf } from '@/hooks/use-session';
 import { createSupabaseBrowserClient } from '@/lib/supabase/browser';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 import PlanOverview from '@/components/tokens/PlanOverview';
 import TokenLedger from '@/components/tokens/TokenLedger';
 import type { TokenBreakdown, TokenLedgerEntry } from '@/lib/tokens/types';
@@ -71,25 +72,31 @@ interface PersonalDraft {
   avatarColor: AvatarColor;
 }
 
-const STATUS_LABEL: Record<JobStatus, { label: string; tone: string }> = {
-  queued: { label: 'Chờ xử lý', tone: 'text-[#94A3B8] bg-[#94A3B8]/10' },
-  running: { label: 'Đang tạo', tone: 'text-[#FBBF24] bg-[#FBBF24]/10' },
-  done: { label: 'Hoàn thành', tone: 'text-[#34D399] bg-[#34D399]/10' },
-  failed: { label: 'Lỗi', tone: 'text-[#F87171] bg-[#F87171]/10' },
-  cancelled: { label: 'Đã hủy', tone: 'text-[#94A3B8] bg-[#94A3B8]/10' },
-  refunded: { label: 'Đã hoàn token', tone: 'text-[#60A5FA] bg-[#60A5FA]/10' },
+const STATUS_LABEL: Record<JobStatus, { label: string; labelEn: string; tone: string }> = {
+  queued: { label: 'Chờ xử lý', labelEn: 'Queued', tone: 'text-[#94A3B8] bg-[#94A3B8]/10' },
+  running: { label: 'Đang tạo', labelEn: 'Generating', tone: 'text-[#FBBF24] bg-[#FBBF24]/10' },
+  done: { label: 'Hoàn thành', labelEn: 'Done', tone: 'text-[#34D399] bg-[#34D399]/10' },
+  failed: { label: 'Lỗi', labelEn: 'Failed', tone: 'text-[#F87171] bg-[#F87171]/10' },
+  cancelled: { label: 'Đã hủy', labelEn: 'Cancelled', tone: 'text-[#94A3B8] bg-[#94A3B8]/10' },
+  refunded: { label: 'Đã hoàn token', labelEn: 'Tokens refunded', tone: 'text-[#60A5FA] bg-[#60A5FA]/10' },
 };
 
 const RATIO_LABEL: Record<string, string> = { '9:16': 'Dọc 9:16', '16:9': 'Ngang 16:9', '1:1': 'Vuông 1:1' };
+const RATIO_LABEL_EN: Record<string, string> = { '9:16': 'Portrait 9:16', '16:9': 'Landscape 16:9', '1:1': 'Square 1:1' };
 
 const SECTION_CLASS = 'glass rounded-3xl p-6 sm:p-8';
 
 export default function ProfilePage() {
+  const en = useLocale() === 'en';
   return (
     <AuthGate
       next="/profile"
-      title="Đăng nhập để xem hồ sơ"
-      description="Hồ sơ, gói token và thống kê tác vụ chỉ hiển thị cho chủ tài khoản."
+      title={en ? 'Sign in to view your profile' : 'Đăng nhập để xem hồ sơ'}
+      description={
+        en
+          ? 'Your profile, token plan and job statistics are only visible to the account owner.'
+          : 'Hồ sơ, gói token và thống kê tác vụ chỉ hiển thị cho chủ tài khoản.'
+      }
     >
       <ProfileContent />
     </AuthGate>
@@ -97,6 +104,9 @@ export default function ProfilePage() {
 }
 
 function ProfileContent() {
+  const en = useLocale() === 'en';
+  const v = (vi: string, e: string) => (en ? e : vi);
+  const loc = en ? 'en-US' : 'vi-VN';
   const { user } = useSession();
   const [data, setData] = useState<ProfileData | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -104,12 +114,12 @@ function ProfileContent() {
   const [draft, setDraft] = useState<PersonalDraft>(saved);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
-  const [greeting, setGreeting] = useState('Chào bạn');
+  const [greeting, setGreeting] = useState(en ? 'Hello' : 'Chào bạn');
 
   // Lời chào theo giờ hiện tại. Đặt sau khi mount để tránh lệch nội dung giữa máy chủ và trình duyệt.
   useEffect(() => {
-    setGreeting(greetingFor(new Date().getHours()));
-  }, []);
+    setGreeting(greetingFor(new Date().getHours(), en));
+  }, [en]);
 
   useEffect(() => {
     let cancelled = false;
@@ -118,7 +128,7 @@ function ProfileContent() {
         const body = await res.json().catch(() => null);
         if (cancelled) return;
         if (!res.ok) {
-          setLoadError(body?.error?.message ?? 'Không tải được hồ sơ.');
+          setLoadError(body?.error?.message ?? v('Không tải được hồ sơ.', 'Could not load your profile.'));
           return;
         }
         const payload = body as ProfileData;
@@ -134,7 +144,7 @@ function ProfileContent() {
         setDraft(initial);
       })
       .catch(() => {
-        if (!cancelled) setLoadError('Lỗi kết nối. Vui lòng thử lại.');
+        if (!cancelled) setLoadError(v('Lỗi kết nối. Vui lòng thử lại.', 'Connection error. Please try again.'));
       });
     return () => {
       cancelled = true;
@@ -150,10 +160,10 @@ function ProfileContent() {
 
   const hasCustomColor = data?.settings.avatarColor !== undefined;
   const completeness = [
-    { label: 'Tên hiển thị', done: Boolean(data?.profile.display_name) },
-    { label: 'Giới thiệu ngắn', done: saved.bio.length > 0 },
-    { label: 'Lĩnh vực sáng tạo', done: saved.niches.length > 0 },
-    { label: 'Màu avatar riêng', done: hasCustomColor },
+    { label: v('Tên hiển thị', 'Display name'), done: Boolean(data?.profile.display_name) },
+    { label: v('Giới thiệu ngắn', 'Short bio'), done: saved.bio.length > 0 },
+    { label: v('Lĩnh vực sáng tạo', 'Creative fields'), done: saved.niches.length > 0 },
+    { label: v('Màu avatar riêng', 'Custom avatar color'), done: hasCustomColor },
   ];
   const completeCount = completeness.filter((c) => c.done).length;
   const completePercent = Math.round((completeCount / completeness.length) * 100);
@@ -169,7 +179,7 @@ function ProfileContent() {
     if (!dirty || saving || !data) return;
     const name = draft.name.trim();
     if (name.length < 2) {
-      setNotice({ type: 'error', text: 'Tên hiển thị cần ít nhất 2 ký tự.' });
+      setNotice({ type: 'error', text: v('Tên hiển thị cần ít nhất 2 ký tự.', 'Display name must be at least 2 characters.') });
       return;
     }
     const next: PersonalDraft = { name, bio: draft.bio.trim(), niches: draft.niches, avatarColor: draft.avatarColor };
@@ -187,7 +197,7 @@ function ProfileContent() {
       });
       const body = await res.json().catch(() => null);
       if (!res.ok) {
-        setNotice({ type: 'error', text: body?.error?.message ?? 'Không lưu được thay đổi.' });
+        setNotice({ type: 'error', text: body?.error?.message ?? v('Không lưu được thay đổi.', 'Could not save changes.') });
         return;
       }
       // Đồng bộ tên trong phiên đăng nhập để avatar trên thanh điều hướng đổi theo ngay
@@ -207,9 +217,9 @@ function ProfileContent() {
             }
           : prev
       );
-      setNotice({ type: 'success', text: 'Đã lưu hồ sơ cá nhân.' });
+      setNotice({ type: 'success', text: v('Đã lưu hồ sơ cá nhân.', 'Profile saved.') });
     } catch {
-      setNotice({ type: 'error', text: 'Lỗi kết nối. Vui lòng thử lại.' });
+      setNotice({ type: 'error', text: v('Lỗi kết nối. Vui lòng thử lại.', 'Connection error. Please try again.') });
     } finally {
       setSaving(false);
     }
@@ -233,16 +243,16 @@ function ProfileContent() {
     );
   }
 
-  const created = data ? new Date(data.profile.created_at).toLocaleDateString('vi-VN') : '';
+  const created = data ? new Date(data.profile.created_at).toLocaleDateString(loc) : '';
   const finished = (data?.stats.done ?? 0) + (data?.stats.failed ?? 0);
   const successRate = data && finished > 0 ? `${Math.round((data.stats.done / finished) * 100)}%` : '—';
 
   const stats: Array<{ label: string; value: React.ReactNode; icon: LucideIcon; tone: string; spin?: boolean }> = [
-    { label: 'Số dư token', value: data?.balance?.toLocaleString('vi-VN') ?? '—', icon: Coins, tone: 'text-[#FF9F1C]' },
-    { label: 'Video hoàn thành', value: data?.stats.done ?? '—', icon: CheckCircle2, tone: 'text-[#34D399]' },
-    { label: 'Tỷ lệ thành công', value: successRate, icon: TrendingUp, tone: 'text-[#60A5FA]' },
+    { label: v('Số dư token', 'Token balance'), value: data?.balance?.toLocaleString(loc) ?? '—', icon: Coins, tone: 'text-[#FF9F1C]' },
+    { label: v('Video hoàn thành', 'Completed videos'), value: data?.stats.done ?? '—', icon: CheckCircle2, tone: 'text-[#34D399]' },
+    { label: v('Tỷ lệ thành công', 'Success rate'), value: successRate, icon: TrendingUp, tone: 'text-[#60A5FA]' },
     {
-      label: 'Đang xử lý',
+      label: v('Đang xử lý', 'In progress'),
       value: data?.stats.active ?? '—',
       icon: Loader2,
       tone: 'text-[#FBBF24]',
@@ -251,6 +261,7 @@ function ProfileContent() {
   ];
 
   const primaryNiche = NICHES.find((n) => n.value === saved.niches[0]);
+  const nicheName = (n: (typeof NICHES)[number]) => (en ? n.labelEn : n.label);
 
   return (
     <div className="w-full px-4 sm:px-6 lg:px-10 2xl:px-14 py-8 pb-28 space-y-6 animate-fade-up">
@@ -271,15 +282,15 @@ function ProfileContent() {
             )}
             <div className="flex flex-wrap items-center gap-3">
               <h1 id="ho-so-title" className="truncate text-2xl font-bold sm:text-3xl">
-                {shownName || 'Đang tải...'}
+                {shownName || v('Đang tải...', 'Loading...')}
               </h1>
               {data?.profile.role === 'admin' ? (
                 <span className="inline-flex items-center gap-1 rounded-full bg-[#FF9F1C]/15 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#FF9F1C]">
-                  <ShieldCheck className="w-3.5 h-3.5" /> Quản trị viên
+                  <ShieldCheck className="w-3.5 h-3.5" /> {v('Quản trị viên', 'Admin')}
                 </span>
               ) : (
                 <span className="rounded-full bg-[#34D399]/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#34D399]">
-                  Thành viên
+                  {v('Thành viên', 'Member')}
                 </span>
               )}
             </div>
@@ -290,7 +301,7 @@ function ProfileContent() {
                 <span className="break-words">{saved.bio}</span>
               </p>
             ) : (
-              <p className="text-xs text-[#64748B]">Chưa có giới thiệu. Thêm vài dòng bên dưới để hồ sơ thêm cá tính.</p>
+              <p className="text-xs text-[#64748B]">{v('Chưa có giới thiệu. Thêm vài dòng bên dưới để hồ sơ thêm cá tính.', 'No bio yet. Add a few lines below to give your profile some personality.')}</p>
             )}
 
             <div className="flex flex-col gap-x-6 gap-y-2 pt-1 text-sm text-[#94A3B8] sm:flex-row sm:flex-wrap">
@@ -300,14 +311,17 @@ function ProfileContent() {
               </span>
               {created && (
                 <span className="inline-flex items-center gap-2">
-                  <CalendarDays className="w-4 h-4 shrink-0" aria-hidden /> Tham gia {created}
+                  <CalendarDays className="w-4 h-4 shrink-0" aria-hidden /> {v('Tham gia', 'Joined')} {created}
                 </span>
               )}
               {primaryNiche && (
                 <span className="inline-flex items-center gap-2">
                   <Tags className="w-4 h-4 shrink-0" aria-hidden />{' '}
                   {saved.niches
-                    .map((n) => NICHES.find((x) => x.value === n)?.label)
+                    .map((n) => {
+                      const found = NICHES.find((x) => x.value === n);
+                      return found ? nicheName(found) : undefined;
+                    })
                     .filter(Boolean)
                     .join(' · ')}
                 </span>
@@ -319,7 +333,7 @@ function ProfileContent() {
         {/* Mức hoàn thiện hồ sơ */}
         <div className="space-y-4 rounded-2xl border border-[#26324D] bg-[#0B1220]/50 p-5">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-[#CBD5E1]">Hoàn thiện hồ sơ</span>
+            <span className="text-xs font-semibold uppercase tracking-wider text-[#CBD5E1]">{v('Hoàn thiện hồ sơ', 'Profile completion')}</span>
             <span className="text-sm font-bold tabular-nums text-[#FF9F1C]">{data ? `${completePercent}%` : '—'}</span>
           </div>
           <div
@@ -328,7 +342,7 @@ function ProfileContent() {
             aria-valuenow={completePercent}
             aria-valuemin={0}
             aria-valuemax={100}
-            aria-label="Mức hoàn thiện hồ sơ"
+            aria-label={v('Mức hoàn thiện hồ sơ', 'Profile completion level')}
           >
             <div className="h-full rounded-full bg-[#FF9F1C] transition-[width] duration-500" style={{ width: `${completePercent}%` }} />
           </div>
@@ -353,7 +367,7 @@ function ProfileContent() {
       <PlanOverview breakdown={data?.breakdown ?? null} />
 
       {/* Thống kê */}
-      <section aria-label="Thống kê" className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <section aria-label={v('Thống kê', 'Statistics')} className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {stats.map(({ label, value, icon: Icon, tone, spin }) => (
           <div key={label} className="glass rounded-2xl p-5">
             <div className="flex items-center justify-between">
@@ -374,9 +388,11 @@ function ProfileContent() {
             </div>
             <div>
               <h2 id="thong-tin-title" className="text-lg font-bold">
-                Thông tin cá nhân
+                {v('Thông tin cá nhân', 'Personal information')}
               </h2>
-              <p className="mt-0.5 text-xs text-[#94A3B8]">Tên, giới thiệu và phong cách hiển thị trên hồ sơ của bạn.</p>
+              <p className="mt-0.5 text-xs text-[#94A3B8]">
+                {v('Tên, giới thiệu và phong cách hiển thị trên hồ sơ của bạn.', 'Your name, bio and display style on your profile.')}
+              </p>
             </div>
           </div>
 
@@ -390,7 +406,7 @@ function ProfileContent() {
             {/* Tên hiển thị */}
             <div className="space-y-1.5">
               <label htmlFor="display-name" className="block text-xs font-semibold uppercase tracking-wider text-[#CBD5E1]">
-                Tên hiển thị
+                {v('Tên hiển thị', 'Display name')}
               </label>
               <input
                 id="display-name"
@@ -399,7 +415,7 @@ function ProfileContent() {
                 maxLength={60}
                 disabled={!data}
                 autoComplete="name"
-                placeholder="Nhập tên của bạn"
+                placeholder={v('Nhập tên của bạn', 'Enter your name')}
                 className="w-full rounded-xl border border-[#26324D] bg-[#0B1220] px-4 py-3 text-sm text-[#F8FAFC] placeholder-[#64748B] outline-none transition-colors focus:border-[#FF9F1C] focus:ring-1 focus:ring-[#FF9F1C] disabled:opacity-50"
               />
             </div>
@@ -408,7 +424,7 @@ function ProfileContent() {
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
                 <label htmlFor="bio" className="block text-xs font-semibold uppercase tracking-wider text-[#CBD5E1]">
-                  Giới thiệu ngắn
+                  {v('Giới thiệu ngắn', 'Short bio')}
                 </label>
                 <span className={`text-[11px] tabular-nums ${draft.bio.length >= MAX_BIO_LENGTH ? 'text-[#FBBF24]' : 'text-[#64748B]'}`}>
                   {draft.bio.length}/{MAX_BIO_LENGTH}
@@ -420,7 +436,7 @@ function ProfileContent() {
                 onChange={(e) => setDraft((d) => ({ ...d, bio: e.target.value.slice(0, MAX_BIO_LENGTH) }))}
                 disabled={!data}
                 rows={3}
-                placeholder="Bạn làm nội dung về gì? Ví dụ: Review đồ gia dụng cho gia đình trẻ."
+                placeholder={v('Bạn làm nội dung về gì? Ví dụ: Review đồ gia dụng cho gia đình trẻ.', 'What do you create content about? For example: home product reviews for young families.')}
                 className="w-full resize-none rounded-xl border border-[#26324D] bg-[#0B1220] px-4 py-3 text-sm text-[#F8FAFC] placeholder-[#64748B] outline-none transition-colors focus:border-[#FF9F1C] focus:ring-1 focus:ring-[#FF9F1C] disabled:opacity-50"
               />
             </div>
@@ -428,9 +444,9 @@ function ProfileContent() {
             {/* Lĩnh vực */}
             <fieldset className="space-y-2.5" disabled={!data}>
               <legend className="mb-2.5 flex w-full items-center justify-between">
-                <span className="text-xs font-semibold uppercase tracking-wider text-[#CBD5E1]">Lĩnh vực sáng tạo</span>
+                <span className="text-xs font-semibold uppercase tracking-wider text-[#CBD5E1]">{v('Lĩnh vực sáng tạo', 'Creative fields')}</span>
                 <span className="text-[11px] text-[#64748B]">
-                  Đã chọn {draft.niches.length}/{MAX_NICHES}
+                  {v('Đã chọn', 'Selected')} {draft.niches.length}/{MAX_NICHES}
                 </span>
               </legend>
               <div className="flex flex-wrap gap-2">
@@ -450,7 +466,7 @@ function ProfileContent() {
                           : 'border-[#26324D] bg-[#0B1220]/50 text-[#94A3B8] hover:border-[#3a4b73] hover:text-[#CBD5E1]'
                       }`}
                     >
-                      {niche.label}
+                      {nicheName(niche)}
                     </button>
                   );
                 })}
@@ -461,7 +477,7 @@ function ProfileContent() {
             <fieldset className="space-y-2.5" disabled={!data}>
               <legend className="mb-2.5 flex w-full items-center gap-2">
                 <Palette className="w-3.5 h-3.5 text-[#94A3B8]" aria-hidden />
-                <span className="text-xs font-semibold uppercase tracking-wider text-[#CBD5E1]">Màu avatar</span>
+                <span className="text-xs font-semibold uppercase tracking-wider text-[#CBD5E1]">{v('Màu avatar', 'Avatar color')}</span>
               </legend>
               <div className="flex flex-wrap items-center gap-3">
                 {AVATAR_COLORS.map((c) => {
@@ -471,8 +487,8 @@ function ProfileContent() {
                       key={c.value}
                       type="button"
                       aria-pressed={selected}
-                      aria-label={c.label}
-                      title={c.label}
+                      aria-label={en ? c.labelEn : c.label}
+                      title={en ? c.labelEn : c.label}
                       onClick={() => setDraft((d) => ({ ...d, avatarColor: c.value }))}
                       className={`h-9 w-9 rounded-full outline-none transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-[#FF9F1C] ${
                         selected ? 'ring-2 ring-[#F8FAFC] ring-offset-2 ring-offset-[#121B2E]' : ''
@@ -481,22 +497,27 @@ function ProfileContent() {
                     />
                   );
                 })}
-                <span className="ml-1 text-xs text-[#64748B]">{AVATAR_COLORS.find((c) => c.value === draft.avatarColor)?.label}</span>
+                <span className="ml-1 text-xs text-[#64748B]">
+                  {(() => {
+                    const c = AVATAR_COLORS.find((x) => x.value === draft.avatarColor);
+                    return c ? (en ? c.labelEn : c.label) : '';
+                  })()}
+                </span>
               </div>
             </fieldset>
 
             {/* Email (chỉ đọc) */}
             <div className="space-y-1.5">
-              <span className="block text-xs font-semibold uppercase tracking-wider text-[#CBD5E1]">Email đăng nhập</span>
+              <span className="block text-xs font-semibold uppercase tracking-wider text-[#CBD5E1]">{v('Email đăng nhập', 'Sign-in email')}</span>
               <div className="w-full truncate rounded-xl border border-[#1A2540] bg-[#0B1220]/60 px-4 py-3 text-sm text-[#94A3B8]">
                 {data?.profile.email ?? user?.email ?? ''}
               </div>
-              <p className="text-[11px] text-[#64748B]">Email là định danh đăng nhập nên không thể đổi tại đây.</p>
+              <p className="text-[11px] text-[#64748B]">{v('Email là định danh đăng nhập nên không thể đổi tại đây.', 'Your email is your sign-in identity and cannot be changed here.')}</p>
             </div>
 
             <div className="flex items-center justify-between gap-3 border-t border-[#26324D] pt-4">
               <InlineNotice notice={notice} />
-              {!notice && dirty && <span className="hidden text-xs text-[#FBBF24] sm:inline">Thay đổi chưa lưu</span>}
+              {!notice && dirty && <span className="hidden text-xs text-[#FBBF24] sm:inline">{v('Thay đổi chưa lưu', 'Unsaved changes')}</span>}
             </div>
           </form>
         </section>
@@ -507,19 +528,21 @@ function ProfileContent() {
             <div className="flex items-center gap-2">
               <Lightbulb className="w-4 h-4 text-[#FBBF24]" aria-hidden />
               <h2 id="goi-y-title" className="text-base font-bold">
-                Gợi ý cho bạn
+                {v('Gợi ý cho bạn', 'Tips for you')}
               </h2>
             </div>
             {primaryNiche ? (
               <>
-                <p className="text-sm leading-relaxed text-[#CBD5E1]">{primaryNiche.tip}</p>
-                <p className="text-[11px] text-[#64748B]">Dựa trên lĩnh vực {primaryNiche.label}.</p>
+                <p className="text-sm leading-relaxed text-[#CBD5E1]">{en ? primaryNiche.tipEn : primaryNiche.tip}</p>
+                <p className="text-[11px] text-[#64748B]">
+                  {v('Dựa trên lĩnh vực', 'Based on the field')} {nicheName(primaryNiche)}.
+                </p>
               </>
             ) : (
               <p className="text-sm leading-relaxed text-[#94A3B8]">
-                Chọn lĩnh vực sáng tạo để nhận gợi ý phù hợp với nội dung của bạn.{' '}
+                {v('Chọn lĩnh vực sáng tạo để nhận gợi ý phù hợp với nội dung của bạn.', 'Choose creative fields to get tips that fit your content.')}{' '}
                 <a href="#chinh-sua" className="text-[#FF9F1C] hover:underline">
-                  Chọn ngay
+                  {v('Chọn ngay', 'Choose now')}
                 </a>
               </p>
             )}
@@ -529,21 +552,23 @@ function ProfileContent() {
           <section aria-labelledby="mac-dinh-tom-tat" className={`${SECTION_CLASS} space-y-3 p-6`}>
             <div className="flex items-center justify-between">
               <h2 id="mac-dinh-tom-tat" className="text-base font-bold">
-                Mặc định khi tạo video
+                {v('Mặc định khi tạo video', 'Defaults for new videos')}
               </h2>
               <Link href="/settings" className="text-xs text-[#FF9F1C] hover:underline">
-                Sửa
+                {v('Sửa', 'Edit')}
               </Link>
             </div>
             <dl className="grid grid-cols-2 gap-3 text-xs">
               <div className="rounded-xl border border-[#26324D] bg-[#0B1220]/50 p-3">
-                <dt className="text-[#94A3B8]">Tỷ lệ</dt>
+                <dt className="text-[#94A3B8]">{v('Tỷ lệ', 'Aspect ratio')}</dt>
                 <dd className="mt-1 text-sm font-semibold">
-                  {data ? RATIO_LABEL[data.resolvedSettings.defaultRatio] ?? data.resolvedSettings.defaultRatio : '—'}
+                  {data
+                    ? (en ? RATIO_LABEL_EN : RATIO_LABEL)[data.resolvedSettings.defaultRatio] ?? data.resolvedSettings.defaultRatio
+                    : '—'}
                 </dd>
               </div>
               <div className="rounded-xl border border-[#26324D] bg-[#0B1220]/50 p-3">
-                <dt className="text-[#94A3B8]">Độ phân giải</dt>
+                <dt className="text-[#94A3B8]">{v('Độ phân giải', 'Resolution')}</dt>
                 <dd className="mt-1 text-sm font-semibold">{data ? data.resolvedSettings.defaultResolution : '—'}</dd>
               </div>
             </dl>
@@ -552,13 +577,13 @@ function ProfileContent() {
           {/* Lối tắt */}
           <section aria-labelledby="loi-tat-title" className={`${SECTION_CLASS} space-y-2 p-6`}>
             <h2 id="loi-tat-title" className="mb-2 text-base font-bold">
-              Bắt đầu nhanh
+              {v('Bắt đầu nhanh', 'Quick start')}
             </h2>
-            <QuickLink href="/create" icon={Sparkles} title="Tạo video mới" desc="Chọn dịch vụ và bắt đầu" />
-            <QuickLink href="/dashboard" icon={LayoutDashboard} title="Tác vụ của tôi" desc="Theo dõi tác vụ đang chạy" />
-            <QuickLink href="/pricing" icon={Coins} title="Nạp thêm token" desc="Gói nạp và gói thành viên" />
-            <QuickLink href="/products" icon={Film} title="Sản phẩm & động cơ" desc="So sánh các động cơ tạo video" />
-            <QuickLink href="/settings" icon={Settings} title="Cài đặt" desc="Mặc định video và bảo mật" />
+            <QuickLink href="/create" icon={Sparkles} title={v('Tạo video mới', 'Create new video')} desc={v('Chọn dịch vụ và bắt đầu', 'Choose a service and start')} />
+            <QuickLink href="/dashboard" icon={LayoutDashboard} title={v('Tác vụ của tôi', 'My jobs')} desc={v('Theo dõi tác vụ đang chạy', 'Track running jobs')} />
+            <QuickLink href="/pricing" icon={Coins} title={v('Nạp thêm token', 'Top up tokens')} desc={v('Gói nạp và gói thành viên', 'Top-up packs and membership plans')} />
+            <QuickLink href="/products" icon={Film} title={v('Sản phẩm & động cơ', 'Products & engines')} desc={v('So sánh các động cơ tạo video', 'Compare video engines')} />
+            <QuickLink href="/settings" icon={Settings} title={v('Cài đặt', 'Settings')} desc={v('Mặc định video và bảo mật', 'Video defaults and security')} />
           </section>
         </aside>
       </div>
@@ -572,13 +597,15 @@ function ProfileContent() {
             </div>
             <div>
               <h2 id="hoat-dong-title" className="text-lg font-bold">
-                Hoạt động gần đây
+                {v('Hoạt động gần đây', 'Recent activity')}
               </h2>
-              <p className="mt-0.5 text-xs text-[#94A3B8]">{data ? `${data.stats.total} tác vụ đã tạo` : 'Đang tải...'}</p>
+              <p className="mt-0.5 text-xs text-[#94A3B8]">
+                {data ? `${data.stats.total} ${v('tác vụ đã tạo', 'jobs created')}` : v('Đang tải...', 'Loading...')}
+              </p>
             </div>
           </div>
           <Link href="/dashboard" className="btn-secondary btn-sm self-start sm:self-center">
-            Xem tất cả
+            {v('Xem tất cả', 'View all')}
           </Link>
         </div>
 
@@ -590,15 +617,16 @@ function ProfileContent() {
           </div>
         ) : data.recent.length === 0 ? (
           <div className="space-y-3 rounded-2xl border border-dashed border-[#26324D] p-8 text-center">
-            <p className="text-sm text-[#94A3B8]">Bạn chưa tạo tác vụ nào. Video đầu tiên sẽ xuất hiện ở đây.</p>
+            <p className="text-sm text-[#94A3B8]">{v('Bạn chưa tạo tác vụ nào. Video đầu tiên sẽ xuất hiện ở đây.', 'You have not created any jobs yet. Your first video will appear here.')}</p>
             <Link href="/create" className="btn-primary btn-sm inline-flex">
-              <Sparkles className="w-4 h-4" /> Tạo video đầu tiên
+              <Sparkles className="w-4 h-4" /> {v('Tạo video đầu tiên', 'Create your first video')}
             </Link>
           </div>
         ) : (
           <ul className="divide-y divide-[#26324D]">
             {data.recent.map((job) => {
               const status = STATUS_LABEL[job.status] ?? STATUS_LABEL.queued;
+              const statusText = en ? status.labelEn : status.label;
               return (
                 <li key={job.id}>
                   <Link
@@ -606,20 +634,20 @@ function ProfileContent() {
                     className="-mx-2 flex items-center gap-4 rounded-xl px-2 py-3.5 transition-colors hover:bg-[#1A2540]/50"
                   >
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm">{job.prompt || 'Tác vụ không có câu lệnh'}</p>
+                      <p className="truncate text-sm">{job.prompt || v('Tác vụ không có câu lệnh', 'Job without a prompt')}</p>
                       <p className="mt-0.5 text-[11px] text-[#64748B]">
-                        {new Date(job.created_at).toLocaleString('vi-VN', {
+                        {new Date(job.created_at).toLocaleString(loc, {
                           day: '2-digit',
                           month: '2-digit',
                           hour: '2-digit',
                           minute: '2-digit',
                         })}
                         {' · '}
-                        {job.credit_cost} token
+                        {job.credit_cost} {v('token', 'tokens')}
                       </p>
                     </div>
                     <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold ${status.tone}`}>
-                      {status.label}
+                      {statusText}
                     </span>
                   </Link>
                 </li>
@@ -652,7 +680,14 @@ function ProfileAvatar({ name, colorValue, size }: { name: string; colorValue: A
   );
 }
 
-function greetingFor(hour: number) {
+function greetingFor(hour: number, en: boolean) {
+  if (en) {
+    if (hour < 5) return 'Good night';
+    if (hour < 11) return 'Good morning';
+    if (hour < 14) return 'Good afternoon';
+    if (hour < 18) return 'Good afternoon';
+    return 'Good evening';
+  }
   if (hour < 5) return 'Chúc ngủ ngon';
   if (hour < 11) return 'Chào buổi sáng';
   if (hour < 14) return 'Chào buổi trưa';

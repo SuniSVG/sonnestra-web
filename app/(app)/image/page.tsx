@@ -1,10 +1,11 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
+import Link from '@/components/i18n/LocalizedLink';
 import { Sparkles, Download, Loader2, AlertTriangle, ImageIcon, RotateCcw, Upload, X } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import AuthGate from '@/components/AuthGate';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 import { imageCreditCost } from '@/config/pricing';
 import type { VideoJob } from '@/lib/types';
 import { createSupabaseStorageClient } from '@/lib/supabase/browser';
@@ -14,30 +15,41 @@ const MAX_REFERENCE_BYTES = 10 * 1024 * 1024;
 
 type Ratio = '9:16' | '16:9' | '1:1';
 
-const RATIOS: Array<{ value: Ratio; label: string; hint: string }> = [
-  { value: '1:1', label: '1:1', hint: 'Vuông' },
-  { value: '9:16', label: '9:16', hint: 'Dọc' },
-  { value: '16:9', label: '16:9', hint: 'Ngang' },
+const RATIOS: Array<{ value: Ratio; label: string; hint: string; hintEn: string }> = [
+  { value: '1:1', label: '1:1', hint: 'Vuông', hintEn: 'Square' },
+  { value: '9:16', label: '9:16', hint: 'Dọc', hintEn: 'Portrait' },
+  { value: '16:9', label: '16:9', hint: 'Ngang', hintEn: 'Landscape' },
 ];
 
 const MIN_PROMPT = 10;
 const MAX_PROMPT = 1000;
 const TERMINAL = ['done', 'failed', 'cancelled', 'refunded'];
 
-const SUGGESTIONS = [
-  'Chân dung nữ châu Á, ánh sáng studio mềm, nền xám trung tính, phong cách tạp chí',
-  'Bộ đồ denim oversize trên phố Hà Nội buổi chiều, ánh vàng, phim nhựa',
-  'Sản phẩm serum trên bệ đá đen, giọt nước, ánh sáng từ bên trái, tối giản',
+const SUGGESTIONS: Array<{ vi: string; en: string }> = [
+  {
+    vi: 'Chân dung nữ châu Á, ánh sáng studio mềm, nền xám trung tính, phong cách tạp chí',
+    en: 'Portrait of an Asian woman, soft studio light, neutral grey backdrop, magazine style',
+  },
+  {
+    vi: 'Bộ đồ denim oversize trên phố Hà Nội buổi chiều, ánh vàng, phim nhựa',
+    en: 'Oversized denim outfit on a Hanoi street in the afternoon, golden light, film look',
+  },
+  {
+    vi: 'Sản phẩm serum trên bệ đá đen, giọt nước, ánh sáng từ bên trái, tối giản',
+    en: 'Serum bottle on a black stone pedestal, water droplets, light from the left, minimalist',
+  },
 ];
 
 export default function ImagePage() {
+  const en = useLocale() === 'en';
+  const v = (vi: string, e: string) => (en ? e : vi);
   return (
     <>
       <Navbar />
       <AuthGate
         next="/image"
-        title="Tạo ảnh"
-        description="Đăng nhập để tạo ảnh bằng FLUX 3 Klein."
+        title={v('Tạo ảnh', 'Create image')}
+        description={v('Đăng nhập để tạo ảnh bằng FLUX 3 Klein.', 'Sign in to create images with FLUX 3 Klein.')}
       >
         <ImageGenerator />
       </AuthGate>
@@ -46,6 +58,8 @@ export default function ImagePage() {
 }
 
 function ImageGenerator() {
+  const en = useLocale() === 'en';
+  const v = (vi: string, e: string) => (en ? e : vi);
   const [prompt, setPrompt] = useState('');
   // Nhận prompt từ studio trang chủ (?prompt=...), chỉ đọc sau khi mount để tránh lệch hydrate
   useEffect(() => {
@@ -117,18 +131,25 @@ function ImageGenerator() {
     if (!files || files.length === 0) return;
     e.target.value = '';
     if (referenceFiles.length + files.length > MAX_REFERENCES) {
-      setErrorMsg(`Bạn chỉ có thể tải lên tối đa ${MAX_REFERENCES} ảnh tham chiếu.`);
+      setErrorMsg(
+        v(
+          `Bạn chỉ có thể tải lên tối đa ${MAX_REFERENCES} ảnh tham chiếu.`,
+          `You can upload up to ${MAX_REFERENCES} reference images.`
+        )
+      );
       return;
     }
     const newPreviews: string[] = [];
     const newFiles: File[] = [];
     for (const file of Array.from(files)) {
       if (file.size > MAX_REFERENCE_BYTES) {
-        setErrorMsg(`Tệp "${file.name}" vượt quá kích thước 10MB.`);
+        setErrorMsg(v(`Tệp "${file.name}" vượt quá kích thước 10MB.`, `File "${file.name}" is larger than 10MB.`));
         return;
       }
       if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-        setErrorMsg(`Tệp "${file.name}" không đúng định dạng JPG/PNG/WebP.`);
+        setErrorMsg(
+          v(`Tệp "${file.name}" không đúng định dạng JPG/PNG/WebP.`, `File "${file.name}" is not a JPG, PNG or WebP image.`)
+        );
         return;
       }
       newPreviews.push(URL.createObjectURL(file));
@@ -159,10 +180,13 @@ function ImageGenerator() {
         body: JSON.stringify({ files: files.map((f) => ({ mime: f.type, size: f.size })) }),
       });
     } catch {
-      throw new Error('Không kết nối được máy chủ để tải ảnh lên.');
+      throw new Error(v('Không kết nối được máy chủ để tải ảnh lên.', 'Could not reach the server to upload images.'));
     }
     const prepData = await prep.json().catch(() => ({}));
-    if (!prep.ok) throw new Error(prepData.error?.message || 'Không chuẩn bị được việc tải ảnh lên.');
+    if (!prep.ok)
+      throw new Error(
+        prepData.error?.message || v('Không chuẩn bị được việc tải ảnh lên.', 'Could not prepare the image upload.')
+      );
 
     const supabase = createSupabaseStorageClient();
     const paths: string[] = [];
@@ -171,7 +195,13 @@ function ImageGenerator() {
       const { error } = await supabase.storage
         .from('reference-images')
         .uploadToSignedUrl(path, token, files[i], { contentType: files[i].type });
-      if (error) throw new Error(`Tải ảnh "${files[i].name}" thất bại: ${error.message}`);
+      if (error)
+        throw new Error(
+          v(
+            `Tải ảnh "${files[i].name}" thất bại: ${error.message}`,
+            `Failed to upload "${files[i].name}": ${error.message}`
+          )
+        );
       paths.push(path);
     }
     return paths;
@@ -180,7 +210,12 @@ function ImageGenerator() {
   const submit = async () => {
     setErrorMsg(null);
     if (!promptOk) {
-      setErrorMsg(`Mô tả ảnh cần từ ${MIN_PROMPT} đến ${MAX_PROMPT} ký tự.`);
+      setErrorMsg(
+        v(
+          `Mô tả ảnh cần từ ${MIN_PROMPT} đến ${MAX_PROMPT} ký tự.`,
+          `The description must be between ${MIN_PROMPT} and ${MAX_PROMPT} characters.`
+        )
+      );
       return;
     }
     setSubmitting(true);
@@ -189,7 +224,9 @@ function ImageGenerator() {
       try {
         referencePaths = await uploadReferences(referenceFiles);
       } catch (err) {
-        setErrorMsg(err instanceof Error ? err.message : 'Không tải được ảnh tham chiếu.');
+        setErrorMsg(
+          err instanceof Error ? err.message : v('Không tải được ảnh tham chiếu.', 'Could not load the reference images.')
+        );
         return;
       }
       const res = await fetch('/api/jobs', {
@@ -205,13 +242,13 @@ function ImageGenerator() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setErrorMsg(data?.error?.message || 'Không tạo được ảnh. Thử lại sau.');
+        setErrorMsg(data?.error?.message || v('Không tạo được ảnh. Thử lại sau.', 'Could not create the image. Please try again later.'));
         return;
       }
       setJob(data.job as VideoJob);
       poll(data.job.id);
     } catch {
-      setErrorMsg('Lỗi kết nối máy chủ khi gửi yêu cầu.');
+      setErrorMsg(v('Lỗi kết nối máy chủ khi gửi yêu cầu.', 'Connection error while sending the request.'));
     } finally {
       setSubmitting(false);
     }
@@ -234,9 +271,12 @@ function ImageGenerator() {
             <div className="inline-flex items-center gap-2 rounded-full border border-[#26324D] bg-[#111A2D] px-3 py-1 text-xs text-[#94A3B8]">
               <Sparkles className="w-3.5 h-3.5 text-[#34D399]" /> FLUX 3 Klein
             </div>
-            <h1 className="mt-3 text-3xl font-bold tracking-tight">Tạo ảnh từ mô tả</h1>
+            <h1 className="mt-3 text-3xl font-bold tracking-tight">{v('Tạo ảnh từ mô tả', 'Create an image from a description')}</h1>
             <p className="mt-2 text-sm text-[#94A3B8]">
-              Viết mô tả rõ ràng: chủ thể, ánh sáng, nền, phong cách. Tiếng Anh thường cho kết quả tốt hơn.
+              {v(
+                'Viết mô tả rõ ràng: chủ thể, ánh sáng, nền, phong cách. Tiếng Anh thường cho kết quả tốt hơn.',
+                'Write a clear description: subject, lighting, background, style. English usually gives better results.'
+              )}
             </p>
           </div>
 
@@ -246,17 +286,19 @@ function ImageGenerator() {
             className="flex items-center justify-between gap-4 rounded-2xl border border-[#34D399]/40 bg-[#34D399]/5 p-4 hover:border-[#34D399] transition-colors"
           >
             <div>
-              <p className="text-sm font-bold text-[#F8FAFC]">Dùng thử miễn phí</p>
-              <p className="mt-0.5 text-xs text-[#94A3B8]">Tạo 5 ảnh mỗi ngày, không tốn token. Cần xác nhận email.</p>
+              <p className="text-sm font-bold text-[#F8FAFC]">{v('Dùng thử miễn phí', 'Try it free')}</p>
+              <p className="mt-0.5 text-xs text-[#94A3B8]">
+                {v('Tạo 5 ảnh mỗi ngày, không tốn token. Cần xác nhận email.', 'Create 5 images a day at no token cost. Email confirmation required.')}
+              </p>
             </div>
             <span className="shrink-0 inline-flex items-center gap-1.5 rounded-lg bg-[#34D399] px-3 py-2 text-xs font-bold text-[#0A1020]">
-              <Sparkles className="w-3.5 h-3.5" /> Tạo ảnh miễn phí
+              <Sparkles className="w-3.5 h-3.5" /> {v('Tạo ảnh miễn phí', 'Create free image')}
             </span>
           </Link>
 
           <div className="rounded-2xl border border-[#26324D] bg-[#111A2D] p-5 space-y-4">
             <label className="block">
-              <span className="text-xs font-medium text-[#94A3B8]">Mô tả ảnh</span>
+              <span className="text-xs font-medium text-[#94A3B8]">{v('Mô tả ảnh', 'Image description')}</span>
               <textarea
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
@@ -267,7 +309,11 @@ function ImageGenerator() {
                 className="mt-1.5 w-full resize-none rounded-xl bg-[#0A1020] border border-[#26324D] p-3 text-sm leading-relaxed placeholder:text-[#475569] focus:outline-none focus:border-[#34D399] focus:ring-2 focus:ring-[#34D399]/20 disabled:opacity-60"
               />
               <span className="mt-1 flex justify-between text-[11px] text-[#64748B]">
-                <span>{trimmed.length < MIN_PROMPT ? `Tối thiểu ${MIN_PROMPT} ký tự` : 'Sẵn sàng'}</span>
+                <span>
+                  {trimmed.length < MIN_PROMPT
+                    ? v(`Tối thiểu ${MIN_PROMPT} ký tự`, `At least ${MIN_PROMPT} characters`)
+                    : v('Sẵn sàng', 'Ready')}
+                </span>
                 <span>{prompt.length}/{MAX_PROMPT}</span>
               </span>
             </label>
@@ -275,23 +321,32 @@ function ImageGenerator() {
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-medium text-[#94A3B8] flex items-center gap-1.5">
-                  <Upload className="w-3.5 h-3.5 text-[#34D399]" /> Ảnh tham chiếu (tùy chọn)
+                  <Upload className="w-3.5 h-3.5 text-[#34D399]" /> {v('Ảnh tham chiếu (tùy chọn)', 'Reference images (optional)')}
                 </span>
-                <span className="text-[11px] text-[#64748B]">{referenceFiles.length} / {MAX_REFERENCES} ảnh</span>
+                <span className="text-[11px] text-[#64748B]">
+                  {referenceFiles.length} / {MAX_REFERENCES} {v('ảnh', 'images')}
+                </span>
               </div>
               <p className="text-[11px] text-[#64748B] leading-relaxed">
-                FLUX sẽ bám theo ảnh này để giữ nhân vật, trang phục hoặc phong cách. JPG, PNG hoặc WebP, tối đa 10MB mỗi ảnh.
+                {v(
+                  'FLUX sẽ bám theo ảnh này để giữ nhân vật, trang phục hoặc phong cách. JPG, PNG hoặc WebP, tối đa 10MB mỗi ảnh.',
+                  'FLUX will follow these images to keep the character, outfit or style. JPG, PNG or WebP, up to 10MB each.'
+                )}
               </p>
               <div className="grid grid-cols-3 gap-3">
                 {referencePreviews.map((url, idx) => (
                   <div key={url} className="relative aspect-square overflow-hidden rounded-xl border border-[#26324D] bg-[#0A1020]">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={url} alt={`Ảnh tham chiếu ${idx + 1}`} className="h-full w-full object-cover" />
+                    <img
+                      src={url}
+                      alt={v(`Ảnh tham chiếu ${idx + 1}`, `Reference image ${idx + 1}`)}
+                      className="h-full w-full object-cover"
+                    />
                     <button
                       type="button"
                       onClick={() => removeReference(idx)}
                       disabled={busy}
-                      title="Xóa ảnh này"
+                      title={v('Xóa ảnh này', 'Remove this image')}
                       className="absolute top-1.5 right-1.5 rounded-full bg-black/70 p-1 text-white hover:bg-[#F87171] disabled:opacity-50"
                     >
                       <X className="w-3.5 h-3.5" />
@@ -301,7 +356,7 @@ function ImageGenerator() {
                 {referenceFiles.length < MAX_REFERENCES && (
                   <label className="flex aspect-square cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#26324D] bg-[#0A1020]/50 p-3 text-center hover:border-[#34D399] hover:bg-[#162238] transition-colors">
                     <Upload className="mb-1 h-5 w-5 text-[#94A3B8]" />
-                    <span className="text-[11px] text-[#94A3B8]">Thêm ảnh</span>
+                    <span className="text-[11px] text-[#94A3B8]">{v('Thêm ảnh', 'Add image')}</span>
                     <input
                       type="file"
                       accept="image/jpeg,image/png,image/webp"
@@ -316,24 +371,24 @@ function ImageGenerator() {
             </div>
 
             <div>
-              <span className="text-xs font-medium text-[#94A3B8]">Gợi ý nhanh</span>
+              <span className="text-xs font-medium text-[#94A3B8]">{v('Gợi ý nhanh', 'Quick ideas')}</span>
               <div className="mt-1.5 flex flex-col gap-1.5">
                 {SUGGESTIONS.map((s) => (
                   <button
-                    key={s}
+                    key={s.vi}
                     type="button"
                     disabled={busy}
-                    onClick={() => setPrompt(s)}
+                    onClick={() => setPrompt(v(s.vi, s.en))}
                     className="text-left text-xs rounded-lg border border-[#26324D] px-3 py-2 text-[#CBD5E1] hover:border-[#34D399] hover:bg-[#162238] transition disabled:opacity-50"
                   >
-                    {s}
+                    {v(s.vi, s.en)}
                   </button>
                 ))}
               </div>
             </div>
 
             <div>
-              <span className="text-xs font-medium text-[#94A3B8]">Tỉ lệ khung</span>
+              <span className="text-xs font-medium text-[#94A3B8]">{v('Tỉ lệ khung', 'Aspect ratio')}</span>
               <div className="mt-1.5 grid grid-cols-3 gap-2">
                 {RATIOS.map((r) => (
                   <button
@@ -348,14 +403,16 @@ function ImageGenerator() {
                     }`}
                   >
                     <span className="block text-sm font-semibold">{r.label}</span>
-                    <span className="block text-[10px] opacity-70">{r.hint}</span>
+                    <span className="block text-[10px] opacity-70">{v(r.hint, r.hintEn)}</span>
                   </button>
                 ))}
               </div>
             </div>
 
             <div className="flex items-center justify-between border-t border-[#1E293B] pt-4">
-              <span className="text-xs text-[#94A3B8]">Chi phí: <b className="text-[#FF9F1C]">{cost} token</b> / ảnh</span>
+              <span className="text-xs text-[#94A3B8]">
+                {v('Chi phí:', 'Cost:')} <b className="text-[#FF9F1C]">{cost} {v('token', 'tokens')}</b> / {v('ảnh', 'image')}
+              </span>
               <button
                 type="button"
                 onClick={submit}
@@ -363,12 +420,17 @@ function ImageGenerator() {
                 className="btn-primary btn-sm gap-2 disabled:opacity-50"
               >
                 {submitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
-                {submitting ? 'Đang gửi…' : 'Tạo ảnh'}
+                {submitting ? v('Đang gửi…', 'Sending…') : v('Tạo ảnh', 'Create image')}
               </button>
             </div>
 
             {finished && (
-              <p className="text-xs text-[#94A3B8]">Ảnh đã xong. Bấm &quot;Ảnh mới&quot; để làm mới trước khi tạo tiếp, tránh gửi trùng.</p>
+              <p className="text-xs text-[#94A3B8]">
+                {v(
+                  'Ảnh đã xong. Bấm "Ảnh mới" để làm mới trước khi tạo tiếp, tránh gửi trùng.',
+                  'Image is ready. Click "New image" to reset before creating another, to avoid duplicate submissions.'
+                )}
+              </p>
             )}
 
             {errorMsg && (
@@ -383,10 +445,18 @@ function ImageGenerator() {
         <section className="space-y-6">
           <div className="rounded-2xl border border-[#26324D] bg-[#111A2D] p-5 min-h-[420px] flex flex-col">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold">Kết quả</h2>
+              <h2 className="text-sm font-semibold">{v('Kết quả', 'Result')}</h2>
               {job && (
-                <button type="button" onClick={() => { reset(); setPrompt(''); }} disabled={busy} className="flex items-center gap-1 text-xs text-[#94A3B8] hover:text-[#F8FAFC] disabled:opacity-40">
-                  <RotateCcw className="w-3.5 h-3.5" /> Ảnh mới
+                <button
+                  type="button"
+                  onClick={() => {
+                    reset();
+                    setPrompt('');
+                  }}
+                  disabled={busy}
+                  className="flex items-center gap-1 text-xs text-[#94A3B8] hover:text-[#F8FAFC] disabled:opacity-40"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" /> {v('Ảnh mới', 'New image')}
                 </button>
               )}
             </div>
@@ -395,7 +465,7 @@ function ImageGenerator() {
               {!job && (
                 <div className="text-center text-[#64748B]">
                   <ImageIcon className="w-10 h-10 mx-auto mb-2 opacity-60" />
-                  <p className="text-sm">Ảnh sẽ hiện ở đây sau khi tạo.</p>
+                  <p className="text-sm">{v('Ảnh sẽ hiện ở đây sau khi tạo.', 'Your image will appear here once created.')}</p>
                 </div>
               )}
 
@@ -403,20 +473,32 @@ function ImageGenerator() {
                 <div className="text-center space-y-3">
                   <Loader2 className="w-8 h-8 mx-auto animate-spin text-[#34D399]" />
                   <p className="text-sm text-[#CBD5E1]">
-                    {job.status === 'running' ? 'FLUX đang vẽ ảnh…' : 'Đang chờ trong hàng đợi…'}
+                    {job.status === 'running'
+                      ? v('FLUX đang vẽ ảnh…', 'FLUX is drawing the image…')
+                      : v('Đang chờ trong hàng đợi…', 'Waiting in the queue…')}
                   </p>
-                  <p className="text-[11px] text-[#475569]">Mã tác vụ: {job.id}</p>
+                  <p className="text-[11px] text-[#475569]">
+                    {v('Mã tác vụ:', 'Job ID:')} {job.id}
+                  </p>
                 </div>
               )}
 
               {imageUrl && (
                 <div className="w-full space-y-3">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={imageUrl} alt={job?.prompt ?? 'Ảnh FLUX'} className="w-full max-h-[70vh] object-contain rounded-xl bg-[#0A1020]" />
+                  <img
+                    src={imageUrl}
+                    alt={job?.prompt ?? 'FLUX image'}
+                    className="w-full max-h-[70vh] object-contain rounded-xl bg-[#0A1020]"
+                  />
                   <div className="flex items-center justify-between gap-3">
                     <p className="text-xs text-[#94A3B8] line-clamp-2">{job?.prompt}</p>
-                    <a href={imageUrl} download={`sonnestra_anh_${job?.id}.png`} className="shrink-0 flex items-center gap-1.5 rounded-full border border-[#26324D] px-3 py-1.5 text-xs hover:bg-[#1A2540]">
-                      <Download className="w-3.5 h-3.5" /> Tải PNG
+                    <a
+                      href={imageUrl}
+                      download={`sonnestra_anh_${job?.id}.png`}
+                      className="shrink-0 flex items-center gap-1.5 rounded-full border border-[#26324D] px-3 py-1.5 text-xs hover:bg-[#1A2540]"
+                    >
+                      <Download className="w-3.5 h-3.5" /> {v('Tải PNG', 'Download PNG')}
                     </a>
                   </div>
                 </div>
@@ -426,7 +508,11 @@ function ImageGenerator() {
                 <div className="text-center space-y-2 max-w-sm">
                   <AlertTriangle className="w-8 h-8 mx-auto text-[#FBBF24]" />
                   <p className="text-sm text-[#FCD34D]">
-                    {job.status === 'refunded' ? 'Tạo ảnh lỗi, token đã được hoàn.' : job.status === 'cancelled' ? 'Đã hủy tác vụ.' : 'Tạo ảnh lỗi.'}
+                    {job.status === 'refunded'
+                      ? v('Tạo ảnh lỗi, token đã được hoàn.', 'Image creation failed. Tokens have been refunded.')
+                      : job.status === 'cancelled'
+                        ? v('Đã hủy tác vụ.', 'Job cancelled.')
+                        : v('Tạo ảnh lỗi.', 'Image creation failed.')}
                   </p>
                   {job.error && <p className="text-xs text-[#94A3B8]">{job.error}</p>}
                 </div>
@@ -436,13 +522,22 @@ function ImageGenerator() {
 
           {history.length > 0 && (
             <div className="rounded-2xl border border-[#26324D] bg-[#111A2D] p-5">
-              <h2 className="text-sm font-semibold mb-3">Ảnh gần đây</h2>
+              <h2 className="text-sm font-semibold mb-3">{v('Ảnh gần đây', 'Recent images')}</h2>
               <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
                 {history.map((h) => (
-                  <Link key={h.id} href={`/jobs/${h.id}`} className="group relative block aspect-square overflow-hidden rounded-lg border border-[#26324D] bg-[#0A1020] hover:border-[#34D399]">
+                  <Link
+                    key={h.id}
+                    href={`/jobs/${h.id}`}
+                    className="group relative block aspect-square overflow-hidden rounded-lg border border-[#26324D] bg-[#0A1020] hover:border-[#34D399]"
+                  >
                     {h.status === 'done' ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={`/api/videos/${h.id}`} alt={h.prompt} loading="lazy" className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                      <img
+                        src={`/api/videos/${h.id}`}
+                        alt={h.prompt}
+                        loading="lazy"
+                        className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      />
                     ) : (
                       <span className="grid h-full place-items-center text-[10px] text-[#64748B] px-1 text-center">{h.status}</span>
                     )}

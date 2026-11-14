@@ -1,21 +1,41 @@
 'use client';
+import { useLocalizePath } from '@/components/i18n/LocalizedLink';
 
 import React, { useEffect, useState } from 'react';
-import Link from 'next/link';
+import Link from '@/components/i18n/LocalizedLink';
 import { useRouter } from 'next/navigation';
 import { Video, Image as ImageIcon, ArrowRight, Sparkles } from 'lucide-react';
 import type { VideoJob } from '@/lib/types';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 type Kind = 'video' | 'image';
 
 const MIN_PROMPT = 10;
 const MAX_PROMPT = 1000;
 
-const SUGGESTIONS = [
-  'Chân dung nữ châu Á, ánh sáng studio mềm, nền xám trung tính, phong cách tạp chí',
-  'Bộ đồ denim oversize trên phố Hà Nội buổi chiều, ánh vàng, phim nhựa',
-  'Sản phẩm serum trên bệ đá đen, giọt nước, ánh sáng từ bên trái, tối giản',
+const SUGGESTIONS: Array<{ vi: string; en: string }> = [
+  {
+    vi: 'Chân dung nữ châu Á, ánh sáng studio mềm, nền xám trung tính, phong cách tạp chí',
+    en: 'Portrait of an Asian woman, soft studio light, neutral grey backdrop, magazine style',
+  },
+  {
+    vi: 'Bộ đồ denim oversize trên phố Hà Nội buổi chiều, ánh vàng, phim nhựa',
+    en: 'Oversized denim outfit on a Hanoi street in the afternoon, golden light, film look',
+  },
+  {
+    vi: 'Sản phẩm serum trên bệ đá đen, giọt nước, ánh sáng từ bên trái, tối giản',
+    en: 'Serum bottle on a black stone pedestal, water droplets, light from the left, minimalist',
+  },
 ];
+
+const STATUS_LABEL_EN: Record<string, string> = {
+  queued: 'Queued',
+  running: 'Processing',
+  done: 'Completed',
+  failed: 'Failed',
+  cancelled: 'Cancelled',
+  refunded: 'Failed, refunded',
+};
 
 const STATUS_LABEL: Record<string, string> = {
   queued: 'Đang chờ',
@@ -32,6 +52,9 @@ const STATUS_LABEL: Record<string, string> = {
  */
 export default function StudioHome() {
   const router = useRouter();
+  const lp = useLocalizePath();
+  const en = useLocale() === 'en';
+  const v = (vi: string, e: string) => (en ? e : vi);
   const [kind, setKind] = useState<Kind>('video');
   const [prompt, setPrompt] = useState('');
   const [jobs, setJobs] = useState<VideoJob[]>([]);
@@ -53,15 +76,15 @@ export default function StudioHome() {
   const go = () => {
     if (!ok) return;
     const target = kind === 'image' ? '/image' : '/create';
-    router.push(`${target}?prompt=${encodeURIComponent(trimmed)}`);
+    router.push(lp(`${target}?prompt=${encodeURIComponent(trimmed)}`));
   };
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-10 space-y-8">
       <header className="space-y-2">
         <p className="text-xs font-semibold uppercase tracking-widest text-[#34D399]">Studio</p>
-        <h1 className="text-3xl font-extrabold tracking-tight">Bạn muốn tạo gì hôm nay?</h1>
-        <p className="text-sm text-[#94A3B8]">Chọn loại nội dung, mô tả ý tưởng, rồi tiếp tục ở bước tùy chỉnh.</p>
+        <h1 className="text-3xl font-extrabold tracking-tight">{v('Bạn muốn tạo gì hôm nay?', 'What would you like to create today?')}</h1>
+        <p className="text-sm text-[#94A3B8]">{v('Chọn loại nội dung, mô tả ý tưởng, rồi tiếp tục ở bước tùy chỉnh.', 'Choose a content type, describe your idea, then continue to the customisation step.')}</p>
       </header>
 
       <section className="rounded-2xl border border-[#26324D] bg-[#111A2D] p-5 space-y-4">
@@ -69,7 +92,7 @@ export default function StudioHome() {
           {(
             [
               { value: 'video', label: 'Video', icon: Video },
-              { value: 'image', label: 'Ảnh', icon: ImageIcon },
+              { value: 'image', label: en ? 'Image' : 'Ảnh', icon: ImageIcon },
             ] as const
           ).map((t) => {
             const Icon = t.icon;
@@ -98,32 +121,37 @@ export default function StudioHome() {
           rows={4}
           placeholder={
             kind === 'video'
-              ? 'Mô tả cảnh bạn muốn quay: chủ thể, chuyển động, ánh sáng, không khí…'
-              : 'Mô tả ảnh bạn muốn tạo: chủ thể, ánh sáng, nền, phong cách…'
+              ? v('Mô tả cảnh bạn muốn quay: chủ thể, chuyển động, ánh sáng, không khí…', 'Describe the scene you want: subject, motion, lighting, mood…')
+              : v('Mô tả ảnh bạn muốn tạo: chủ thể, ánh sáng, nền, phong cách…', 'Describe the image you want: subject, lighting, background, style…')
           }
           className="w-full resize-none rounded-xl border border-[#26324D] bg-[#0A0F1A] p-3 text-sm leading-relaxed placeholder:text-[#475569] focus:border-[#34D399] focus:outline-none focus:ring-2 focus:ring-[#34D399]/20"
         />
 
         <div className="flex flex-wrap gap-2">
-          {SUGGESTIONS.map((s) => (
-            <button
-              key={s}
-              type="button"
-              onClick={() => setPrompt(s)}
-              className="rounded-full border border-[#26324D] px-3 py-1.5 text-xs text-[#CBD5E1] hover:border-[#34D399] hover:bg-[#162238]"
-            >
-              {s.length > 52 ? `${s.slice(0, 52)}…` : s}
-            </button>
-          ))}
+          {SUGGESTIONS.map((item) => {
+            const s = en ? item.en : item.vi;
+            return (
+              <button
+                key={item.vi}
+                type="button"
+                onClick={() => setPrompt(s)}
+                className="rounded-full border border-[#26324D] px-3 py-1.5 text-xs text-[#CBD5E1] hover:border-[#34D399] hover:bg-[#162238]"
+              >
+                {s.length > 52 ? `${s.slice(0, 52)}…` : s}
+              </button>
+            );
+          })}
         </div>
 
         <div className="flex items-center justify-between gap-3 border-t border-[#1E293B] pt-4">
           <span className="text-xs text-[#64748B]">
-            {trimmed.length < MIN_PROMPT ? `Tối thiểu ${MIN_PROMPT} ký tự` : `${prompt.length}/${MAX_PROMPT}`}
+            {trimmed.length < MIN_PROMPT
+              ? v(`Tối thiểu ${MIN_PROMPT} ký tự`, `At least ${MIN_PROMPT} characters`)
+              : `${prompt.length}/${MAX_PROMPT}`}
           </span>
           <button type="button" onClick={go} disabled={!ok} className="btn-primary btn-sm gap-2 disabled:opacity-50">
             <Sparkles className="w-3.5 h-3.5" />
-            {kind === 'video' ? 'Tiếp tục tạo video' : 'Tiếp tục tạo ảnh'}
+            {kind === 'video' ? v('Tiếp tục tạo video', 'Continue to create video') : v('Tiếp tục tạo ảnh', 'Continue to create image')}
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>
@@ -131,14 +159,14 @@ export default function StudioHome() {
 
       <section className="space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold">Gần đây</h2>
+          <h2 className="text-sm font-semibold">{v('Gần đây', 'Recent')}</h2>
           <Link href="/dashboard" className="text-xs text-[#34D399] hover:underline">
-            Xem tất cả
+            {v('Xem tất cả', 'View all')}
           </Link>
         </div>
         {jobs.length === 0 ? (
           <p className="rounded-2xl border border-dashed border-[#26324D] p-6 text-center text-sm text-[#64748B]">
-            Chưa có tác vụ nào. Nội dung bạn tạo sẽ hiện ở đây.
+            {v('Chưa có tác vụ nào. Nội dung bạn tạo sẽ hiện ở đây.', 'No jobs yet. What you create will appear here.')}
           </p>
         ) : (
           <ul className="grid gap-2 sm:grid-cols-2">
@@ -149,7 +177,7 @@ export default function StudioHome() {
                   className="flex items-center justify-between gap-3 rounded-xl border border-[#26324D] bg-[#111A2D] px-4 py-3 hover:border-[#34D399]/50"
                 >
                   <span className="truncate text-sm text-[#CBD5E1]">{j.prompt}</span>
-                  <span className="shrink-0 text-[11px] text-[#94A3B8]">{STATUS_LABEL[j.status] ?? j.status}</span>
+                  <span className="shrink-0 text-[11px] text-[#94A3B8]">{(en ? STATUS_LABEL_EN : STATUS_LABEL)[j.status] ?? j.status}</span>
                 </Link>
               </li>
             ))}

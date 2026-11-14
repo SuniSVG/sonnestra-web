@@ -52,6 +52,18 @@ export const STYLE_LABEL: Record<string, string> = {
   tin_tuc: 'Tin tức',
 };
 
+/** Nhãn tiếng Anh cho giao diện EN. Dữ liệu giọng gốc vẫn là tiếng Việt. */
+export const GENDER_LABEL_EN: Record<VoiceInfo['gender'], string> = {
+  male: 'Male',
+  female: 'Female',
+};
+
+export const STYLE_LABEL_EN: Record<string, string> = {
+  tu_nhien: 'Natural',
+  doc_truyen: 'Storytelling',
+  tin_tuc: 'News',
+};
+
 export function resolveVoiceId(id: string | null | undefined, catalog: VoiceCatalog): string {
   const wanted = (id ?? '').trim();
   if (wanted && catalog.presets[wanted]) return wanted;

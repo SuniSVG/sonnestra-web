@@ -1,11 +1,13 @@
 'use client';
+import { useLocalizePath } from '@/components/i18n/LocalizedLink';
 
 import React, { useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
+import Link from '@/components/i18n/LocalizedLink';
 import { useRouter } from 'next/navigation';
 import { LogIn, LogOut, User, Settings, LayoutDashboard, ChevronDown } from 'lucide-react';
 import { createSupabaseBrowserClient } from '@/lib/supabase/browser';
 import { useSession, displayNameOf, initialsOf } from '@/hooks/use-session';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 interface AuthMenuProps {
   variant?: 'desktop' | 'mobile';
@@ -15,6 +17,8 @@ interface AuthMenuProps {
 /** Desktop: nút đăng nhập, hoặc avatar mở menu tài khoản. Mobile: danh sách trong ngăn menu. */
 export default function AuthMenu({ variant = 'desktop', onNavigate }: AuthMenuProps) {
   const router = useRouter();
+  const lp = useLocalizePath();
+  const en = useLocale() === 'en';
   const { user, loading } = useSession();
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -39,7 +43,7 @@ export default function AuthMenu({ variant = 'desktop', onNavigate }: AuthMenuPr
     } finally {
       setOpen(false);
       onNavigate?.();
-      router.push('/');
+      router.push(lp('/'));
       router.refresh();
     }
   };
@@ -60,20 +64,20 @@ export default function AuthMenu({ variant = 'desktop', onNavigate }: AuthMenuPr
         </div>
         <div className="grid grid-cols-2 gap-2 pt-1">
           <Link href="/profile" onClick={onNavigate} className="btn-secondary btn-sm">
-            <User className="w-4 h-4" /> Hồ sơ
+            <User className="w-4 h-4" /> {en ? 'Profile' : 'Hồ sơ'}
           </Link>
           <Link href="/settings" onClick={onNavigate} className="btn-secondary btn-sm">
-            <Settings className="w-4 h-4" /> Cài đặt
+            <Settings className="w-4 h-4" /> {en ? 'Settings' : 'Cài đặt'}
           </Link>
         </div>
         <button onClick={signOut} className="w-full btn-secondary btn-sm">
-          <LogOut className="w-4 h-4" /> Đăng xuất
+          <LogOut className="w-4 h-4" /> {en ? 'Sign out' : 'Đăng xuất'}
         </button>
       </div>
     ) : (
       <Link href="/auth/login" onClick={onNavigate} className="btn-primary w-full">
         <LogIn className="w-4 h-4" />
-        <span>Đăng nhập / Đăng ký</span>
+        <span>{en ? 'Log in / Sign up' : 'Đăng nhập / Đăng ký'}</span>
       </Link>
     );
   }
@@ -82,7 +86,7 @@ export default function AuthMenu({ variant = 'desktop', onNavigate }: AuthMenuPr
     return (
       <Link href="/auth/login" className="btn-secondary btn-sm">
         <LogIn className="w-3.5 h-3.5" />
-        <span>Đăng nhập</span>
+        <span>{en ? 'Log in' : 'Đăng nhập'}</span>
       </Link>
     );
   }
@@ -109,15 +113,15 @@ export default function AuthMenu({ variant = 'desktop', onNavigate }: AuthMenuPr
             <div className="text-sm font-semibold truncate">{name}</div>
             <div className="text-xs text-[#94A3B8] truncate">{user.email}</div>
           </div>
-          <MenuItem href="/profile" icon={User} label="Hồ sơ" onClick={() => setOpen(false)} />
-          <MenuItem href="/settings" icon={Settings} label="Cài đặt" onClick={() => setOpen(false)} />
-          <MenuItem href="/dashboard" icon={LayoutDashboard} label="Bảng điều khiển" onClick={() => setOpen(false)} />
+          <MenuItem href="/profile" icon={User} label={en ? 'Profile' : 'Hồ sơ'} onClick={() => setOpen(false)} />
+          <MenuItem href="/settings" icon={Settings} label={en ? 'Settings' : 'Cài đặt'} onClick={() => setOpen(false)} />
+          <MenuItem href="/dashboard" icon={LayoutDashboard} label={en ? 'Dashboard' : 'Bảng điều khiển'} onClick={() => setOpen(false)} />
           <button
             role="menuitem"
             onClick={signOut}
             className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm text-[#F87171] hover:bg-[#F87171]/10 transition-colors"
           >
-            <LogOut className="w-4 h-4" /> Đăng xuất
+            <LogOut className="w-4 h-4" /> {en ? 'Sign out' : 'Đăng xuất'}
           </button>
         </div>
       )}

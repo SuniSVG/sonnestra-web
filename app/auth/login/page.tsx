@@ -1,14 +1,22 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import Link from 'next/link';
+import Link from '@/components/i18n/LocalizedLink';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import { Mail, ArrowRight, CheckCircle2, AlertCircle, User, Info } from 'lucide-react';
 import { BRAND } from '@/config/brand';
 import { createSupabaseBrowserClient } from '@/lib/supabase/browser';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 type Mode = 'login' | 'register';
+
+const ERROR_TEXT_EN: Record<string, string> = {
+  invalid_link: 'This sign-in link is invalid or has expired. Please send a new one.',
+  link_expired: 'This sign-in link has expired or was already used. Please send a new link.',
+  other_browser:
+    'Open the link in the same browser and device where you clicked “Send sign-in link”. If it still fails, send a new link.',
+};
 
 const ERROR_TEXT: Record<string, string> = {
   invalid_link: 'Liên kết đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng gửi lại.',
@@ -18,6 +26,8 @@ const ERROR_TEXT: Record<string, string> = {
 };
 
 export default function LoginPage() {
+  const en = useLocale() === 'en';
+  const v = (vi: string, e: string) => (en ? e : vi);
   const [mode, setMode] = useState<Mode>('login');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -32,13 +42,14 @@ export default function LoginPage() {
     const code = params.get('error');
     const detail = params.get('detail');
     if (code) {
-      const base = ERROR_TEXT[code] ?? 'Đăng nhập không thành công.';
-      setErrorMessage(detail ? `${base} (Mã lỗi: ${detail})` : base);
+      const map = en ? ERROR_TEXT_EN : ERROR_TEXT;
+      const base = map[code] ?? (en ? 'Sign-in was not successful.' : 'Đăng nhập không thành công.');
+      setErrorMessage(detail ? `${base} (${en ? 'Error code' : 'Mã lỗi'}: ${detail})` : base);
     }
     const next = params.get('next');
     if (next && next.startsWith('/') && !next.startsWith('//')) setNextPath(next);
     if (params.get('mode') === 'register') setMode('register');
-  }, []);
+  }, [en]);
 
   const switchMode = (next: Mode) => {
     setMode(next);
@@ -57,7 +68,7 @@ export default function LoginPage() {
 
   const handleGoogle = async () => {
     if (mode === 'register' && !agreed) {
-      setErrorMessage('Vui lòng đồng ý với Điều khoản dịch vụ để tiếp tục.');
+      setErrorMessage(v('Vui lòng đồng ý với Điều khoản dịch vụ để tiếp tục.', 'Please agree to the Terms of Service to continue.'));
       return;
     }
     setErrorMessage(null);
@@ -67,9 +78,9 @@ export default function LoginPage() {
         provider: 'google',
         options: { redirectTo: buildRedirectTo() },
       });
-      if (error) setErrorMessage('Không thể đăng nhập bằng Google. Vui lòng thử lại.');
+      if (error) setErrorMessage(v('Không thể đăng nhập bằng Google. Vui lòng thử lại.', 'Could not sign in with Google. Please try again.'));
     } catch {
-      setErrorMessage('Chưa cấu hình đăng nhập. Kiểm tra biến môi trường Supabase trên máy chủ.');
+      setErrorMessage(v('Chưa cấu hình đăng nhập. Kiểm tra biến môi trường Supabase trên máy chủ.', 'Sign-in is not configured. Check the Supabase environment variables on the server.'));
     }
   };
 
@@ -81,16 +92,16 @@ export default function LoginPage() {
     const trimmedName = name.trim();
 
     if (!trimmedEmail || !trimmedEmail.includes('@')) {
-      setErrorMessage('Vui lòng nhập địa chỉ email hợp lệ.');
+      setErrorMessage(v('Vui lòng nhập địa chỉ email hợp lệ.', 'Please enter a valid email address.'));
       return;
     }
     if (mode === 'register') {
       if (trimmedName.length < 2) {
-        setErrorMessage('Vui lòng nhập họ và tên (ít nhất 2 ký tự).');
+        setErrorMessage(v('Vui lòng nhập họ và tên (ít nhất 2 ký tự).', 'Please enter your full name (at least 2 characters).'));
         return;
       }
       if (!agreed) {
-        setErrorMessage('Vui lòng đồng ý với Điều khoản dịch vụ và Chính sách bảo mật.');
+        setErrorMessage(v('Vui lòng đồng ý với Điều khoản dịch vụ và Chính sách bảo mật.', 'Please agree to the Terms of Service and Privacy Policy.'));
         return;
       }
     }
@@ -110,17 +121,17 @@ export default function LoginPage() {
 
       if (error) {
         if (error.status === 429) {
-          setErrorMessage('Bạn đã yêu cầu quá nhiều lần. Vui lòng đợi vài phút rồi thử lại.');
+          setErrorMessage(v('Bạn đã yêu cầu quá nhiều lần. Vui lòng đợi vài phút rồi thử lại.', 'Too many requests. Please wait a few minutes and try again.'));
         } else if (mode === 'login' && /signup|not allowed|not found/i.test(error.message)) {
-          setErrorMessage('Email này chưa có tài khoản. Hãy chuyển sang "Đăng ký" để tạo tài khoản.');
+          setErrorMessage(v('Email này chưa có tài khoản. Hãy chuyển sang "Đăng ký" để tạo tài khoản.', 'This email has no account yet. Switch to "Sign up" to create one.'));
         } else {
-          setErrorMessage('Không thể gửi email lúc này. Vui lòng thử lại sau.');
+          setErrorMessage(v('Không thể gửi email lúc này. Vui lòng thử lại sau.', 'We cannot send the email right now. Please try again later.'));
         }
       } else {
         setSuccessEmail(trimmedEmail);
       }
     } catch {
-      setErrorMessage('Lỗi kết nối. Vui lòng thử lại sau.');
+      setErrorMessage(v('Lỗi kết nối. Vui lòng thử lại sau.', 'Connection error. Please try again later.'));
     } finally {
       setLoading(false);
     }
@@ -161,19 +172,27 @@ export default function LoginPage() {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/brand/logo-mark.png" alt="" aria-hidden className="h-12 w-auto mx-auto" />
             <h1 className="text-2xl font-bold">
-              {isRegister ? `Tạo tài khoản ${BRAND.name}` : 'Chào mừng trở lại'}
+              {isRegister
+                ? v(`Tạo tài khoản ${BRAND.name}`, `Create your ${BRAND.name} account`)
+                : v('Chào mừng trở lại', 'Welcome back')}
             </h1>
             <p className="text-xs text-[#94A3B8] leading-relaxed">
               {isRegister
-                ? 'Không cần mật khẩu. Chúng tôi sẽ gửi một liên kết xác nhận tới email của bạn.'
-                : 'Nhập email để nhận liên kết đăng nhập. Không cần mật khẩu.'}
+                ? v(
+                    'Không cần mật khẩu. Chúng tôi sẽ gửi một liên kết xác nhận tới email của bạn.',
+                    'No password needed. We will send a confirmation link to your email.'
+                  )
+                : v(
+                    'Nhập email để nhận liên kết đăng nhập. Không cần mật khẩu.',
+                    'Enter your email to receive a sign-in link. No password needed.'
+                  )}
             </p>
           </div>
 
           {needsLoginForCreate && !successEmail && (
             <div className="mb-5 flex items-start gap-2.5 rounded-xl border border-[#FF9F1C]/30 bg-[#FF9F1C]/10 p-3 text-xs text-[#FFD166]">
               <Info className="w-4 h-4 shrink-0 mt-0.5" />
-              <span>Đăng nhập để tạo video. Sau khi đăng nhập bạn sẽ được đưa tới trang tạo video.</span>
+              <span>{v('Đăng nhập để tạo video. Sau khi đăng nhập bạn sẽ được đưa tới trang tạo video.', 'Sign in to create videos. After signing in you will be taken to the create page.')}</span>
             </div>
           )}
 
@@ -182,10 +201,13 @@ export default function LoginPage() {
               <div className="w-10 h-10 rounded-full bg-[#34D399]/10 text-[#34D399] flex items-center justify-center mx-auto">
                 <CheckCircle2 className="w-6 h-6" />
               </div>
-              <h2 className="text-base font-bold text-[#34D399]">Kiểm tra hộp thư của bạn</h2>
+              <h2 className="text-base font-bold text-[#34D399]">{v('Kiểm tra hộp thư của bạn', 'Check your inbox')}</h2>
               <p className="text-xs text-[#94A3B8] leading-relaxed">
-                Chúng tôi vừa gửi liên kết tới <strong className="text-[#F8FAFC] break-all">{successEmail}</strong>.
-                Nhấn vào liên kết trong thư để {isRegister ? 'hoàn tất đăng ký' : 'đăng nhập'}. Nếu không thấy thư, hãy kiểm tra mục Spam.
+                {en ? 'We just sent a link to ' : 'Chúng tôi vừa gửi liên kết tới '}
+                <strong className="text-[#F8FAFC] break-all">{successEmail}</strong>.
+                {en
+                  ? ` Click the link in the email to ${isRegister ? 'complete sign-up' : 'sign in'}. If you cannot see it, check your Spam folder.`
+                  : ` Nhấn vào liên kết trong thư để ${isRegister ? 'hoàn tất đăng ký' : 'đăng nhập'}. Nếu không thấy thư, hãy kiểm tra mục Spam.`}
               </p>
               <button
                 onClick={() => {
@@ -194,7 +216,7 @@ export default function LoginPage() {
                 }}
                 className="text-xs text-[#94A3B8] hover:text-[#F8FAFC] underline underline-offset-4 pt-1"
               >
-                Dùng email khác
+                {v('Dùng email khác', 'Use a different email')}
               </button>
             </div>
           ) : (
@@ -213,7 +235,7 @@ export default function LoginPage() {
                         : 'text-[#94A3B8] hover:text-[#F8FAFC]'
                     }`}
                   >
-                    {m === 'login' ? 'Đăng nhập' : 'Đăng ký'}
+                    {m === 'login' ? v('Đăng nhập', 'Log in') : v('Đăng ký', 'Sign up')}
                   </button>
                 ))}
               </div>
@@ -236,18 +258,18 @@ export default function LoginPage() {
                   <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 36 26.7 37 24 37c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z" />
                   <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" />
                 </svg>
-                <span>{isRegister ? 'Đăng ký với Google' : 'Tiếp tục với Google'}</span>
+                <span>{isRegister ? v('Đăng ký với Google', 'Sign up with Google') : v('Tiếp tục với Google', 'Continue with Google')}</span>
               </button>
 
               <div className="flex items-center gap-3 my-5 text-[11px] text-[#64748B]">
                 <div className="flex-1 h-px bg-white/10" />
-                <span>hoặc dùng email</span>
+                <span>{v('hoặc dùng email', 'or use email')}</span>
                 <div className="flex-1 h-px bg-white/10" />
               </div>
 
               <form onSubmit={handleSubmit} className="space-y-4" noValidate>
                 {isRegister && (
-                  <Field id="fullname" label="Họ và tên">
+                  <Field id="fullname" label={v('Họ và tên', 'Full name')}>
                     <User className="w-4 h-4 text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
                       id="fullname"
@@ -255,14 +277,14 @@ export default function LoginPage() {
                       autoComplete="name"
                       value={name}
                       onChange={(e) => setName(e.target.value)}
-                      placeholder="Nguyễn Văn A"
+                      placeholder={v('Nguyễn Văn A', 'Jane Smith')}
                       maxLength={60}
                       className={inputClass}
                     />
                   </Field>
                 )}
 
-                <Field id="email" label="Địa chỉ email">
+                <Field id="email" label={v('Địa chỉ email', 'Email address')}>
                   <Mail className="w-4 h-4 text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     id="email"
@@ -285,20 +307,20 @@ export default function LoginPage() {
                       className="mt-0.5 w-4 h-4 accent-[#FF9F1C] shrink-0"
                     />
                     <span>
-                      Tôi đồng ý với{' '}
-                      <Link href="/terms" className="text-[#FF9F1C] hover:underline">Điều khoản dịch vụ</Link>{' '}
-                      và{' '}
-                      <Link href="/privacy" className="text-[#FF9F1C] hover:underline">Chính sách bảo mật</Link>.
+                      {v('Tôi đồng ý với', 'I agree to the')}{' '}
+                      <Link href="/terms" className="text-[#FF9F1C] hover:underline">{v('Điều khoản dịch vụ', 'Terms of Service')}</Link>{' '}
+                      {v('và', 'and')}{' '}
+                      <Link href="/privacy" className="text-[#FF9F1C] hover:underline">{v('Chính sách bảo mật', 'Privacy Policy')}</Link>.
                     </span>
                   </label>
                 )}
 
                 <button type="submit" disabled={loading} className="btn-primary w-full">
                   {loading ? (
-                    <span>Đang gửi liên kết...</span>
+                    <span>{v('Đang gửi liên kết...', 'Sending link...')}</span>
                   ) : (
                     <>
-                      <span>{isRegister ? 'Tạo tài khoản' : 'Gửi liên kết đăng nhập'}</span>
+                      <span>{isRegister ? v('Tạo tài khoản', 'Create account') : v('Gửi liên kết đăng nhập', 'Send sign-in link')}</span>
                       <ArrowRight className="w-4 h-4" />
                     </>
                   )}
@@ -306,19 +328,19 @@ export default function LoginPage() {
 
                 {!isRegister && (
                   <p className="text-center text-xs text-[#94A3B8]">
-                    Chưa có tài khoản?{' '}
+                    {v('Chưa có tài khoản?', 'No account yet?')}{' '}
                     <button type="button" onClick={() => switchMode('register')} className="text-[#FF9F1C] hover:underline font-semibold">
-                      Đăng ký miễn phí
+                      {v('Đăng ký miễn phí', 'Sign up for free')}
                     </button>
                   </p>
                 )}
               </form>
 
               <p className="mt-6 text-center text-[11px] text-[#64748B] leading-relaxed">
-                Bằng việc tiếp tục, bạn đồng ý với{' '}
-                <Link href="/terms" className="text-[#94A3B8] hover:text-[#F8FAFC] underline underline-offset-2">Điều khoản dịch vụ</Link>{' '}
-                và{' '}
-                <Link href="/privacy" className="text-[#94A3B8] hover:text-[#F8FAFC] underline underline-offset-2">Chính sách bảo mật</Link>.
+                {v('Bằng việc tiếp tục, bạn đồng ý với', 'By continuing, you agree to the')}{' '}
+                <Link href="/terms" className="text-[#94A3B8] hover:text-[#F8FAFC] underline underline-offset-2">{v('Điều khoản dịch vụ', 'Terms of Service')}</Link>{' '}
+                {v('và', 'and')}{' '}
+                <Link href="/privacy" className="text-[#94A3B8] hover:text-[#F8FAFC] underline underline-offset-2">{v('Chính sách bảo mật', 'Privacy Policy')}</Link>.
               </p>
             </>
           )}

@@ -11,35 +11,57 @@ import './globals.css';
 const manrope = Manrope({ subsets: ['latin', 'vietnamese'], variable: '--font-heading', display: 'swap' });
 const inter = Inter({ subsets: ['latin', 'vietnamese'], variable: '--font-body', display: 'swap' });
 import { BRAND } from '@/config/brand';
+import { CREDIT_PACKS } from '@/config/pricing';
+import { env } from '@/lib/env';
 
-export const metadata: Metadata = {
-  title: `${BRAND.name} - Nền tảng Tạo Video AI Chuyên nghiệp`,
-  description:
-    'Nền tảng tạo video AI chuyên nghiệp dành cho nhà sáng tạo nội dung, doanh nghiệp thương mại điện tử và agency marketing Việt Nam.',
-  keywords: [
-    'video ai',
-    'tạo video bằng ai',
-    'ai video việt nam',
-    'video tiktok ai',
-    'sonnestra',
-    'quảng cáo short video',
-  ],
-  authors: [{ name: BRAND.companyName }],
-  openGraph: {
+const SITE_COPY = {
+  vi: {
     title: `${BRAND.name} - Nền tảng Tạo Video AI Chuyên nghiệp`,
     description:
       'Nền tảng tạo video AI chuyên nghiệp dành cho nhà sáng tạo nội dung, doanh nghiệp thương mại điện tử và agency marketing Việt Nam.',
-    type: 'website',
-    locale: 'vi_VN',
-    siteName: BRAND.name,
+    keywords: ['video ai', 'tạo video bằng ai', 'ai video việt nam', 'video tiktok ai', 'sonnestra', 'quảng cáo short video'],
+    appDescription:
+      'Nền tảng tạo video ngắn AI chuẩn điện ảnh cho nhà sáng tạo nội dung và doanh nghiệp thương mại điện tử tại Việt Nam.',
   },
-  twitter: {
-    card: 'summary_large_image',
-    title: `${BRAND.name} - Nền tảng Tạo Video AI Chuyên nghiệp`,
+  en: {
+    title: `${BRAND.name} - Professional AI Video Creation Platform`,
     description:
-      'Nền tảng tạo video AI chuyên nghiệp dành cho nhà sáng tạo nội dung, doanh nghiệp thương mại điện tử và agency marketing Việt Nam.',
+      'Professional AI video platform for content creators, e-commerce brands and marketing agencies. Create cinematic short videos, images and lookbooks from text prompts and reference images.',
+    keywords: ['AI video generator', 'AI video creation', 'short video AI', 'AI video for marketing', 'SONNESTRA'],
+    appDescription:
+      'Cinematic AI short-video platform for content creators and e-commerce businesses in Vietnam and beyond.',
   },
-};
+} as const;
+
+export async function generateMetadata(): Promise<Metadata> {
+  const en = (await getLocale()) === 'en';
+  const copy = en ? SITE_COPY.en : SITE_COPY.vi;
+  return {
+    metadataBase: new URL(env.APP_URL),
+    title: copy.title,
+    description: copy.description,
+    keywords: [...copy.keywords],
+    authors: [{ name: BRAND.companyName }],
+    robots: {
+      index: true,
+      follow: true,
+      googleBot: { index: true, follow: true, 'max-image-preview': 'large', 'max-snippet': -1, 'max-video-preview': -1 },
+    },
+    openGraph: {
+      title: copy.title,
+      description: copy.description,
+      type: 'website',
+      locale: en ? 'en_US' : 'vi_VN',
+      alternateLocale: en ? ['vi_VN'] : ['en_US'],
+      siteName: BRAND.name,
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: copy.title,
+      description: copy.description,
+    },
+  };
+}
 
 export default async function RootLayout({
   children,
@@ -48,19 +70,50 @@ export default async function RootLayout({
 }) {
   const locale = await getLocale();
 
+  const copy = locale === 'en' ? SITE_COPY.en : SITE_COPY.vi;
+  const base = env.APP_URL.replace(/\/$/, '');
+  const lowestPrice = Math.min(...CREDIT_PACKS.map((p) => p.priceVnd));
   const jsonLd = {
     '@context': 'https://schema.org',
-    '@type': 'SoftwareApplication',
-    name: BRAND.name,
-    operatingSystem: 'All',
-    applicationCategory: 'MultimediaApplication',
-    offers: {
-      '@type': 'Offer',
-      price: '15000',
-      priceCurrency: 'VND',
-    },
-    description:
-      'Nền tảng tạo video ngắn AI chuẩn điện ảnh cho nhà sáng tạo nội dung và doanh nghiệp thương mại điện tử tại Việt Nam.',
+    '@graph': [
+      {
+        '@type': 'Organization',
+        '@id': `${base}/#organization`,
+        name: BRAND.name,
+        legalName: BRAND.companyName,
+        url: base,
+        logo: `${base}/icon.png`,
+        email: BRAND.supportEmail,
+        address: {
+          '@type': 'PostalAddress',
+          streetAddress: BRAND.address,
+          addressCountry: 'VN',
+        },
+      },
+      {
+        '@type': 'WebSite',
+        '@id': `${base}/#website`,
+        url: base,
+        name: BRAND.name,
+        inLanguage: locale === 'en' ? 'en-US' : 'vi-VN',
+        publisher: { '@id': `${base}/#organization` },
+      },
+      {
+        '@type': 'SoftwareApplication',
+        name: BRAND.name,
+        url: base,
+        operatingSystem: 'Web',
+        applicationCategory: 'MultimediaApplication',
+        inLanguage: locale === 'en' ? 'en-US' : 'vi-VN',
+        offers: {
+          '@type': 'Offer',
+          price: String(lowestPrice),
+          priceCurrency: 'VND',
+        },
+        description: copy.appDescription,
+        publisher: { '@id': `${base}/#organization` },
+      },
+    ],
   };
 
   return (

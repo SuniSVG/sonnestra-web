@@ -26,22 +26,22 @@ export async function POST(req: NextRequest) {
     const rate = checkRateLimit(`apiv1-upload:${userId}`, 20, 60 * 1000);
     if (!rate.success) {
       const retry = String(Math.ceil(rate.resetInMs / 1000));
-      return apiError(429, 'RATE_LIMIT_EXCEEDED', `Tải ảnh quá nhanh. Thử lại sau ${retry} giây.`, { 'Retry-After': retry });
+      return apiError(429, 'RATE_LIMIT_EXCEEDED', `Uploading images too quickly. Try again in ${retry} seconds.`, { 'Retry-After': retry });
     }
 
     const declared = Number(req.headers.get('content-length') ?? '0');
     if (declared > REFERENCE_UPLOAD_MAX_BYTES) {
-      return apiError(413, 'TOO_LARGE', 'Ảnh vượt quá 4 MB. Hãy nén ảnh trước khi tải.');
+      return apiError(413, 'TOO_LARGE', 'Image exceeds 4 MB. Compress the image before uploading.');
     }
 
     const bytes = new Uint8Array(await req.arrayBuffer());
-    if (bytes.length === 0) return apiError(400, 'INVALID_INPUT', 'Không có dữ liệu ảnh.');
+    if (bytes.length === 0) return apiError(400, 'INVALID_INPUT', 'No image data received.');
     if (bytes.length > REFERENCE_UPLOAD_MAX_BYTES) {
-      return apiError(413, 'TOO_LARGE', 'Ảnh vượt quá 4 MB. Hãy nén ảnh trước khi tải.');
+      return apiError(413, 'TOO_LARGE', 'Image exceeds 4 MB. Compress the image before uploading.');
     }
 
     const mime = sniffReferenceImage(bytes);
-    if (!mime) return apiError(400, 'INVALID_INPUT', 'Tệp không phải PNG, JPEG hoặc WebP hợp lệ.');
+    if (!mime) return apiError(400, 'INVALID_INPUT', 'The file is not a valid PNG, JPEG or WebP image.');
 
     // Tên do server sinh, luôn nằm trong thư mục của chủ khóa (cùng quy ước với worker)
     const path = `${userId}/${crypto.randomUUID()}.${extForReferenceMime(mime)}`;
@@ -50,12 +50,12 @@ export async function POST(req: NextRequest) {
       .upload(path, Buffer.from(bytes), { contentType: mime, upsert: false });
     if (error) {
       console.error('[api/v1/uploads/reference] lỗi lưu ảnh:', error.message);
-      return apiError(500, 'INTERNAL', 'Không lưu được ảnh. Vui lòng thử lại.');
+      return apiError(500, 'INTERNAL', 'Could not save the image. Please try again.');
     }
 
     return apiOk({ path, mime, size: bytes.length }, 201);
   } catch (err) {
     console.error('[api/v1/uploads/reference] lỗi:', err);
-    return apiError(500, 'INTERNAL', 'Không tải được ảnh lên.');
+    return apiError(500, 'INTERNAL', 'Could not upload the image.');
   }
 }

@@ -1,5 +1,6 @@
 import React from 'react';
-import Link from 'next/link';
+import { withSeo } from '@/lib/seo/meta';
+import Link from '@/components/i18n/LocalizedLink';
 import type { Metadata } from 'next';
 import { BRAND } from '@/config/brand';
 import { LegalLayout, LegalSection, LegalTable, LegalList, OwnerNote, type LegalTocItem } from '@/components/LegalLayout';
@@ -7,14 +8,14 @@ import { getLocale } from '@/lib/i18n/server';
 
 export async function generateMetadata(): Promise<Metadata> {
   const en = (await getLocale()) === 'en';
-  return {
+  return withSeo({
     title: en
       ? `Refund & Credit Reservation Policy - ${BRAND.name}`
       : `Chính sách Hoàn tiền & Bảo lưu Credit - ${BRAND.name}`,
     description: en
       ? 'Automatic credit refunds when a job fails, VND refund conditions, handling of unmatched transfers and the complaint process at SONNESTRA.'
       : 'Hoàn credit tự động khi tác vụ lỗi, điều kiện hoàn tiền VND, cách xử lý giao dịch chưa khớp và quy trình khiếu nại tại SONNESTRA.',
-  };
+  }, '/refund', en);
 }
 
 export default async function RefundPage() {

@@ -8,6 +8,7 @@ import type { PlanBreakdown } from './types';
  */
 
 const vi = (n: number) => Math.max(0, Math.round(n)).toLocaleString('vi-VN');
+const en_ = (n: number) => Math.max(0, Math.round(n)).toLocaleString('en-US');
 
 /** Tổng dùng làm mẫu số: không nhỏ hơn số đang còn, để thanh không vượt quá 100%. */
 export function planCapacity(plan: Pick<PlanBreakdown, 'planned_total' | 'period_granted' | 'period_remaining'>): number {
@@ -33,24 +34,48 @@ export interface TokenMeterModel {
 /**
  * permanent = null khi chưa có chi tiết từ máy chủ (chỉ có số dư tạm từ trang): không hiện
  * dòng chi tiết để tránh hiển thị số 0 sai.
+ * en = true: trả về nội dung tiếng Anh. Mặc định là tiếng Việt (giữ nguyên hành vi cũ).
  */
-export function tokenMeterModel(balance: number, plan: PlanBreakdown | null, permanent: number | null): TokenMeterModel {
+export function tokenMeterModel(
+  balance: number,
+  plan: PlanBreakdown | null,
+  permanent: number | null,
+  en = false
+): TokenMeterModel {
+  const f = en ? en_ : vi;
   if (!plan) {
-    return {
-      detail: permanent === null ? '' : `Nạp thêm ${vi(permanent)}`,
-      percent: null,
-      tooltip: 'Chưa có gói thành viên. Nhấn để xem gói.',
-    };
+    return en
+      ? {
+          detail: permanent === null ? '' : `Top-up ${f(permanent)}`,
+          percent: null,
+          tooltip: 'No membership plan yet. Click to view plans.',
+        }
+      : {
+          detail: permanent === null ? '' : `Nạp thêm ${f(permanent)}`,
+          percent: null,
+          tooltip: 'Chưa có gói thành viên. Nhấn để xem gói.',
+        };
   }
   const cap = planCapacity(plan);
   const percent = planPercent(plan);
-  const nap = permanent === null ? '' : ` · Nạp ${vi(permanent)}`;
+  if (en) {
+    const top = permanent === null ? '' : ` · Top-up ${f(permanent)}`;
+    return {
+      detail: `Plan ${f(plan.period_remaining)}/${f(cap)}${top}`,
+      percent,
+      tooltip:
+        `Balance ${f(balance)} tokens` +
+        (permanent === null ? '' : ` = plan ${f(plan.period_remaining)} + top-up ${f(permanent)}`) +
+        `. ${plan.name}: ${plan.days_left} days left · regenerated today +${f(plan.regen_today)}.`,
+    };
+  }
+  const nap = permanent === null ? '' : ` · Nạp ${f(permanent)}`;
   return {
-    detail: `Gói ${vi(plan.period_remaining)}/${vi(cap)}${nap}`,
+    detail: `Gói ${f(plan.period_remaining)}/${f(cap)}${nap}`,
     percent,
     tooltip:
-      `Số dư ${vi(balance)} token` +
-      (permanent === null ? '' : ` = gói ${vi(plan.period_remaining)} + nạp thêm ${vi(permanent)}`) +
-      `. ${plan.name}: còn ${plan.days_left} ngày · hồi hôm nay +${vi(plan.regen_today)}.`,
+      `Số dư ${f(balance)} token` +
+      (permanent === null ? '' : ` = gói ${f(plan.period_remaining)} + nạp thêm ${f(permanent)}`) +
+      `. ${plan.name}: còn ${plan.days_left} ngày · hồi hôm nay +${f(plan.regen_today)}.`,
   };
 }
