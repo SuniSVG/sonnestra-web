@@ -4,15 +4,17 @@ import { requireApiKey } from '@/lib/api-v1/auth';
 import { JOB_LIST_DEFAULT, JOB_LIST_MAX, listJobsForApi } from '@/lib/api-v1/jobs';
 import { presentJob } from '@/lib/api-v1/present';
 import { apiError, apiOk } from '@/lib/api-v1/respond';
-import { createJobForUser } from '@/lib/jobs/create-job';
-import { getJobById } from '@/lib/db';
+import { checkJobCreateRate, createJobForUser } from '@/lib/jobs/create-job';
 
 const listQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(JOB_LIST_MAX).default(JOB_LIST_DEFAULT),
   status: z.enum(['queued', 'running', 'done', 'failed', 'cancelled', 'refunded']).optional(),
 });
 
-/** GET /api/v1/jobs?limit=20&status=done: danh sách tác vụ, mới nhất trước. */
+/**
+ * GET /api/v1/jobs?limit=20&status=done
+ * Danh sách tác vụ của chính khóa, mới nhất trước.
+ */
 export async function GET(req: NextRequest) {
   try {
     const auth = await requireApiKey(req);
@@ -21,7 +23,8 @@ export async function GET(req: NextRequest) {
     const params = Object.fromEntries(req.nextUrl.searchParams.entries());
     const parsed = listQuerySchema.safeParse(params);
     if (!parsed.success) {
-      return apiError(400, 'INVALID_INPUT', parsed.error.issues[0]?.message ?? 'Tham số không hợp lệ');
+      const issue = parsed.error.issues[0]?.message ?? 'Tham số không hợp lệ';
+      return apiError(400, 'INVALID_INPUT', issue);
     }
 
     const jobs = await listJobsForApi(auth.ctx.userId, parsed.data);
@@ -33,34 +36,48 @@ export async function GET(req: NextRequest) {
 }
 
 /**
- * POST /api/v1/jobs: tạo tác vụ mới. Body giống POST /api/jobs (xem docs/API-V1.md).
- * Trả 201 kèm job, creditCost, newBalance. Lỗi nghiệp vụ trả đúng mã của luồng dùng chung.
+ * POST /api/v1/jobs
+ * Tạo tác vụ mới. Body giống hệt POST /api/jobs (xem docs/API-V1.md).
+ * Trả 201 kèm tác vụ đang xếp hàng; credit được trừ ngay, hoàn lại nếu hủy.
  */
 export async function POST(req: NextRequest) {
   try {
     const auth = await requireApiKey(req);
     if ('response' in auth) return auth.response;
+    const userId = auth.ctx.userId;
 
-    let body: unknown;
-    try {
-      body = await req.json();
-    } catch {
-      return apiError(400, 'INVALID_JSON', 'Body phải là JSON hợp lệ.');
+    const rate = checkJobCreateRate(userId);
+    if (!rate.success) {
+      const retry = String(Math.ceil(rate.resetInMs / 1000));
+      return apiError(
+        429,
+        'RATE_LIMIT_EXCEEDED',
+        `Bạn đang tạo tác vụ quá nhanh. Vui lòng đợi ${retry} giây.`,
+        { 'Retry-After': retry }
+      );
     }
 
-    const result = await createJobForUser(auth.ctx.userId, body);
-    const b = result.body as Record<string, unknown>;
-
-    if (result.status >= 400) {
-      const e = (b.error ?? {}) as { code?: string; message?: string };
-      return apiError(result.status, e.code ?? 'JOB_CREATION_FAILED', e.message ?? 'Không tạo được tác vụ.');
+    const body = await req.json().catch(() => undefined);
+    if (body === undefined) {
+      return apiError(400, 'INVALID_INPUT', 'Body phải là JSON hợp lệ.');
     }
 
-    const job = b.job as Parameters<typeof presentJob>[0];
-    // Đọc lại để trả trạng thái mới nhất (job có thể đã được worker nhận ngay)
-    const fresh = (await getJobById(job.id)) ?? job;
+    const outcome = await createJobForUser(userId, body);
+    if (!outcome.ok) {
+      // Lỗi nội bộ không lộ chi tiết kỹ thuật ra ngoài. Chi tiết nằm trong log máy chủ.
+      if (outcome.code === 'JOB_CREATION_FAILED') {
+        console.error('[api/v1/jobs POST] lỗi:', outcome.message);
+        return apiError(500, 'INTERNAL', 'Không tạo được tác vụ.');
+      }
+      return apiError(outcome.status, outcome.code, outcome.message);
+    }
+
     return apiOk(
-      { job: presentJob(fresh), credit_cost: b.creditCost, credit_balance: b.newBalance },
+      {
+        job: presentJob(outcome.job),
+        credit_cost: outcome.creditCost,
+        credit_balance: outcome.newBalance,
+      },
       201
     );
   } catch (err) {

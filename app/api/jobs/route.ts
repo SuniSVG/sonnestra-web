@@ -1,20 +1,50 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getUserJobs, getUserCreditBalance } from '@/lib/db';
+import { getUserCreditBalance, getUserJobs } from '@/lib/db';
 import { requireServerUser } from '@/lib/supabase/server';
-import { createJobForUser } from '@/lib/jobs/create-job';
+import { checkJobCreateRate, createJobForUser } from '@/lib/jobs/create-job';
 
 export async function POST(req: NextRequest) {
   try {
-    // Xác thực phiên người dùng từ Supabase Server Session (không tin header client)
+    // 1. Xác thực phiên người dùng từ Supabase Server Session (Không tin cậy header client)
     const authResult = await requireServerUser(req);
     if ('response' in authResult) {
       return authResult.response;
     }
     const { user } = authResult;
 
+    // 2. Giới hạn tần suất: tối đa 5 tác vụ / phút / người dùng
+    const rateCheck = checkJobCreateRate(user.id);
+    if (!rateCheck.success) {
+      return NextResponse.json(
+        {
+          error: {
+            code: 'RATE_LIMIT_EXCEEDED',
+            message: `Bạn đang tạo tác vụ quá nhanh. Vui lòng đợi ${Math.ceil(
+              rateCheck.resetInMs / 1000
+            )} giây.`,
+          },
+        },
+        { status: 429 }
+      );
+    }
+
+    // 3. Toàn bộ kiểm tra đầu vào, tính giá, trừ credit và tạo job nằm trong luồng dùng chung
     const body = await req.json();
-    const result = await createJobForUser(user.id, body);
-    return NextResponse.json(result.body, { status: result.status });
+    const outcome = await createJobForUser(user.id, body);
+
+    if (!outcome.ok) {
+      return NextResponse.json(
+        { error: { code: outcome.code, message: outcome.message } },
+        { status: outcome.status }
+      );
+    }
+
+    return NextResponse.json({
+      success: true,
+      job: outcome.job,
+      creditCost: outcome.creditCost,
+      newBalance: outcome.newBalance,
+    });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Lỗi khi khởi tạo video';
     return NextResponse.json(

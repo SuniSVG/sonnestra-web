@@ -1,90 +1,122 @@
-# API của SONNESTRA: `/api/v1`
+# API riêng của web: `/api/v1`
 
-API cho client bên ngoài trình duyệt (script, tích hợp, ứng dụng khác). Xác thực bằng
-API key. Tách hẳn khỏi `/api/*` đang phục vụ giao diện, vốn dùng cookie phiên.
+API này dành cho client bên ngoài trình duyệt (script, tích hợp, ứng dụng khác).
+Tách hẳn khỏi `/api/*` đang phục vụ giao diện: API nội bộ dùng cookie phiên, còn
+`/api/v1` chỉ nhận API key.
 
-Đặc tả máy đọc được (OpenAPI 3.1): `GET /api/v1/openapi.json` (công khai).
-
-## Triển khai
+## Bật tính năng
 1. Chạy migration `supabase/migrations/024_api_keys.sql` trong Supabase SQL Editor.
-2. Deploy lại web. Không cần biến môi trường mới, không cần đổi gì trên VPS.
+2. Deploy lại web. Không cần đổi biến môi trường, không cần đổi gì trên VPS.
 
-## Tạo và quản lý API key
-Vào **Cài đặt → API** trên web để tạo, sao chép và thu hồi khóa.
-Mỗi tài khoản tối đa 10 khóa đang dùng. Khóa dạng `snk_...` chỉ hiện một lần lúc tạo.
-Server chỉ lưu SHA-256 của khóa.
+## Tạo API key
 
-Quản lý khóa cũng có API, dùng phiên đăng nhập trình duyệt (không dùng API key):
+**Cách thường dùng:** đăng nhập trên web, vào **Cài đặt**, mục **API key**, nhập tên rồi bấm **Tạo khóa mới**.
+Khóa hiện ra một lần duy nhất. Sao chép và lưu lại ngay, vì server chỉ giữ SHA-256 của khóa và không thể hiển thị lại.
+
+Mỗi tài khoản tối đa 10 khóa đang dùng. Thu hồi khóa cũ bằng nút **Thu hồi** trong cùng trang.
+
+**Cách lập trình (tùy chọn):** các endpoint quản lý khóa xác thực bằng cookie phiên, không bằng API key.
+Lấy cookie có tên bắt đầu bằng `sn-auth` từ DevTools > Application > Cookies rồi gọi:
+
+```bash
+curl -X POST https://ten-mien.com/api/keys \
+  -H 'Content-Type: application/json' \
+  -H 'Cookie: sn-auth=...; sn-auth.1=...' \
+  -d '{"name":"Script của tôi"}'
+```
 
 | Method | Đường dẫn | Mô tả |
 |---|---|---|
 | GET | `/api/keys` | Liệt kê khóa đang dùng (không có khóa gốc) |
-| POST | `/api/keys` | Tạo khóa. Body `{ "name": "..." }`. Trả về `key` một lần |
+| POST | `/api/keys` | Tạo khóa. Body: `{ "name": "..." }`. Trả 201 kèm `key` |
 | DELETE | `/api/keys/{id}` | Thu hồi khóa |
 
-## Xác thực
-Mọi yêu cầu tới `/api/v1` (trừ `openapi.json`) gửi header:
+Phản hồi của `POST /api/keys` có trường `key` dạng `snk_...`. Đây là lần duy nhất khóa được trả về.
+
+## Gọi API
+Mọi yêu cầu gửi kèm header:
 
 ```
 Authorization: Bearer snk_...
 ```
 
-## Endpoint
-
 | Method | Đường dẫn | Mô tả |
 |---|---|---|
-| GET | `/api/v1/me` | Số dư credit |
+| GET | `/api/v1/me` | Số dư credit của tài khoản |
 | GET | `/api/v1/tokens` | Tổng hợp token (gói, hồi, nạp thêm) |
 | GET | `/api/v1/jobs?limit=20&status=done` | Danh sách tác vụ, mới nhất trước. `limit` tối đa 100 |
-| POST | `/api/v1/jobs` | Tạo tác vụ mới, trừ credit. Trả 201 |
-| GET | `/api/v1/jobs/{id}` | Chi tiết tác vụ |
+| POST | `/api/v1/jobs` | Tạo tác vụ mới. Trả 201. Xem mục bên dưới |
+| GET | `/api/v1/jobs/{id}` | Chi tiết một tác vụ |
+| GET | `/api/v1/jobs/{id}/download` | 302 tới link có chữ ký (hết hạn 10 phút). Trả 409 nếu chưa xong |
 | POST | `/api/v1/jobs/{id}/cancel` | Hủy tác vụ đang xếp hàng, hoàn credit |
-| GET | `/api/v1/jobs/{id}/download` | 302 tới link video có chữ ký (hết hạn 10 phút). 409 nếu chưa xong |
-| GET | `/api/v1/openapi.json` | Đặc tả OpenAPI |
 
 ### Tạo tác vụ
-Body giống `POST /api/jobs` của web: `kind` (`video`, `image`, `prompt`, `script`), `prompt`,
-và các trường tùy theo loại như `duration`, `aspectRatio`, `resolution`, `style`, `pipeline`,
-`service`, `referenceImages`, `voiceover`, `imageService`, `scriptOptions`, `promptOptions`, `lookbook`.
-Giá credit được tính ở server, client không tự quyết định giá.
+
+`POST /api/v1/jobs` nhận cùng body với `POST /api/jobs` trên web. Các trường chính:
+
+| Trường | Ý nghĩa |
+|---|---|
+| `kind` | `video` (mặc định), `image`, `prompt`, `script` |
+| `prompt` | Mô tả, 10 đến 1000 ký tự. Bắt buộc |
+| `duration` | Thời lượng video, ví dụ `5s` (mặc định) |
+| `aspectRatio` | `9:16` (mặc định), `16:9`, `1:1` |
+| `resolution` | `720p` (mặc định), `1080p` |
+| `service` | Dịch vụ video: `pika` (mặc định), `wan`, `ltx` |
+| `pipeline` | `text_to_video` (mặc định), `image_to_video`, `long_video` |
+| `style` | Phong cách, mặc định `cinematic` |
+| `referenceImages` | Tối đa 3 đường dẫn ảnh thuộc tài khoản của bạn |
+
+Ví dụ:
 
 ```bash
 curl -X POST https://ten-mien.com/api/v1/jobs \
   -H "Authorization: Bearer $KEY" \
-  -H "Content-Type: application/json" \
-  -d '{"kind":"prompt","prompt":"Một quảng cáo cà phê buổi sáng"}'
+  -H 'Content-Type: application/json' \
+  -d '{"kind":"video","prompt":"Một chú mèo đi dạo trong vườn hoa buổi sáng","duration":"5s","aspectRatio":"9:16"}'
 ```
 
-Trả về `{ "data": { "job": {...}, "credit_cost": 1, "credit_balance": 99 } }` với mã 201.
+Phản hồi 201:
 
-### Ví dụ khác
-```bash
-curl -H "Authorization: Bearer $KEY" https://ten-mien.com/api/v1/jobs?status=done
-curl -L -H "Authorization: Bearer $KEY" https://ten-mien.com/api/v1/jobs/<id>/download -o video.mp4
+```json
+{
+  "data": {
+    "job": { "id": "...", "kind": "video", "status": "queued", "has_file": false, "...": "..." },
+    "credit_cost": 5,
+    "credit_balance": 95
+  }
+}
 ```
-`curl -L` tự theo redirect tới media server. Link đã có chữ ký nên không cần gửi lại header.
 
-## Định dạng phản hồi
-- Thành công: `{ "data": { ... } }`
-- Lỗi: `{ "error": { "code": "...", "message": "..." } }`
-- Mọi phản hồi có `Cache-Control: no-store`. Đường dẫn không tồn tại dưới `/api/v1` trả JSON 404.
+Credit bị trừ ngay khi tạo. Tác vụ bị hủy khi đang xếp hàng sẽ được hoàn credit.
+Tạo tác vụ dùng chung giới hạn 5 yêu cầu/phút/tài khoản với web.
+
+### Định dạng phản hồi
+Thành công: `{ "data": { ... } }`
+Lỗi: `{ "error": { "code": "...", "message": "..." } }`
 
 | HTTP | code | Ý nghĩa |
 |---|---|---|
-| 400 | `INVALID_INPUT` / `INVALID_JSON` | Tham số hoặc body sai |
+| 400 | `INVALID_INPUT` | Body hoặc tham số sai |
 | 401 | `UNAUTHORIZED` | Thiếu, sai, hoặc đã thu hồi khóa |
-| 402 | `INSUFFICIENT_CREDITS` | Không đủ credit để tạo tác vụ |
+| 402 | `INSUFFICIENT_CREDITS` | Không đủ credit cho tác vụ |
 | 404 | `NOT_FOUND` | Không tồn tại hoặc không phải của bạn (cùng một lỗi) |
-| 409 | `NOT_READY` / `NOT_CANCELLABLE` / `MAX_CONCURRENT_EXCEEDED` | Chưa sẵn sàng, không hủy được, hoặc đã đạt số tác vụ chạy đồng thời |
-| 429 | `RATE_LIMIT_EXCEEDED` | Quá 60 yêu cầu/phút cho mỗi khóa (xem `Retry-After`). Tạo tác vụ: tối đa 5/phút cho mỗi tài khoản, dùng chung với web |
+| 409 | `NOT_READY` / `NOT_CANCELLABLE` | Chưa sẵn sàng / không hủy được |
+| 429 | `RATE_LIMIT_EXCEEDED` | Quá 60 yêu cầu/phút cho mỗi khóa, hoặc tạo tác vụ quá 5/phút. Xem header `Retry-After` |
+| 429 | `MAX_CONCURRENT_EXCEEDED` | Đang có quá nhiều tác vụ chạy đồng thời. Đợi tác vụ cũ xong |
 | 500 | `INTERNAL` | Lỗi máy chủ |
 
-## Bảo mật
-- Không đưa khóa vào trình duyệt hoặc mã phía client. Chỉ dùng từ server hoặc script.
-- Thu hồi ngay khi nghi khóa bị lộ (Cài đặt → API, hoặc `DELETE /api/keys/{id}`).
-- API key không có quyền admin. Thao tác quản trị chỉ qua giao diện admin.
-- `last_used_at` được cập nhật mỗi lần dùng khóa.
+### Ví dụ
+```bash
+KEY=snk_xxx
+curl -H "Authorization: Bearer $KEY" https://ten-mien.com/api/v1/me
+curl -H "Authorization: Bearer $KEY" "https://ten-mien.com/api/v1/jobs?status=done"
+curl -L -H "Authorization: Bearer $KEY" https://ten-mien.com/api/v1/jobs/<id>/download -o video.mp4
+```
 
-## Giới hạn hiện tại
-- Chưa có Idempotency-Key cho POST. Nếu client gửi lại yêu cầu sau khi mất kết nối, có thể tạo hai tác vụ. Cần làm thêm trước khi dùng cho tích hợp tự động quan trọng.
-- Chưa có CORS. API dành cho server-to-server, không gọi trực tiếp từ trình duyệt của bên thứ ba.
+Lưu ý: `curl -L` sẽ tự theo redirect tới media server. Khi đó không gửi header Authorization sang media server, vì link đã có chữ ký.
+
+## Bảo mật
+- Khóa không bao giờ được đưa vào trình duyệt hoặc mã phía client. Chỉ dùng từ server hoặc script.
+- Thu hồi khóa ngay nếu nghi bị lộ: nút **Thu hồi** trong Cài đặt, hoặc `DELETE /api/keys/{id}`.
+- API key không có quyền admin. Các thao tác admin vẫn chỉ qua giao diện quản trị.
+- `last_used_at` được cập nhật mỗi lần dùng khóa để người dùng theo dõi.

@@ -14,7 +14,7 @@ import { runVieneuWorkerTests } from '../tests/vieneu-worker.test.ts';
 import { runTokenMeterTests } from '../tests/token-meter.test.ts';
 import { runRegenNoticeTests } from '../tests/regen-notice.test.ts';
 import { runApiKeyTests } from '../tests/api-v1-keys.test.ts';
-import { runApiV1ContractTests } from '../tests/api-v1-contract.test.ts';
+import { runApiJobsTests } from '../tests/api-v1-jobs.test.ts';
 
 async function main() {
   console.log('========================================');
@@ -42,7 +42,7 @@ async function main() {
     runTokenMeterTests();
     runRegenNoticeTests();
     runApiKeyTests();
-    runApiV1ContractTests();
+    runApiJobsTests();
 
     console.log('========================================');
     console.log('✅ ALL TEST SUITES PASSED SUCCESSFULLY');

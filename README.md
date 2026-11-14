@@ -147,8 +147,6 @@ Bucket `reference-images` riêng tư, tối đa 10MB, chỉ PNG/JPEG/WebP. Ngư�
 
 ## API riêng của web (`/api/v1`)
 - Xác thực bằng API key (`Authorization: Bearer snk_...`), tách khỏi API nội bộ dùng cookie phiên.
-- Tạo và thu hồi khóa ở **Cài đặt → API**.
 - Cần chạy migration `supabase/migrations/024_api_keys.sql` trước khi deploy.
-- Không cần đổi gì trên VPS. Đặc tả OpenAPI: `/api/v1/openapi.json`. Chi tiết: `docs/API-V1.md`.
-- Logic tạo tác vụ dùng chung ở `lib/jobs/create-job.ts` cho cả `/api/jobs` và `/api/v1/jobs`.
-- Test: `tests/api-v1-keys.test.ts`, `tests/api-v1-contract.test.ts`.
+- Không cần đổi gì trên VPS. Chi tiết endpoint, cách tạo khóa và mã lỗi: `docs/API-V1.md`.
+- Test: `tests/api-v1-keys.test.ts`.
