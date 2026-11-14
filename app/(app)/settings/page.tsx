@@ -9,6 +9,7 @@ import { useSession } from '@/hooks/use-session';
 import { createSupabaseBrowserClient } from '@/lib/supabase/browser';
 import { DEFAULT_SETTINGS, sanitizeSettings, type UserSettings } from '@/lib/validations/profile';
 import { CheckCircle2, AlertCircle, Monitor, Clapperboard, LogOut, Mail, Info } from 'lucide-react';
+import ApiKeysPanel from '@/components/settings/ApiKeysPanel';
 
 const RATIO_OPTIONS: Array<{ value: '9:16' | '16:9' | '1:1'; label: string; hint: string; shape: string }> = [
   { value: '9:16', label: 'Dọc 9:16', hint: 'TikTok, Reels, Shorts', shape: 'w-6 h-10' },
@@ -202,6 +203,9 @@ function SettingsContent() {
           </div>
         </div>
       </section>
+
+      {/* API riêng (khóa /api/v1) */}
+      <ApiKeysPanel />
 
       {/* Tài khoản & bảo mật */}
       <section className="glass rounded-3xl p-6 sm:p-8 space-y-5">
