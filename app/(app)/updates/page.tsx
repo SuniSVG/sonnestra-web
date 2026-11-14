@@ -6,6 +6,8 @@ import ReleaseCard from '@/components/updates/ReleaseCard';
 import { RELEASE_NOTES } from '@/config/updates';
 import { getLocale } from '@/lib/i18n/server';
 import type { Metadata } from 'next';
+import Breadcrumbs from '@/components/seo/Breadcrumbs';
+import { siteOrigin } from '@/lib/seo/site';
 
 export async function generateMetadata(): Promise<Metadata> {
   const en = (await getLocale()) === 'en';
@@ -31,9 +33,10 @@ export default async function UpdatesPage() {
   return (
     <div className="min-h-screen bg-[#0B101A] text-[#F1F5F9] flex flex-col">
       <Navbar />
+      <Breadcrumbs items={[{ label: en ? 'Updates' : 'Cập nhật', path: '/updates' }]} origin={siteOrigin()} />
 
       <main className="flex-1">
-        <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
           <header className="text-center mb-14 animate-fade-up">
             <h1 className="text-[36px] sm:text-[40px] font-bold tracking-tight leading-tight">
               {en ? 'Updates' : 'Cập nhật'}

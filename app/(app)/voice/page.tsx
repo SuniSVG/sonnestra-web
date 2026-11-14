@@ -3,6 +3,8 @@ import { withSeo } from '@/lib/seo/meta';
 import Navbar from '@/components/Navbar';
 import VoiceStudio from '@/components/voice/VoiceStudio';
 import { getLocale } from '@/lib/i18n/server';
+import Breadcrumbs from '@/components/seo/Breadcrumbs';
+import { siteOrigin } from '@/lib/seo/site';
 
 export async function generateMetadata(): Promise<Metadata> {
   const en = (await getLocale()) === 'en';
@@ -19,6 +21,7 @@ export default function VoicePage() {
   return (
     <>
       <Navbar />
+      <Breadcrumbs items={[{ label: en ? 'Voice' : 'Giọng nói', path: '/voice' }]} origin={siteOrigin()} />
       <VoiceStudio />
     </>
   );

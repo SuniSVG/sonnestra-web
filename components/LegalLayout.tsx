@@ -4,6 +4,7 @@ import React from 'react';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import { useT } from '@/components/i18n/LocaleProvider';
+import Breadcrumbs from '@/components/seo/Breadcrumbs';
 
 export interface LegalTocItem {
   id: string;
@@ -14,6 +15,8 @@ export interface LegalTocItem {
 export function LegalLayout({
   badge,
   title,
+  path,
+  origin,
   updated,
   intro,
   toc,
@@ -21,6 +24,10 @@ export function LegalLayout({
 }: {
   badge: string;
   title: string;
+  /** Đường dẫn gốc của trang, dùng cho breadcrumb */
+  path: string;
+  /** Địa chỉ gốc của site (lấy ở server) */
+  origin: string;
   updated: string;
   intro: React.ReactNode;
   toc: LegalTocItem[];
@@ -31,6 +38,7 @@ export function LegalLayout({
   return (
     <div className="min-h-screen bg-[#0B1220] text-[#F8FAFC] flex flex-col">
       <Navbar />
+      <Breadcrumbs items={[{ label: title, path }]} origin={origin} />
 
       <main className="flex-1 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12 md:py-16 w-full">
         <header className="max-w-3xl space-y-3">

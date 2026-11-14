@@ -5,6 +5,7 @@ import type { Metadata } from 'next';
 import { BRAND } from '@/config/brand';
 import { LegalLayout, LegalSection, LegalTable, LegalList, OwnerNote, type LegalTocItem } from '@/components/LegalLayout';
 import { getLocale } from '@/lib/i18n/server';
+import { siteOrigin } from '@/lib/seo/site';
 
 export async function generateMetadata(): Promise<Metadata> {
   const en = (await getLocale()) === 'en';
@@ -32,6 +33,8 @@ export default async function ContentPolicyPage() {
 
   return (
     <LegalLayout
+        path="/content-policy"
+        origin={siteOrigin()}
       badge={v('Tiêu chuẩn cộng đồng', 'Community standards')}
       title={v('Tiêu chuẩn Nội dung & An toàn AI', 'AI Content Standards & Safety')}
       updated={v('Tháng 11 năm 2026', 'November 2026')}

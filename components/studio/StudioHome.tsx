@@ -4,11 +4,11 @@ import { useLocalizePath } from '@/components/i18n/LocalizedLink';
 import React, { useEffect, useState } from 'react';
 import Link from '@/components/i18n/LocalizedLink';
 import { useRouter } from 'next/navigation';
-import { Video, Image as ImageIcon, ArrowRight, Sparkles } from 'lucide-react';
+import { Video, Image as ImageIcon, ArrowRight, Sparkles, Users } from 'lucide-react';
 import type { VideoJob } from '@/lib/types';
 import { useLocale } from '@/components/i18n/LocaleProvider';
 
-type Kind = 'video' | 'image';
+type Kind = 'video' | 'image' | 'ugc';
 
 const MIN_PROMPT = 10;
 const MAX_PROMPT = 1000;
@@ -75,7 +75,7 @@ export default function StudioHome() {
 
   const go = () => {
     if (!ok) return;
-    const target = kind === 'image' ? '/image' : '/create';
+    const target = kind === 'image' ? '/image' : kind === 'ugc' ? '/ugc' : '/create';
     router.push(lp(`${target}?prompt=${encodeURIComponent(trimmed)}`));
   };
 
@@ -93,6 +93,7 @@ export default function StudioHome() {
             [
               { value: 'video', label: 'Video', icon: Video },
               { value: 'image', label: en ? 'Image' : 'Ảnh', icon: ImageIcon },
+              { value: 'ugc', label: 'AI UGC', icon: Users },
             ] as const
           ).map((t) => {
             const Icon = t.icon;
@@ -122,7 +123,9 @@ export default function StudioHome() {
           placeholder={
             kind === 'video'
               ? v('Mô tả cảnh bạn muốn quay: chủ thể, chuyển động, ánh sáng, không khí…', 'Describe the scene you want: subject, motion, lighting, mood…')
-              : v('Mô tả ảnh bạn muốn tạo: chủ thể, ánh sáng, nền, phong cách…', 'Describe the image you want: subject, lighting, background, style…')
+              : kind === 'ugc'
+                ? v('Mô tả sản phẩm, người mẫu và lời thoại bạn muốn…', 'Describe the product, the model and the lines you want…')
+                : v('Mô tả ảnh bạn muốn tạo: chủ thể, ánh sáng, nền, phong cách…', 'Describe the image you want: subject, lighting, background, style…')
           }
           className="w-full resize-none rounded-xl border border-[#26324D] bg-[#0A0F1A] p-3 text-sm leading-relaxed placeholder:text-[#475569] focus:border-[#34D399] focus:outline-none focus:ring-2 focus:ring-[#34D399]/20"
         />
@@ -151,7 +154,11 @@ export default function StudioHome() {
           </span>
           <button type="button" onClick={go} disabled={!ok} className="btn-primary btn-sm gap-2 disabled:opacity-50">
             <Sparkles className="w-3.5 h-3.5" />
-            {kind === 'video' ? v('Tiếp tục tạo video', 'Continue to create video') : v('Tiếp tục tạo ảnh', 'Continue to create image')}
+            {kind === 'video'
+              ? v('Tiếp tục tạo video', 'Continue to create video')
+              : kind === 'ugc'
+                ? v('Tiếp tục tạo UGC', 'Continue to create UGC')
+                : v('Tiếp tục tạo ảnh', 'Continue to create image')}
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>

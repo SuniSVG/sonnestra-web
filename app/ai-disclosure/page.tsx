@@ -5,6 +5,7 @@ import type { Metadata } from 'next';
 import { BRAND } from '@/config/brand';
 import { LegalLayout, LegalSection, LegalTable, LegalList, OwnerNote, type LegalTocItem } from '@/components/LegalLayout';
 import { getLocale } from '@/lib/i18n/server';
+import { siteOrigin } from '@/lib/seo/site';
 
 export async function generateMetadata(): Promise<Metadata> {
   const en = (await getLocale()) === 'en';
@@ -38,6 +39,8 @@ export default async function AiDisclosurePage() {
 
   return (
     <LegalLayout
+        path="/ai-disclosure"
+        origin={siteOrigin()}
       badge={v('Minh bạch AI', 'AI transparency')}
       title={v('Minh bạch nội dung do AI tạo', 'AI-Generated Content Disclosure')}
       updated={v('Tháng 11 năm 2026', 'November 2026')}

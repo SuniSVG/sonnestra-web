@@ -128,6 +128,14 @@ export const REGEN_WINDOW_DAYS = 30;
 /** Quy đổi: 10 token = 1 video 5 giây (720p) */
 export const TOKENS_PER_5S_VIDEO = 10;
 
+/** AI UGC: 20 token mỗi 5 giây video. Hiện chỉ hiển thị giá, chưa tính phí thực tế. */
+export const UGC_TOKENS_PER_5S = 20;
+
+/** Chi phí AI UGC cho một thời lượng (làm tròn lên theo đoạn 5 giây). */
+export function ugcCreditCost(seconds: number): number {
+  return Math.ceil(seconds / 5) * UGC_TOKENS_PER_5S;
+}
+
 /** Tổng token trong một kỳ gói = token chính + token hồi trong 30 ngày */
 export function planMonthlyTotal(p: CreditPack): number {
   return p.credits + (p.dailyRegenTokens ?? 0) * REGEN_WINDOW_DAYS;

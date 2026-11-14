@@ -22,6 +22,8 @@ import type { Metadata } from 'next';
 import { getLocale } from '@/lib/i18n/server';
 import { packName, packDescription, packFeatures } from '@/config/pack-i18n';
 import { localizedUrls } from '@/lib/seo/meta';
+import Breadcrumbs from '@/components/seo/Breadcrumbs';
+import { siteOrigin } from '@/lib/seo/site';
 
 export async function generateMetadata(): Promise<Metadata> {
   const en = (await getLocale()) === 'en';
@@ -81,6 +83,7 @@ export default async function PricingPage() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(pricingJsonLd) }} />
     <div className="min-h-screen bg-[#0B1220] text-[#F8FAFC] flex flex-col">
       <Navbar />
+      <Breadcrumbs items={[{ label: en ? 'Pricing' : 'Bảng giá', path: '/pricing' }]} origin={siteOrigin()} />
 
       <main className="flex-1 py-12 md:py-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">

@@ -1,9 +1,15 @@
+import type { Metadata } from 'next';
 import React from 'react';
 import Link from '@/components/i18n/LocalizedLink';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import { useLocale } from '@/components/i18n/LocaleProvider';
 import { ArrowLeft, Film } from 'lucide-react';
+
+export const metadata: Metadata = {
+  title: 'Không tìm thấy trang - SONNESTRA',
+  robots: { index: false, follow: true },
+};
 
 export default function NotFound() {
   const en = useLocale() === 'en';

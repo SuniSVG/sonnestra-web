@@ -15,6 +15,8 @@ const PRIVATE_PATHS = [
   '/prompt',
   '/script',
   '/auth/',
+  '/ugc',
+  '/_sb/',
 ];
 
 export default function robots(): MetadataRoute.Robots {

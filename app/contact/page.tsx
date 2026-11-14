@@ -6,6 +6,7 @@ import Footer from '@/components/Footer';
 import { BRAND } from '@/config/brand';
 import { Mail, Phone, MapPin, Send, CheckCircle2, MessageSquare, Clock } from 'lucide-react';
 import { useLocale } from '@/components/i18n/LocaleProvider';
+import Breadcrumbs from '@/components/seo/Breadcrumbs';
 
 export default function ContactPage() {
   const en = useLocale() === 'en';
@@ -24,6 +25,7 @@ export default function ContactPage() {
   return (
     <div className="min-h-screen bg-[#0B1220] text-[#F8FAFC] flex flex-col">
       <Navbar />
+      <Breadcrumbs items={[{ label: en ? 'Contact' : 'Liên hệ', path: '/contact' }]} />
 
       <main className="flex-1 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12 md:py-16 w-full space-y-12">
         <div className="text-center max-w-2xl mx-auto space-y-3">

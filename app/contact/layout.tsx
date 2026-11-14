@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { withSeo } from '@/lib/seo/meta';
 import { getLocale } from '@/lib/i18n/server';
+import { breadcrumbJsonLd } from '@/lib/seo/breadcrumb';
+import { siteOrigin } from '@/lib/seo/site';
 
 export async function generateMetadata(): Promise<Metadata> {
   const en = (await getLocale()) === 'en';
@@ -12,6 +14,13 @@ export async function generateMetadata(): Promise<Metadata> {
   }, '/contact', en);
 }
 
-export default function ContactLayout({ children }: { children: React.ReactNode }) {
-  return children;
+export default async function ContactLayout({ children }: { children: React.ReactNode }) {
+  const en = (await getLocale()) === 'en';
+  const ld = breadcrumbJsonLd(siteOrigin(), en, [{ label: en ? 'Contact' : 'Liên hệ', path: '/contact' }]);
+  return (
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld) }} />
+      {children}
+    </>
+  );
 }

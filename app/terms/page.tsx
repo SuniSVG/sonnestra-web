@@ -5,6 +5,7 @@ import type { Metadata } from 'next';
 import { BRAND } from '@/config/brand';
 import { LegalLayout, LegalSection, LegalTable, LegalList, OwnerNote, type LegalTocItem } from '@/components/LegalLayout';
 import { getLocale } from '@/lib/i18n/server';
+import { siteOrigin } from '@/lib/seo/site';
 
 export async function generateMetadata(): Promise<Metadata> {
   const en = (await getLocale()) === 'en';
@@ -35,6 +36,8 @@ export default async function TermsPage() {
 
   return (
     <LegalLayout
+        path="/terms"
+        origin={siteOrigin()}
       badge={v('Văn bản pháp lý', 'Legal document')}
       title={`${v('Điều khoản Dịch vụ', 'Terms of Service')} (${BRAND.name})`}
       updated={v('Tháng 11 năm 2026', 'November 2026')}

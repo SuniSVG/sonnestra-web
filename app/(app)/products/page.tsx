@@ -18,6 +18,8 @@ import { translate } from '@/lib/i18n/translate';
 import type { MessageKey } from '@/lib/i18n/messages';
 import type { Metadata } from 'next';
 import {
+import Breadcrumbs from '@/components/seo/Breadcrumbs';
+import { siteOrigin } from '@/lib/seo/site';
   Film,
   Image as ImageIcon,
   Wand2,
@@ -144,6 +146,7 @@ export default async function ProductsPage() {
   return (
     <div className="min-h-screen bg-[#0B1220] text-[#F8FAFC] flex flex-col">
       <Navbar />
+      <Breadcrumbs items={[{ label: en ? 'Products' : 'Sản phẩm', path: '/products' }]} origin={siteOrigin()} />
 
       <main className="flex-1 relative overflow-hidden">
         {/* Nền aurora + dải phim trang trí */}

@@ -5,6 +5,7 @@ import type { Metadata } from 'next';
 import { BRAND } from '@/config/brand';
 import { LegalLayout, LegalSection, LegalList, OwnerNote, type LegalTocItem } from '@/components/LegalLayout';
 import { getLocale } from '@/lib/i18n/server';
+import { siteOrigin } from '@/lib/seo/site';
 
 export async function generateMetadata(): Promise<Metadata> {
   const en = (await getLocale()) === 'en';
@@ -37,6 +38,8 @@ export default async function CopyrightPage() {
 
   return (
     <LegalLayout
+        path="/copyright"
+        origin={siteOrigin()}
       badge={v('Sở hữu trí tuệ', 'Intellectual property')}
       title={v('Bản quyền & gỡ nội dung', 'Copyright & Takedowns')}
       updated={v('Tháng 11 năm 2026', 'November 2026')}

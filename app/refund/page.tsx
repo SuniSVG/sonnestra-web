@@ -5,6 +5,7 @@ import type { Metadata } from 'next';
 import { BRAND } from '@/config/brand';
 import { LegalLayout, LegalSection, LegalTable, LegalList, OwnerNote, type LegalTocItem } from '@/components/LegalLayout';
 import { getLocale } from '@/lib/i18n/server';
+import { siteOrigin } from '@/lib/seo/site';
 
 export async function generateMetadata(): Promise<Metadata> {
   const en = (await getLocale()) === 'en';
@@ -38,6 +39,8 @@ export default async function RefundPage() {
 
   return (
     <LegalLayout
+        path="/refund"
+        origin={siteOrigin()}
       badge={v('Quyền lợi khách hàng', 'Customer rights')}
       title={v('Chính sách Hoàn tiền & Bảo lưu Credit', 'Refund & Credit Reservation Policy')}
       updated={v('Tháng 11 năm 2026', 'November 2026')}
