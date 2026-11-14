@@ -96,6 +96,10 @@ export default function LandingPage() {
     <div className="min-h-screen bg-[#0B1220] text-[#F8FAFC] flex flex-col selection:bg-[#FF9F1C] selection:text-[#0B1220]">
       <Navbar />
 
+      {/* Preload ảnh LCP của hero: React đưa thẻ này lên <head>, trình duyệt tải ảnh ngay thay vì chờ CSS và JS */}
+      <link rel="preload" as="image" href="/images/hero-bg.webp" fetchPriority="high" />
+      <link rel="preload" as="image" href={HERO_POSTER} fetchPriority="high" />
+
       <main className="flex-1">
         {/* ========================================================= */}
         {/* 1. HERO SECTION */}
@@ -106,6 +110,10 @@ export default function LandingPage() {
             src="/images/hero-bg.webp"
             alt=""
             aria-hidden
+            width={1600}
+            height={857}
+            fetchPriority="high"
+            decoding="async"
             className="absolute inset-0 w-full h-full object-cover object-[70%_center] md:object-right pointer-events-none select-none"
           />
           {/* Lớp tối phía trái để chữ dễ đọc, không che nhân vật */}
@@ -279,6 +287,10 @@ export default function LandingPage() {
                           <img
                             src={HERO_POSTER}
                             alt={v('Nhân vật mẫu được tạo bằng SONNESTRA AI', 'Sample character created with SONNESTRA AI')}
+                            width={900}
+                            height={959}
+                            fetchPriority="high"
+                            decoding="async"
                             className="w-full h-full object-cover"
                           />
                         )}

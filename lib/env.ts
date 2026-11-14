@@ -23,6 +23,10 @@ const envSchema = z.object({
   MEDIA_BASE_URL: z.string().url().optional(),
   STORAGE_SECRET: z.string().min(32).optional(),
 
+  // Worker UGC trên VPS. Khóa phải dài ít nhất 32 ký tự và giống hệt trên VPS.
+  UGC_VPS_URL: z.string().url().optional(),
+  UGC_VPS_SECRET: z.string().min(32).optional(),
+
   ADMIN_EMAILS: z.string().default(''),
 });
 
