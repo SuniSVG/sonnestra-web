@@ -52,7 +52,7 @@ function CreateVideoContent() {
   const [referenceFiles, setReferenceFiles] = useState<File[]>([]); // file gốc, tải lên khi gửi
   const [service, setService] = useState<VideoService>('pika');
   const [voiceText, setVoiceText] = useState('');
-  // Loại đầu ra: video (mặc định) hoặc ảnh (FLUX 3 Klein, chỉ từ chữ)
+  // Loại đầu ra: video (mặc định) hoặc ảnh (FLUX 3 Klein, có thể kèm ảnh tham chiếu)
   const [kind, setKind] = useState<'video' | 'image'>('video');
   // Mô hình ảnh: FLUX là mặc định. Qwen chỉ khi người dùng chọn.
   const [imageService, setImageService] = useState<'flux' | 'qwen'>('flux');
@@ -143,13 +143,22 @@ function CreateVideoContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const clearReferences = () => {
+    referenceImages.forEach((u) => URL.revokeObjectURL(u));
+    setReferenceImages([]);
+    setReferenceFiles([]);
+  };
+
+  // Ảnh tham chiếu giữ nguyên khi đổi giữa video và ảnh FLUX (FLUX nhận ảnh qua input_images).
+  // Qwen chưa nhận ảnh tham chiếu: ô tải ảnh bị ẩn nên phải bỏ ảnh đã chọn, nếu không server sẽ từ chối.
   const handleKindChange = (next: 'video' | 'image') => {
     setKind(next);
-    if (next === 'image') {
-      referenceImages.forEach((u) => URL.revokeObjectURL(u));
-      setReferenceImages([]);
-      setReferenceFiles([]);
-    }
+    if (next === 'image' && imageService === 'qwen') clearReferences();
+  };
+
+  const handleImageServiceChange = (next: 'flux' | 'qwen') => {
+    setImageService(next);
+    if (next === 'qwen') clearReferences();
   };
 
   const handleApplyPreset = (preset: SonnestraPreset) => {
@@ -401,7 +410,7 @@ function CreateVideoContent() {
                   <button
                     key={m}
                     type="button"
-                    onClick={() => setImageService(m)}
+                    onClick={() => handleImageServiceChange(m)}
                     className={`py-2 rounded-lg text-xs font-bold transition-all ${imageService === m ? 'bg-[#FF9F1C] text-[#0B1220]' : 'text-[#94A3B8] hover:text-[#F8FAFC]'}`}
                   >
                     {m === 'flux' ? v('FLUX 3 Klein (mặc định)', 'FLUX 3 Klein (default)') : 'Qwen-Image 2.1'}
@@ -593,13 +602,29 @@ function CreateVideoContent() {
                 <span className="text-xs font-bold uppercase tracking-wider text-[#F8FAFC] flex items-center gap-1.5">
                   <Upload className="w-3.5 h-3.5 text-[#FF9F1C]" />
                   <span>
-                    {v('Ảnh tham chiếu', 'Reference images')} {pipeline === 'image_to_video' ? v('(Bắt buộc)', '(required)') : v('(Tùy chọn)', '(optional)')}
+                    {v('Ảnh tham chiếu', 'Reference images')} {!isImage && pipeline === 'image_to_video' ? v('(Bắt buộc)', '(required)') : v('(Tùy chọn)', '(optional)')}
                   </span>
                 </span>
                 <span className="text-[11px] text-[#94A3B8]">
                   {referenceImages.length} / 3 {v('ảnh', 'images')}
                 </span>
               </div>
+              <p className="text-[11px] text-[#64748B] leading-relaxed">
+                {isImage
+                  ? v(
+                      'FLUX sẽ bám theo ảnh này để giữ nhân vật, trang phục hoặc phong cách.',
+                      'FLUX will follow these images to keep the character, outfit or style.'
+                    )
+                  : pipeline === 'image_to_video'
+                    ? v(
+                        'Ảnh đầu tiên được dùng làm khung hình đầu của video.',
+                        'The first image is used as the first frame of the video.'
+                      )
+                    : v(
+                        'FLUX dùng các ảnh này để dựng khung hình đầu theo mô tả, rồi video chuyển động từ khung đó. JPG, PNG hoặc WebP.',
+                        'FLUX uses these images to build the first frame from your description, then the video animates from it. JPG, PNG or WebP.'
+                      )}
+              </p>
 
               <div className="grid grid-cols-3 gap-3">
                 {referenceImages.map((imgUrl, idx) => (
@@ -627,7 +652,7 @@ function CreateVideoContent() {
                 {referenceImages.length < 3 && (
                   <label className="aspect-square border-2 border-dashed border-[#26324D] hover:border-[#FF9F1C] rounded-xl flex flex-col items-center justify-center p-3 cursor-pointer transition-colors bg-[#0B1220]/50 hover:bg-[#1A2540]/30 text-center">
                     <Upload className="w-5 h-5 text-[#94A3B8] mb-1" />
-                    <span className="text-[11px] text-[#94A3B8]">{v('Tải ảnh sản phẩm (Max 5MB)', 'Upload product image (max 5MB)')}</span>
+                    <span className="text-[11px] text-[#94A3B8]">{v('Thêm ảnh (tối đa 10MB)', 'Add image (max 10MB)')}</span>
                     <input
                       type="file"
                       accept="image/jpeg,image/png,image/webp"

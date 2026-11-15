@@ -41,7 +41,15 @@ export async function generateMetadata(): Promise<Metadata> {
     title: copy.title,
     description: copy.description,
     keywords: [...copy.keywords],
+    applicationName: BRAND.name,
     authors: [{ name: BRAND.companyName }],
+    icons: {
+      icon: [
+        { url: '/favicon.ico', sizes: 'any' },
+        { url: '/icon.png', type: 'image/png', sizes: '512x512' },
+      ],
+      apple: [{ url: '/apple-icon.png', sizes: '180x180', type: 'image/png' }],
+    },
     robots: {
       index: true,
       follow: true,
@@ -81,8 +89,9 @@ export default async function RootLayout({
         '@id': `${base}/#organization`,
         name: BRAND.name,
         legalName: BRAND.companyName,
+        alternateName: 'Sonnestra',
         url: base,
-        logo: `${base}/icon.png`,
+        logo: { '@type': 'ImageObject', url: `${base}/icon.png`, width: 512, height: 512 },
         email: BRAND.supportEmail,
         address: {
           '@type': 'PostalAddress',
@@ -95,6 +104,8 @@ export default async function RootLayout({
         '@id': `${base}/#website`,
         url: base,
         name: BRAND.name,
+        alternateName: 'Sonnestra',
+        description: copy.description,
         inLanguage: locale === 'en' ? 'en-US' : 'vi-VN',
         publisher: { '@id': `${base}/#organization` },
       },
@@ -132,11 +143,11 @@ gtag('js', new Date());`}
       <body suppressHydrationWarning className="bg-[#0B1220] text-[#F8FAFC] antialiased">
         {/* Google Tag Manager GTM-THN2FC77: component chính thức, xử lý đúng script và noscript */}
         <GoogleTagManager gtmId="GTM-THN2FC77" />
-        <Script
+        {/* JSON-LD dạng thẻ script thường để có sẵn trong HTML trả về; escape "<" để tránh phá cú pháp */}
+        <script
           id="json-ld-schema"
           type="application/ld+json"
-          strategy="beforeInteractive"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
         />
         <SiteAnalytics />
         <LocaleProvider locale={locale}>{children}</LocaleProvider>
