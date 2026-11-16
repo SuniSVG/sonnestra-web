@@ -9,31 +9,49 @@ export interface SessionState {
   loading: boolean;
 }
 
-/** Theo dõi phiên đăng nhập trong trình duyệt, cập nhật khi đăng nhập/đăng xuất. */
+/*
+ * Store dùng chung cho cả trang: chỉ kiểm tra phiên MỘT lần trong trình duyệt.
+ * Trước đây mỗi component (AppShell, AuthGate, Navbar...) tự gọi getUser() qua mạng
+ * nên mỗi lần chuyển trang đều chờ thêm 0.3–1s và hiện "đang kiểm tra".
+ */
+let shared: SessionState = { user: null, loading: true };
+let started = false;
+const listeners = new Set<(s: SessionState) => void>();
+
+function publish(next: SessionState) {
+  shared = next;
+  listeners.forEach((fn) => fn(next));
+}
+
+function start() {
+  if (started) return;
+  started = true;
+  try {
+    const supabase = createSupabaseBrowserClient();
+    // getSession đọc phiên đã lưu sẵn trong trình duyệt, không tốn một lượt mạng như getUser.
+    supabase.auth
+      .getSession()
+      .then(({ data }) => publish({ user: data.session?.user ?? null, loading: false }))
+      .catch(() => publish({ user: null, loading: false }));
+    supabase.auth.onAuthStateChange((_event, session) => {
+      publish({ user: session?.user ?? null, loading: false });
+    });
+  } catch (err) {
+    console.error('[useSession]', err);
+    publish({ user: null, loading: false });
+  }
+}
+
+/** Theo dõi phiên đăng nhập trong trình duyệt, dùng chung một nguồn cho mọi component. */
 export function useSession(): SessionState {
-  const [state, setState] = useState<SessionState>({ user: null, loading: true });
+  const [state, setState] = useState<SessionState>(shared);
 
   useEffect(() => {
-    let active = true;
-    let unsubscribe: (() => void) | undefined;
-
-    try {
-      const supabase = createSupabaseBrowserClient();
-      supabase.auth.getUser().then(({ data }) => {
-        if (active) setState({ user: data.user ?? null, loading: false });
-      });
-      const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-        if (active) setState({ user: session?.user ?? null, loading: false });
-      });
-      unsubscribe = () => sub.subscription.unsubscribe();
-    } catch (err) {
-      console.error('[useSession]', err);
-      if (active) setState({ user: null, loading: false });
-    }
-
+    listeners.add(setState);
+    start();
+    setState(shared);
     return () => {
-      active = false;
-      unsubscribe?.();
+      listeners.delete(setState);
     };
   }, []);
 
