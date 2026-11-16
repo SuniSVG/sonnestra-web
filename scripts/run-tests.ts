@@ -19,7 +19,9 @@ import { runApiJobsTests } from '../tests/api-v1-jobs.test.ts';
 import { runApiReferenceTests } from '../tests/api-v1-reference.test.ts';
 import { runApiDownloadTests } from '../tests/api-v1-download.test.ts';
 import { runAuthCookieTests } from '../tests/auth-cookie.test.ts';
+import { runSeoKeywordTests } from '../tests/seo-keywords.test.ts';
 import { runStorageTests } from '../tests/storage.test.ts';
+import { runRedeemTests } from '../tests/redeem.test.ts';
 
 async function main() {
   console.log('========================================');
@@ -52,7 +54,9 @@ async function main() {
     runApiReferenceTests();
     runApiDownloadTests();
     runAuthCookieTests();
+    runSeoKeywordTests();
     runStorageTests();
+    runRedeemTests();
 
     console.log('========================================');
     console.log('✅ ALL TEST SUITES PASSED SUCCESSFULLY');

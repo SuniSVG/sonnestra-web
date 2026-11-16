@@ -9,11 +9,11 @@ export async function generateMetadata(): Promise<Metadata> {
   return withSeo(
     {
       title: en
-        ? 'SONNESTRA - AI Cinematic Video Creation for Creators & Brands'
-        : 'SONNESTRA - Tạo Video AI Chuẩn Điện Ảnh cho Nhà Sáng Tạo & Thương Hiệu',
+        ? 'Free AI Video Generator & AI Video Maker | SONNESTRA'
+        : 'Tạo Video AI Miễn Phí Chuẩn Điện Ảnh | SONNESTRA',
       description: en
-        ? 'Turn text prompts and reference images into cinematic AI videos. Pay per credit, with automatic bank-transfer top-ups and no monthly fee.'
-        : 'Biến mô tả và ảnh tham chiếu thành video AI chuẩn điện ảnh. Tính phí theo credit, nạp qua chuyển khoản tự động, không phí duy trì.',
+        ? 'Free AI video generator: create cinematic AI videos from text or images, 9:16 for TikTok, Reels and Shorts. 2 free videos a day after sign-up, pay per credit, no monthly fee.'
+        : 'Tạo video AI miễn phí từ chữ hoặc ảnh, chuẩn điện ảnh, tỷ lệ 9:16 cho TikTok, Reels và Shorts. Đăng ký nhận 2 video miễn phí mỗi ngày, trả theo credit, không phí duy trì.',
     },
     '/',
     en

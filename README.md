@@ -150,3 +150,16 @@ Bucket `reference-images` riêng tư, tối đa 10MB, chỉ PNG/JPEG/WebP. Ngư�
 - Cần chạy migration `supabase/migrations/024_api_keys.sql` trước khi deploy.
 - Không cần đổi gì trên VPS. Chi tiết endpoint, cách tạo khóa và mã lỗi: `docs/API-V1.md`.
 - Test: `tests/api-v1-keys.test.ts`.
+
+## Mã quà tặng token (nhập mã nhận token)
+- Chạy migration `supabase/migrations/026_redeem_codes.sql` trước khi deploy. Không cần đổi gì trên VPS, không cần biến môi trường mới.
+- Người dùng nhập mã ở ô **Nhập mã nhận token** trên trang `/profile`. Token cộng qua `grant_tokens` (kind `redeem`), ghi sổ cái với lý do `redeem_code`, nên hiện đúng trong "Biến động token" và Navbar.
+- Toàn bộ kiểm tra và cấp token nằm trong hàm SQL `redeem_code`, một giao dịch duy nhất, khóa theo người dùng và khóa dòng mã. Bấm nhiều lần, nhiều tab hay nhiều người tranh lượt cuối đều không nhận quá hạn mức (đã thử đồng thời trên Postgres thật).
+- Mỗi mã tự cấu hình **quy cách nhập** (kết hợp được): `require_purchase` (từng có đơn đã thanh toán, mặc định BẬT), `min_paid_orders`, `min_paid_vnd`, `allowed_pack_ids` (đã mua gói cụ thể), `require_active_plan`, `min_account_age_hours`. "Đã từng mua" tính theo đơn `status = 'paid'`; đơn hoàn tiền hay chưa thanh toán không tính.
+- Mỗi mã cũng có: `tokens`, `token_valid_days` (token tặng hết hạn sau N ngày, trống = không hết hạn), `starts_at`, `expires_at`, `max_redemptions` (tổng lượt), `active`. Mỗi tài khoản chỉ nhập mỗi mã 1 lần.
+- **Giới hạn nhập** nằm ở bảng `redeem_settings` (sửa trong SQL Editor, có hiệu lực ngay, không cần deploy): nhập sai 5 lần/15 phút/tài khoản thì khóa tạm, 20 lần sai/15 phút/IP, 20 lần thử/giờ, 3 mã nhận/ngày, 20 mã trọn đời. Giới hạn chạy TRƯỚC khi tra mã nên không dò được mã nào tồn tại. Thêm lớp nhanh 10 lần/phút trong API.
+- Tài khoản phải xác nhận email mới nhập được mã (giống bản miễn phí).
+- Tạo mã: tab **Mã quà tặng** trong `/admin` (một mã tự đặt, hoặc sinh hàng loạt mã ngẫu nhiên 8 ký tự, mỗi mã mặc định 1 lượt), hoặc `INSERT` trực tiếp trong SQL Editor (ví dụ ở cuối file migration). Thu hồi: nút "Thu hồi" hoặc `UPDATE redeem_codes SET active = false`. Thu hồi chỉ chặn lượt nhập mới, token đã tặng không bị trừ lại.
+- Dữ liệu: `redeem_codes`, `redeem_code_uses` (ai nhận mã nào), `redeem_attempts` (nhật ký mọi lần thử, tự dọn sau 30 ngày), mọi hành động cũng ghi `audit_log`. Các bảng chỉ service role truy cập được.
+- Mã lưu dạng chuẩn hóa (chữ HOA + số); khi nhập, chữ thường, dấu gạch và khoảng trắng đều được bỏ qua. Quy tắc chuẩn hóa ở `lib/redeem/format.ts` PHẢI khớp hàm SQL `normalize_redeem_code`.
+- Test: `tests/redeem.test.ts` (logic thuần, chạy trong `npm test`) và `supabase/tests/026_redeem_codes_test.sql` (chạy trên Postgres có áp migration 001..026 và `000_local_auth_storage_stub.sql`).

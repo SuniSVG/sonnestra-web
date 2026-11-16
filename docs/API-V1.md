@@ -50,9 +50,9 @@ Authorization: Bearer snk_...
 | GET | `/api/v1/jobs/{id}` | Chi tiết một tác vụ |
 | GET | `/api/v1/jobs/{id}/download` | Tải file video/ảnh: 302 tới link có chữ ký. Thêm `?format=json` để nhận link dạng JSON. Xem mục **Tải file** |
 | POST | `/api/v1/jobs/{id}/cancel` | Hủy tác vụ đang xếp hàng, hoàn credit |
-| POST | `/api/v1/uploads/reference` | Tải ảnh tham chiếu (byte thô, PNG/JPEG/WebP, tối đa 4 MB). Trả 201 `{ path }` |
-| GET | `/api/v1/prompts` | Thư viện prompt mẫu đang bật. Trả `{ rows: [...] }` |
-| GET | `/api/v1/script-prompts` | Prompt kịch bản đang bật (`pkey`, `version`, `body`). Trả `{ rows: [...] }` |
+| POST | `/api/v1/uploads/reference` | Tải ảnh tham chiếu (byte thô, PNG/JPEG/WebP, tối đa 4 MB). Trả 201 `{ "data": { "path", "mime", "size" } }` |
+| GET | `/api/v1/prompts` | Thư viện prompt mẫu đang bật. Trả `{ "data": { "rows": [...] } }` |
+| GET | `/api/v1/script-prompts` | Prompt kịch bản đang bật (`pkey`, `version`, `body`). Trả `{ "data": { "rows": [...] } }` |
 
 #### Hình dạng phản hồi chính
 

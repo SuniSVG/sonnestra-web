@@ -9,6 +9,7 @@ import { createSupabaseBrowserClient } from '@/lib/supabase/browser';
 import { useLocale } from '@/components/i18n/LocaleProvider';
 import PlanOverview from '@/components/tokens/PlanOverview';
 import TokenLedger from '@/components/tokens/TokenLedger';
+import RedeemCodeCard from '@/components/tokens/RedeemCodeCard';
 import type { TokenBreakdown, TokenLedgerEntry } from '@/lib/tokens/types';
 import {
   AVATAR_COLORS,
@@ -149,6 +150,18 @@ function ProfileContent() {
     return () => {
       cancelled = true;
     };
+  }, []);
+
+  /** Sau khi nhập mã: chỉ làm mới phần token, không đụng tới các chỉnh sửa hồ sơ chưa lưu. */
+  const refreshTokenData = React.useCallback(async () => {
+    try {
+      const res = await fetch('/api/profile', { cache: 'no-store' });
+      if (!res.ok) return;
+      const fresh = (await res.json()) as ProfileData;
+      setData((d) => (d ? { ...d, balance: fresh.balance, breakdown: fresh.breakdown, ledger: fresh.ledger } : d));
+    } catch {
+      // Giữ số cũ; Navbar vẫn tự cập nhật qua sự kiện số dư
+    }
   }, []);
 
   const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(saved), [draft, saved]);
@@ -365,6 +378,9 @@ function ProfileContent() {
 
       {/* Gói & token */}
       <PlanOverview breakdown={data?.breakdown ?? null} />
+
+      {/* Nhập mã nhận token */}
+      <RedeemCodeCard onRedeemed={() => void refreshTokenData()} />
 
       {/* Thống kê */}
       <section aria-label={v('Thống kê', 'Statistics')} className="grid grid-cols-2 gap-4 lg:grid-cols-4">

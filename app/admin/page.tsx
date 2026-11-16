@@ -5,6 +5,7 @@ import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import { useLocale } from '@/components/i18n/LocaleProvider';
 import UnmatchedPaymentsPanel from '@/components/admin/UnmatchedPaymentsPanel';
+import RedeemCodesPanel from '@/components/admin/RedeemCodesPanel';
 import { formatVnd } from '@/config/pricing';
 import type { Order, AuditLogEntry, VideoJob } from '@/lib/types';
 import {
@@ -42,7 +43,7 @@ export default function AdminPage() {
   const en = useLocale() === 'en';
   const v = (vi: string, e: string) => (en ? e : vi);
   const loc = en ? 'en-US' : 'vi-VN';
-  const [activeTab, setActiveTab] = useState<'orders' | 'payments' | 'credits' | 'keys' | 'audit'>('orders');
+  const [activeTab, setActiveTab] = useState<'orders' | 'payments' | 'credits' | 'redeem' | 'keys' | 'audit'>('orders');
 
   const [orders, setOrders] = useState<Order[]>([]);
   const [keys, setKeys] = useState<MaskedProviderKey[]>([]);
@@ -224,6 +225,17 @@ export default function AdminPage() {
           </button>
 
           <button
+            onClick={() => setActiveTab('redeem')}
+            className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
+              activeTab === 'redeem'
+                ? 'bg-[#FF9F1C] text-[#0B1220] shadow-md'
+                : 'text-[#94A3B8] hover:text-[#F8FAFC] bg-[#121B2E]'
+            }`}
+          >
+            {v('Mã quà tặng', 'Gift codes')}
+          </button>
+
+          <button
             onClick={() => setActiveTab('keys')}
             className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
               activeTab === 'keys'
@@ -237,6 +249,9 @@ export default function AdminPage() {
 
         {/* TAB: GIAO DỊCH CHƯA KHỚP */}
         {activeTab === 'payments' && <UnmatchedPaymentsPanel />}
+
+        {/* TAB: MÃ QUÀ TẶNG */}
+        {activeTab === 'redeem' && <RedeemCodesPanel />}
 
         {/* TAB 1: ORDERS MANAGEMENT */}
         {activeTab === 'orders' && (

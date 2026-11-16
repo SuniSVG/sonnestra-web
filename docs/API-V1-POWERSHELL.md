@@ -96,3 +96,25 @@ export MOCK_KEY=snk_$(node -e "console.log(require('crypto').randomBytes(32).toS
 npx tsx tests/powershell/mock-api-v1.ts &                  # lắng nghe 127.0.0.1:4010
 pwsh -NoProfile -File tests/powershell/sonnestra-api.test.ps1
 ```
+
+## 8. Ví dụ: tạo video chú mèo và tải về
+`scripts/tao-video-meo.ps1` là một ví dụ đầy đủ: tạo video, chờ xong, rồi lưu file về máy. Đặt script cùng thư mục với `sonnestra-api.ps1`.
+
+```powershell
+$env:SONNESTRA_URL = 'https://ten-mien.com'
+$env:SONNESTRA_KEY = 'snk_...'
+
+.\tao-video-meo.ps1                                   # 5 giây, dọc 9:16, lưu thành .\meo.mp4
+.\tao-video-meo.ps1 -Duration 10s -AspectRatio 16:9 -Out .\meo-nang.mp4
+```
+
+Hoặc gọi trực tiếp bằng ba hàm trong module:
+
+```powershell
+. .\sonnestra-api.ps1
+Set-SonnestraConnection
+$job = New-SonnestraJob -Kind video -Prompt 'Một chú mèo cam đi dạo trong vườn hoa buổi sáng' -Duration 5s -AspectRatio 9:16
+Wait-SonnestraJob -Id $job.id | Save-SonnestraResult -OutFile .\meo.mp4
+```
+
+Script đã được kiểm tra với PowerShell 7.4.6 trên máy chủ giả đúng hợp đồng `/api/v1`. Chưa chạy với video thật vì môi trường kiểm tra không kết nối được hệ thống thật.

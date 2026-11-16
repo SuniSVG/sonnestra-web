@@ -13,13 +13,14 @@ const inter = Inter({ subsets: ['latin', 'vietnamese'], variable: '--font-body',
 import { BRAND } from '@/config/brand';
 import { CREDIT_PACKS } from '@/config/pricing';
 import { env } from '@/lib/env';
+import { BRAND_ALIASES, HOME_KEYWORDS } from '@/config/seo-keywords';
 
 const SITE_COPY = {
   vi: {
     title: `${BRAND.name} - Nền tảng Tạo Video AI Chuyên nghiệp`,
     description:
       'Nền tảng tạo video AI chuyên nghiệp dành cho nhà sáng tạo nội dung, doanh nghiệp thương mại điện tử và agency marketing Việt Nam.',
-    keywords: ['video ai', 'tạo video bằng ai', 'ai video việt nam', 'video tiktok ai', 'sonnestra', 'quảng cáo short video'],
+    keywords: HOME_KEYWORDS.vi,
     appDescription:
       'Nền tảng tạo video ngắn AI chuẩn điện ảnh cho nhà sáng tạo nội dung và doanh nghiệp thương mại điện tử tại Việt Nam.',
   },
@@ -27,7 +28,7 @@ const SITE_COPY = {
     title: `${BRAND.name} - Professional AI Video Creation Platform`,
     description:
       'Professional AI video platform for content creators, e-commerce brands and marketing agencies. Create cinematic short videos, images and lookbooks from text prompts and reference images.',
-    keywords: ['AI video generator', 'AI video creation', 'short video AI', 'AI video for marketing', 'SONNESTRA'],
+    keywords: HOME_KEYWORDS.en,
     appDescription:
       'Cinematic AI short-video platform for content creators and e-commerce businesses in Vietnam and beyond.',
   },
@@ -89,7 +90,7 @@ export default async function RootLayout({
         '@id': `${base}/#organization`,
         name: BRAND.name,
         legalName: BRAND.companyName,
-        alternateName: 'Sonnestra',
+        alternateName: BRAND_ALIASES,
         url: base,
         logo: { '@type': 'ImageObject', url: `${base}/icon.png`, width: 512, height: 512 },
         email: BRAND.supportEmail,
@@ -104,7 +105,7 @@ export default async function RootLayout({
         '@id': `${base}/#website`,
         url: base,
         name: BRAND.name,
-        alternateName: 'Sonnestra',
+        alternateName: BRAND_ALIASES,
         description: copy.description,
         inLanguage: locale === 'en' ? 'en-US' : 'vi-VN',
         publisher: { '@id': `${base}/#organization` },
@@ -113,14 +114,24 @@ export default async function RootLayout({
         '@type': 'SoftwareApplication',
         name: BRAND.name,
         url: base,
-        operatingSystem: 'Web',
+        operatingSystem: 'Web, Windows',
         applicationCategory: 'MultimediaApplication',
+        alternateName: BRAND_ALIASES,
+        keywords: locale === 'en' ? HOME_KEYWORDS.en.join(', ') : HOME_KEYWORDS.vi.join(', '),
         inLanguage: locale === 'en' ? 'en-US' : 'vi-VN',
-        offers: {
-          '@type': 'Offer',
-          price: String(lowestPrice),
-          priceCurrency: 'VND',
-        },
+        offers: [
+          {
+            '@type': 'Offer',
+            name: locale === 'en' ? 'Free plan' : 'Gói miễn phí',
+            price: '0',
+            priceCurrency: 'VND',
+          },
+          {
+            '@type': 'Offer',
+            price: String(lowestPrice),
+            priceCurrency: 'VND',
+          },
+        ],
         description: copy.appDescription,
         publisher: { '@id': `${base}/#organization` },
       },

@@ -43,6 +43,15 @@ export default function Footer() {
               <li>
                 <Link href="/#faq" className={linkClass}>{t('footer.linkFaq')}</Link>
               </li>
+              <li>
+                <Link href="/free-ai-video" className={linkClass}>{t('footer.linkFreeVideo')}</Link>
+              </li>
+              <li>
+                <Link href="/tao-video-ai" className={linkClass}>{t('footer.linkTextVideo')}</Link>
+              </li>
+              <li>
+                <Link href="/image-to-video-ai" className={linkClass}>{t('footer.linkImageVideo')}</Link>
+              </li>
             </ul>
           </div>
 
