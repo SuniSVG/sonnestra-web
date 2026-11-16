@@ -13,7 +13,7 @@ export async function GET() {
       'GET /api/v1/jobs',
       'POST /api/v1/jobs',
       'GET /api/v1/jobs/{id}',
-      'GET /api/v1/jobs/{id}/download',
+      'GET /api/v1/jobs/{id}/download (thêm ?format=json để nhận link dạng JSON)',
       'POST /api/v1/jobs/{id}/cancel',
       'POST /api/v1/uploads/reference',
       'GET /api/v1/prompts',

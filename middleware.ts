@@ -1,7 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { publicOrigin } from '@/lib/http/origin';
-import { SUPABASE_AUTH_COOKIE } from '@/lib/supabase/config';
+import { hasAuthCookie } from '@/lib/auth/cookies';
 import { LOCALE_COOKIE, LOCALE_HEADER } from '@/lib/i18n/config';
 import { API_V1_CORS_HEADERS, isApiV1Path } from '@/lib/api-v1/cors';
 
@@ -101,38 +100,16 @@ export async function middleware(request: NextRequest) {
   const isProtected = PROTECTED_PREFIXES.some((p) => bare === p || bare.startsWith(`${p}/`));
   if (!isProtected) return passThrough();
 
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  // Thiếu cấu hình: không chặn ở đây, AuthGate phía client vẫn hiển thị yêu cầu đăng nhập
-  if (!url || !key) return passThrough();
-
-  let supabaseResponse = passThrough();
-
-  const supabase = createServerClient(url, key, {
-    cookieOptions: { name: SUPABASE_AUTH_COOKIE },
-    cookies: {
-      getAll: () => request.cookies.getAll(),
-      setAll: (cookiesToSet: Array<{ name: string; value: string; options?: CookieOptions }>) => {
-        cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
-        supabaseResponse = passThrough();
-        cookiesToSet.forEach(({ name, value, options }) =>
-          supabaseResponse.cookies.set(name, value, options)
-        );
-      },
-    },
-  });
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  // Chỉ kiểm tra có cookie phiên hay không, KHÔNG gọi Supabase ở đây.
+  // Trước đây mỗi lần chuyển trang vào khu vực riêng tư phải chờ một lượt getUser() qua mạng (0.3–1s).
+  // Trang vẫn được bảo vệ: API kiểm tra lại bằng requireServerUser, còn AuthGate kiểm tra phiên trong trình duyệt.
+  if (!hasAuthCookie(request.cookies.getAll().map((c) => c.name))) {
     const loginUrl = new URL('/auth/login', origin);
     loginUrl.searchParams.set('next', `${publicPath}${search}`);
     return NextResponse.redirect(loginUrl);
   }
 
-  return supabaseResponse;
+  return passThrough();
 }
 
 export const config = {

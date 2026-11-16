@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { MEDIA_LINK_TTL_SECONDS } from './api-v1/download';
 
 /**
  * WEB (Netlify) — chỉ KÝ link tới media server trên VPS.
@@ -11,7 +12,7 @@ import crypto from 'crypto';
  * Nginx ký theo $uri nên URI phải đúng từng đoạn đường dẫn trên đĩa.
  */
 
-const TTL_SECONDS = 600;
+const TTL_SECONDS = MEDIA_LINK_TTL_SECONDS;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const FILE_RE = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,120}\.(mp4|png|jpg|webp)$/;

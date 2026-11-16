@@ -17,6 +17,8 @@ import { runApiKeyTests } from '../tests/api-v1-keys.test.ts';
 import { runApiCorsTests } from '../tests/api-v1-cors.test.ts';
 import { runApiJobsTests } from '../tests/api-v1-jobs.test.ts';
 import { runApiReferenceTests } from '../tests/api-v1-reference.test.ts';
+import { runApiDownloadTests } from '../tests/api-v1-download.test.ts';
+import { runAuthCookieTests } from '../tests/auth-cookie.test.ts';
 import { runStorageTests } from '../tests/storage.test.ts';
 
 async function main() {
@@ -48,6 +50,8 @@ async function main() {
     await runApiCorsTests();
     runApiJobsTests();
     runApiReferenceTests();
+    runApiDownloadTests();
+    runAuthCookieTests();
     runStorageTests();
 
     console.log('========================================');
