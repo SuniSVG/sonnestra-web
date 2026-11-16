@@ -15,7 +15,6 @@ const PRIVATE_PATHS = [
   '/prompt',
   '/script',
   '/auth/',
-  '/ugc',
   '/_sb/',
 ];
 
