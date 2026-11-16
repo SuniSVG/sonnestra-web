@@ -1,7 +1,7 @@
 import type { NextRequest, NextResponse } from 'next/server';
 import { checkRateLimit } from '../rate-limit';
 import { getSupabaseAdmin } from '../supabase/server';
-import { hashApiKey, readBearerKey } from './key-format';
+import { API_KEY_LENGTH, hashApiKey, readApiKey } from './key-format';
 import { apiError } from './respond';
 
 export interface ApiKeyContext {
@@ -14,22 +14,33 @@ export const API_RATE_LIMIT = 60;
 export const API_RATE_WINDOW_MS = 60 * 1000;
 
 /**
- * Xác thực yêu cầu của API riêng bằng API key (Bearer snk_...).
+ * Xác thực yêu cầu của API riêng bằng API key (Authorization: Bearer snk_... hoặc X-API-Key).
  * Không đọc cookie phiên, nên client ngoài trình duyệt dùng được.
  */
 export async function requireApiKey(
   req: NextRequest
 ): Promise<{ ctx: ApiKeyContext } | { response: NextResponse }> {
-  const key = readBearerKey(req.headers.get('authorization'));
-  if (!key) {
+  const read = readApiKey(req.headers);
+  if (!read.ok) {
+    const challenge = { 'WWW-Authenticate': 'Bearer realm="sonnestra"' };
     return {
-      response: apiError(
-        401,
-        'UNAUTHORIZED',
-        'Missing or invalid API key. Send the header: Authorization: Bearer snk_...'
-      ),
+      response:
+        read.reason === 'missing'
+          ? apiError(
+              401,
+              'UNAUTHORIZED',
+              'Missing API key. Send the header: Authorization: Bearer snk_... (or X-API-Key: snk_...).',
+              challenge
+            )
+          : apiError(
+              401,
+              'UNAUTHORIZED',
+              `The API key is malformed: it must start with snk_ and be ${API_KEY_LENGTH} characters long (received ${read.length}). Check for a truncated paste or extra characters.`,
+              challenge
+            ),
     };
   }
+  const key = read.key;
 
   const { data, error } = await getSupabaseAdmin()
     .from('api_keys')

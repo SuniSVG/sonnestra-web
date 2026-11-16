@@ -79,5 +79,14 @@ export function runValidationTests() {
   check(!zeroDeltaAdjust.success, 'Delta of 0 should fail');
   console.log('✓ adjustCreditsSchema passed');
 
+  // imageSize: chỉ nhận 'hd' (ảnh trung gian của flow desktop), bỏ trống thì giữ mặc định của VPS
+  const hdImage = createJobSchema.safeParse({ kind: 'image', prompt: 'a woman in a cafe, soft light', imageSize: 'hd' });
+  check(hdImage.success && hdImage.data.imageSize === 'hd', 'imageSize hd should be accepted');
+  const noSizeImage = createJobSchema.safeParse({ kind: 'image', prompt: 'a woman in a cafe, soft light' });
+  check(noSizeImage.success && noSizeImage.data.imageSize === undefined, 'imageSize defaults to undefined');
+  const badSizeImage = createJobSchema.safeParse({ kind: 'image', prompt: 'a woman in a cafe, soft light', imageSize: '8k' });
+  check(!badSizeImage.success, 'imageSize other than hd should fail');
+  console.log('✓ imageSize passed');
+
   console.log('All Zod Validation tests passed!\n');
 }

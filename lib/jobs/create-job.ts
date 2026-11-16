@@ -48,7 +48,7 @@ export async function createJobForUser(userId: string, body: unknown): Promise<C
     return fail(400, 'INVALID_INPUT', issue);
   }
 
-  const { kind, prompt, duration, aspectRatio, resolution, style, pipeline, referenceImages, service, voiceover, promptOptions, imageService, scriptOptions, lookbook } = parseResult.data;
+  const { kind, prompt, duration, aspectRatio, resolution, style, pipeline, referenceImages, service, voiceover, promptOptions, imageService, imageSize, scriptOptions, lookbook } = parseResult.data;
 
 
   if (lookbook && kind !== 'image') {
@@ -128,7 +128,7 @@ export async function createJobForUser(userId: string, body: unknown): Promise<C
           : kind === 'prompt'
             ? { duration: '5s', aspectRatio, resolution: '720p', style, pipeline: 'text_to_video', referenceImages: [], promptOptions: promptOptions ?? { target: 'video', lang: 'en' } }
             : kind === 'image'
-              ? { duration: '5s', aspectRatio, resolution: '720p', style, pipeline: 'text_to_video', referenceImages, imageService }
+              ? { duration: '5s', aspectRatio, resolution: '720p', style, pipeline: 'text_to_video', referenceImages, imageService, ...(imageSize ? { imageSize } : {}) }
               : {
                   duration,
                   aspectRatio,

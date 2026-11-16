@@ -57,6 +57,8 @@ export interface JobOptions {
   service?: 'pika' | 'wan' | 'ltx';
   scriptOptions?: { parts: number; aspect: '9:16' | '16:9' | '1:1'; lang: 'vi' | 'en'; secondsPerPart: number };
   imageService?: 'flux' | 'qwen';
+  /** 'hd': ảnh FLUX ~1 megapixel thay vì 4K (ảnh trung gian). */
+  imageSize?: 'hd';
   promptOptions?: {
     target: 'video' | 'image' | 'general';
     seconds?: number;

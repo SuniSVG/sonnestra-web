@@ -3,6 +3,7 @@ import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { publicOrigin } from '@/lib/http/origin';
 import { SUPABASE_AUTH_COOKIE } from '@/lib/supabase/config';
 import { LOCALE_COOKIE, LOCALE_HEADER } from '@/lib/i18n/config';
+import { API_V1_CORS_HEADERS, isApiV1Path } from '@/lib/api-v1/cors';
 
 /**
  * Chặn các trang cần đăng nhập ngay ở tầng máy chủ.
@@ -35,6 +36,15 @@ const LOCALE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 export async function middleware(request: NextRequest) {
   const { search } = request.nextUrl;
   const rawPath = request.nextUrl.pathname;
+
+  // API riêng (/api/v1): chỉ xác thực bằng API key, không dính ngôn ngữ, cookie hay chuyển hướng đăng nhập.
+  // Trả lời preflight OPTIONS và gắn CORS để app web khác gọi được từ trình duyệt.
+  if (isApiV1Path(rawPath)) {
+    if (request.method === 'OPTIONS') return new NextResponse(null, { status: 204, headers: API_V1_CORS_HEADERS });
+    const res = NextResponse.next();
+    for (const [k, v] of Object.entries(API_V1_CORS_HEADERS)) res.headers.set(k, v);
+    return res;
+  }
   const prefix = rawPath.match(LOCALE_PREFIX_RE)?.[1] as 'en' | 'vi' | undefined;
   const bare = prefix ? rawPath.slice(prefix.length + 1) || '/' : rawPath;
   const origin = publicOrigin(request);

@@ -55,6 +55,8 @@ export const lookbookSchema = z.object({
 export const createJobSchema = z.object({
   kind: z.enum(['video', 'image', 'prompt', 'script']).default('video'),
   imageService: z.enum(['flux', 'qwen']).default('flux'),
+  /** 'hd': FLUX vẽ ~1 megapixel (ảnh trung gian của flow desktop). Bỏ trống = mặc định của VPS (thường 4K). */
+  imageSize: z.enum(['hd']).optional(),
   scriptOptions: z
     .object({
       parts: z.number().int().min(1).max(8).default(3),
