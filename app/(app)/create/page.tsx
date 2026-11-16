@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef, Suspense } from 'react';
+import { referenceMimeOf } from '@/lib/upload/reference-mime';
 import { useSearchParams } from 'next/navigation';
 import Link from '@/components/i18n/LocalizedLink';
 import Navbar from '@/components/Navbar';
@@ -171,8 +172,10 @@ function CreateVideoContent() {
   };
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files || files.length === 0) return;
+    // Chép danh sách trước khi reset ô chọn, để chọn lại đúng tệp đó vẫn kích hoạt onChange
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = '';
+    if (files.length === 0) return;
 
     if (referenceImages.length + files.length > 3) {
       setErrorMsg(v('Bạn chỉ có thể tải lên tối đa 3 ảnh tham chiếu.', 'You can upload up to 3 reference images.'));
@@ -187,7 +190,7 @@ function CreateVideoContent() {
         setErrorMsg(v(`Tệp "${file.name}" vượt quá kích thước 10MB.`, `"${file.name}" is larger than 10MB.`));
         return;
       }
-      if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      if (!referenceMimeOf(file)) {
         setErrorMsg(v(`Tệp "${file.name}" không đúng định dạng JPG/PNG/WebP.`, `"${file.name}" is not a JPG, PNG or WebP file.`));
         return;
       }
@@ -219,7 +222,7 @@ function CreateVideoContent() {
       prep = await fetch('/api/uploads/reference', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ files: files.map((f) => ({ mime: f.type, size: f.size })) }),
+        body: JSON.stringify({ files: files.map((f) => ({ mime: referenceMimeOf(f) ?? f.type, size: f.size })) }),
       });
     } catch {
       throw new Error(v('Không kết nối được máy chủ để tải ảnh lên.', 'Could not reach the server to upload images.'));
@@ -233,7 +236,7 @@ function CreateVideoContent() {
       const { path, token } = prepData.uploads[i];
       const { error } = await supabase.storage
         .from('reference-images')
-        .uploadToSignedUrl(path, token, files[i], { contentType: files[i].type });
+        .uploadToSignedUrl(path, token, files[i], { contentType: referenceMimeOf(files[i]) ?? files[i].type });
       if (error) throw new Error(v(`Tải ảnh "${files[i].name}" thất bại: ${error.message}`, `Failed to upload "${files[i].name}": ${error.message}`));
       paths.push(path);
     }

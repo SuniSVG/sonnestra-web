@@ -9,6 +9,7 @@ import { useLocale } from '@/components/i18n/LocaleProvider';
 import { imageCreditCost } from '@/config/pricing';
 import type { VideoJob } from '@/lib/types';
 import { createSupabaseStorageClient } from '@/lib/supabase/browser';
+import { referenceMimeOf } from '@/lib/upload/reference-mime';
 
 const MAX_REFERENCES = 3;
 const MAX_REFERENCE_BYTES = 10 * 1024 * 1024;
@@ -127,9 +128,10 @@ function ImageGenerator() {
   }, []);
 
   const handleReferenceUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files || files.length === 0) return;
+    // Chép danh sách trước khi reset ô chọn, để chọn lại đúng tệp đó vẫn kích hoạt onChange
+    const files = Array.from(e.target.files ?? []);
     e.target.value = '';
+    if (files.length === 0) return;
     if (referenceFiles.length + files.length > MAX_REFERENCES) {
       setErrorMsg(
         v(
@@ -146,7 +148,7 @@ function ImageGenerator() {
         setErrorMsg(v(`Tệp "${file.name}" vượt quá kích thước 10MB.`, `File "${file.name}" is larger than 10MB.`));
         return;
       }
-      if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      if (!referenceMimeOf(file)) {
         setErrorMsg(
           v(`Tệp "${file.name}" không đúng định dạng JPG/PNG/WebP.`, `File "${file.name}" is not a JPG, PNG or WebP image.`)
         );
@@ -177,7 +179,7 @@ function ImageGenerator() {
       prep = await fetch('/api/uploads/reference', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ files: files.map((f) => ({ mime: f.type, size: f.size })) }),
+        body: JSON.stringify({ files: files.map((f) => ({ mime: referenceMimeOf(f) ?? f.type, size: f.size })) }),
       });
     } catch {
       throw new Error(v('Không kết nối được máy chủ để tải ảnh lên.', 'Could not reach the server to upload images.'));
@@ -194,7 +196,7 @@ function ImageGenerator() {
       const { path, token } = prepData.uploads[i];
       const { error } = await supabase.storage
         .from('reference-images')
-        .uploadToSignedUrl(path, token, files[i], { contentType: files[i].type });
+        .uploadToSignedUrl(path, token, files[i], { contentType: referenceMimeOf(files[i]) ?? files[i].type });
       if (error)
         throw new Error(
           v(

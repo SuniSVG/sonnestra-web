@@ -111,7 +111,7 @@ export const KEYWORD_PAGES: KeywordPage[] = [
           title: 'Nâng cấp khi bạn cần nhiều hơn',
           body: [
             'Video ngắn 5 giây độ phân giải 720p tiêu tốn 10 credit.',
-            'Gói Dùng Thử có 30 credit với giá 15.000đ, mỗi tài khoản mua một lần, đủ làm 3 video 5 giây.',
+            'Gói Dùng Thử có 30 credit với giá 10.000đ, mỗi tài khoản mua một lần, đủ làm 3 video 5 giây.',
             'Hỗ trợ tỷ lệ 9:16 cho TikTok, Reels và Shorts, cùng 16:9 và 1:1. Credit bị trừ do lỗi hệ thống sẽ được hoàn tự động.',
           ],
         },
@@ -137,7 +137,7 @@ export const KEYWORD_PAGES: KeywordPage[] = [
           title: 'Upgrade when you need more',
           body: [
             'A 5-second video in 720p costs 10 credits.',
-            'The Trial pack gives 30 credits for 15,000 VND, one purchase per account, enough for 3 five-second videos.',
+            'The Trial pack gives 30 credits for 10,000 VND, one purchase per account, enough for 3 five-second videos.',
             'Aspect ratios 9:16 for TikTok, Reels and Shorts, plus 16:9 and 1:1. Credits lost to system errors are refunded automatically.',
           ],
         },
@@ -191,8 +191,8 @@ export const KEYWORD_PAGES: KeywordPage[] = [
       en: 'AI Video Generator: Text to Video & Image to Video | SONNESTRA',
     },
     description: {
-      vi: 'Phần mềm tạo video AI từ văn bản hoặc ảnh tham chiếu. Chọn thời lượng, tỷ lệ 9:16, 16:9 hoặc 1:1. Trả tiền theo credit, có gói dùng thử 15.000đ.',
-      en: 'AI video generator that turns text or reference images into videos. Choose duration and 9:16, 16:9 or 1:1 aspect ratio. Pay per credit, with a 15,000 VND trial pack.',
+      vi: 'Phần mềm tạo video AI từ văn bản hoặc ảnh tham chiếu. Chọn thời lượng, tỷ lệ 9:16, 16:9 hoặc 1:1. Trả tiền theo credit, có gói dùng thử 10.000đ.',
+      en: 'AI video generator that turns text or reference images into videos. Choose duration and 9:16, 16:9 or 1:1 aspect ratio. Pay per credit, with a 10,000 VND trial pack.',
     },
     keywords: {
       vi: ['tạo video ai', 'phần mềm tạo video ai', 'tạo video bằng ai', 'text to video', 'video ai từ văn bản', 'ai video generator việt nam'],

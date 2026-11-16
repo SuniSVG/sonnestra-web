@@ -8,3 +8,9 @@
 
 ## v41
 - `POST /api/v1/jobs` và `/api/jobs` nhận `imageSize: 'hd'` cho job ảnh (lưu vào `options`, VPS v23 đọc). Dùng cho flow Truyện 60s trên desktop; web UI không đổi. Bỏ trống thì giữ mặc định của VPS.
+
+## v51: sửa tải ảnh tham chiếu
+- Thêm `lib/upload/reference-mime.ts`: nhận diện định dạng PNG/JPEG/WebP theo `file.type`, chấp nhận `image/jpg`, và đọc đuôi tệp khi trình duyệt để trống `file.type` (một số máy Windows với .webp). Server vẫn kiểm tra chữ ký file.
+- Trang `/create` và `/image`: dùng bộ nhận diện trên cho cả kiểm tra phía trình duyệt, body gửi tới `/api/uploads/reference` và `contentType` khi tải lên Storage.
+- Ô chọn ảnh chép danh sách tệp trước khi reset, để chọn lại đúng tệp vẫn kích hoạt tải lên.
+- Không cần đổi VPS hay migration.
