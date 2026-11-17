@@ -1,4 +1,4 @@
-import { billingResolution, videoCreditCost, providerLabel, hasFixedResolution, imageCreditCost, imageProviderLabel, lookbookGraphCreditCost } from '../config/pricing.ts';
+import { CREDIT_PACKS, TOKENS_PER_5S_VIDEO, VND_PER_TOKEN, billingResolution, videoCreditCost, providerLabel, hasFixedResolution, imageCreditCost, imageProviderLabel, lookbookGraphCreditCost } from '../config/pricing.ts';
 
 export function runPricingTests() {
   console.log('\n--- 4. Testing Service-aware Pricing ---');
@@ -36,4 +36,14 @@ export function runPricingTests() {
   if (lookbookGraphCreditCost(4) !== 4) throw new Error('Lookbook 4 ảnh phải là 4 token');
   if (imageProviderLabel() !== 'flux-3-klein') throw new Error('Nhãn provider ảnh không đúng');
   console.log('✓ Ảnh: giá và nhãn provider');
+
+  // Giá bán: 1 token = 200đ nên video 5s 720p (10 token) = 2.000đ
+  if (TOKENS_PER_5S_VIDEO * VND_PER_TOKEN !== 2000) throw new Error('Video 5s phải là 2.000đ');
+  if (videoCreditCost('wan', '5s', '720p') !== TOKENS_PER_5S_VIDEO) throw new Error('Video 5s phải là 10 token');
+  for (const pack of CREDIT_PACKS) {
+    if (pack.priceVnd !== pack.credits * VND_PER_TOKEN) {
+      throw new Error(`Gói ${pack.id}: ${pack.priceVnd}đ không khớp ${pack.credits} token × ${VND_PER_TOKEN}đ`);
+    }
+  }
+  console.log('✓ Giá gói khớp tỉ giá 200đ/token, video 5s = 2.000đ');
 }

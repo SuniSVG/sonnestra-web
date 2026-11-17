@@ -13,7 +13,7 @@ export async function runSepayWebhookTests() {
   console.log('\n--- 3. Testing SePay Webhook Handler Scenarios ---');
 
   const testUserId = `usr_webhook_test_${Date.now()}`;
-  const order = await createOrder(testUserId, 'member_starter'); // 105.000 VND, 80 token chính
+  const order = await createOrder(testUserId, 'member_starter'); // 16.000 VND, 80 token chính
   const initialBalance = await getUserCreditBalance(testUserId);
 
   console.log(`Created test order ${order.code} for ${order.amount_vnd} VND`);
