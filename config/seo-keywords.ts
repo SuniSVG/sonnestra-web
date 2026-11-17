@@ -15,7 +15,7 @@ export const BRAND_ALIASES: string[] = [
   'Sonesta',
   'Sonnestr',
   'Sonnetra',
-  'sonnestra.vn',
+  'sonnestra.io.vn',
 ];
 
 /** Từ khóa cho trang chủ. */

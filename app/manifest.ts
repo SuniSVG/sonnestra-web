@@ -10,6 +10,9 @@ export default function manifest(): MetadataRoute.Manifest {
     display: 'standalone',
     background_color: '#0B1220',
     theme_color: '#0B1220',
-    icons: [{ src: '/icon.png', sizes: 'any', type: 'image/png' }],
+    icons: [
+      { src: '/icon.png', sizes: '192x192', type: 'image/png' },
+      { src: '/brand/logo-square.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+    ],
   };
 }

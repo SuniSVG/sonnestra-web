@@ -46,8 +46,10 @@ export async function generateMetadata(): Promise<Metadata> {
     authors: [{ name: BRAND.companyName }],
     icons: {
       icon: [
-        { url: '/favicon.ico', sizes: 'any' },
-        { url: '/icon.png', type: 'image/png', sizes: '512x512' },
+        { url: '/favicon.ico', sizes: '48x48' },
+        { url: '/icon.png', type: 'image/png', sizes: '192x192' },
+        { url: '/brand/favicon-96.png', type: 'image/png', sizes: '96x96' },
+        { url: '/brand/favicon-144.png', type: 'image/png', sizes: '144x144' },
       ],
       apple: [{ url: '/apple-icon.png', sizes: '180x180', type: 'image/png' }],
     },
@@ -92,7 +94,8 @@ export default async function RootLayout({
         legalName: BRAND.companyName,
         alternateName: BRAND_ALIASES,
         url: base,
-        logo: { '@type': 'ImageObject', url: `${base}/icon.png`, width: 512, height: 512 },
+        logo: { '@type': 'ImageObject', url: `${base}/brand/logo-square.png`, width: 512, height: 512 },
+        image: `${base}/brand/logo-square.png`,
         email: BRAND.supportEmail,
         address: {
           '@type': 'PostalAddress',
