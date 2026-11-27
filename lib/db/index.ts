@@ -138,13 +138,22 @@ export async function getUserConcurrentLimit(userId: string): Promise<number> {
 /**
  * Đếm số lượng tác vụ đang ở trạng thái queued hoặc running của người dùng
  */
+/**
+ * Job queued/running quá lâu được coi là bị treo (worker chết, job lỗi không cập nhật trạng thái).
+ * Các job này không được tính vào giới hạn đồng thời, nếu không một job treo từ nhiều tháng trước
+ * sẽ khóa người dùng vĩnh viễn với lỗi 429.
+ */
+export const STALE_JOB_MAX_AGE_MS = 3 * 60 * 60 * 1000;
+
 export async function getUserActiveJobsCount(userId: string): Promise<number> {
   const supabase = getSupabaseAdmin();
+  const since = new Date(Date.now() - STALE_JOB_MAX_AGE_MS).toISOString();
   const { count } = await supabase
     .from('jobs')
     .select('id', { count: 'exact', head: true })
     .eq('user_id', userId)
-    .in('status', ['queued', 'running']);
+    .in('status', ['queued', 'running'])
+    .gte('created_at', since);
 
   return count || 0;
 }
@@ -353,6 +362,12 @@ export async function debitAndCreateJob(
   kind: 'video' | 'image' | 'prompt' | 'script' = 'video'
 ): Promise<{ job: VideoJob; newBalance: number }> {
   const supabase = getSupabaseAdmin();
+
+  // Chặn tạo job miễn phí từ luồng web/API. Chỉ job cá nhân (desktop, ghi trực tiếp vào DB)
+  // mới được cost 0, và luồng này không bao giờ đi qua đây.
+  if (provider === 'personal' || !(creditCost > 0)) {
+    throw new Error('INVALID_INPUT: Số credit của tác vụ phải lớn hơn 0.');
+  }
 
   // Kiểm tra giới hạn tác vụ chạy đồng thời
   const [maxConcurrent, activeCount] = await Promise.all([
