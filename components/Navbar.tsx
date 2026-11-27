@@ -11,6 +11,7 @@ import AuthMenu from '@/components/AuthMenu';
 import { LocaleSwitch, useT } from '@/components/i18n/LocaleProvider';
 import type { MessageKey } from '@/lib/i18n/messages';
 import ChodevBadge from '@/components/ChodevBadge';
+import SpeedTestBadge from '@/components/SpeedTestBadge';
 import { useSession } from '@/hooks/use-session';
 import { CREDITS_EVENT } from '@/lib/credits-events';
 import TokenMeter from '@/components/tokens/TokenMeter';
@@ -153,9 +154,9 @@ export default function Navbar({ currentCredits }: NavbarProps = {}) {
       <div className="max-w-[1600px] mx-auto px-4 sm:px-6 xl:px-8 h-16 flex items-center justify-between gap-4">
         <Link href="/" aria-label={`${BRAND.name} - Trang chủ`} className="flex items-center shrink-0 rounded-lg p-1 focus-visible:ring-2 focus-visible:ring-[#FF9F1C] hover:opacity-90 transition-opacity">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/logo-full.png" alt="" className="hidden sm:block h-8 w-auto" />
+          <img src="/brand/logo-full.png" alt="" width={640} height={101} className="hidden sm:block h-8 w-auto" />
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/logo-mark.png" alt="" className="sm:hidden h-9 w-auto" />
+          <img src="/brand/logo-mark.png" alt="" width={161} height={128} className="sm:hidden h-9 w-auto" />
         </Link>
 
         <nav className="hidden xl:flex items-center gap-0.5 2xl:gap-1 text-[13px] font-medium whitespace-nowrap min-w-0">
@@ -181,7 +182,10 @@ export default function Navbar({ currentCredits }: NavbarProps = {}) {
         {/* Chưa đăng nhập: huy hiệu Chợ Dev nằm giữa menu và nút đăng nhập */}
         {!loading && !user && (
           <div className="hidden 2xl:flex flex-1 justify-center min-w-0">
-            <ChodevBadge />
+            <div className="flex items-center gap-2">
+              <ChodevBadge />
+              <SpeedTestBadge />
+            </div>
           </div>
         )}
 

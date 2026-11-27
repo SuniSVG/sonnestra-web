@@ -170,7 +170,7 @@ export default function LoginPage() {
         <div className="animate-fade-up w-full max-w-md rounded-3xl border border-white/10 bg-[#0B1220]/55 backdrop-blur-2xl shadow-[0_30px_80px_-20px_rgba(0,0,0,0.8)] p-6 sm:p-8">
           <div className="text-center space-y-3 mb-7">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/brand/logo-mark.png" alt="" aria-hidden className="h-12 w-auto mx-auto" />
+            <img src="/brand/logo-mark.png" alt="" width={161} height={128} aria-hidden className="h-12 w-auto mx-auto" />
             <h1 className="text-2xl font-bold">
               {isRegister
                 ? v(`Tạo tài khoản ${BRAND.name}`, `Create your ${BRAND.name} account`)

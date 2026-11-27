@@ -18,7 +18,7 @@ export default function Footer() {
           <div className="space-y-4 md:col-span-1">
             <Link href="/" aria-label={t('footer.homeLabel', { name: BRAND.name })} className="inline-block">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/brand/logo-full.png" alt={BRAND.name} className="h-10 w-auto" />
+              <img src="/brand/logo-full.png" alt={BRAND.name} width={640} height={101} loading="lazy" className="h-10 w-auto" />
             </Link>
             <p className="text-xs leading-relaxed text-[#94A3B8]">{t('footer.tagline', { tagline: BRAND.tagline })}</p>
             <div className="flex items-center gap-2 text-xs text-[#34D399]">
