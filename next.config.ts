@@ -1,16 +1,4 @@
 import type {NextConfig} from 'next';
-import {buildCsp} from './lib/security/csp';
-
-/** Chính sách CSP đang được ÁP DỤNG (không còn Report-Only). Xem lib/security/csp.ts. */
-const CSP = buildCsp({
-  isDev: process.env.NODE_ENV !== 'production',
-  extraUrls: [
-    process.env.NEXT_PUBLIC_SUPABASE_URL,
-    process.env.NEXT_PUBLIC_VIENEU_MODEL_BASE,
-    process.env.NEXT_PUBLIC_VIENEU_CODEC_BASE,
-    process.env.NEXT_PUBLIC_VIENEU_G2P_BASE,
-  ],
-});
 
 /** Đường dẫn không bao giờ được lập chỉ mục (bản /en là rewrite của middleware nên khớp theo URL gốc). */
 const NOINDEX_PATHS = [
@@ -74,12 +62,8 @@ const nextConfig: NextConfig = {
             key: 'X-Frame-Options',
             value: 'DENY',
           },
-          {
-            // Đã chuyển từ Report-Only sang áp dụng thật. Nếu một tính năng bị chặn, mở console,
-            // tìm dòng "Refused to ..." rồi thêm đúng origin đó vào lib/security/csp.ts.
-            key: 'Content-Security-Policy',
-            value: CSP,
-          },
+          // Content-Security-Policy KHÔNG đặt ở đây: nó cần nonce riêng cho từng yêu cầu nên do middleware.ts gắn
+          // (xem lib/security/csp.ts). Nếu thêm lại một CSP tĩnh ở đây, hai chính sách sẽ cùng áp dụng và chặn nhau.
           {
             // Tách cửa sổ khỏi trang khác origin đã mở nó (chống rò rỉ qua window.opener).
             // allow-popups vẫn cho popup do trang này mở (đăng nhập, GTM preview) hoạt động.

@@ -5,6 +5,7 @@ import { GoogleTagManager } from '@next/third-parties/google';
 import CookieConsent from '@/components/CookieConsent';
 import { SiteAnalytics } from '@/components/SiteAnalytics';
 import { LocaleProvider } from '@/components/i18n/LocaleProvider';
+import { headers } from 'next/headers';
 import { getLocale } from '@/lib/i18n/server';
 import './globals.css';
 
@@ -80,6 +81,8 @@ export default async function RootLayout({
   children: React.ReactNode;
 }) {
   const locale = await getLocale();
+  // Nonce CSP do middleware sinh cho từng yêu cầu; script inline không mang nonce này sẽ bị trình duyệt chặn.
+  const nonce = (await headers()).get('x-nonce') ?? undefined;
 
   const copy = locale === 'en' ? SITE_COPY.en : SITE_COPY.vi;
   const base = env.APP_URL.replace(/\/$/, '');
@@ -147,7 +150,7 @@ export default async function RootLayout({
       <head>
         <meta name="google" content="notranslate" />
         {/* Khởi tạo dataLayer trước khi GTM tải (mã từ Google Tag Manager) */}
-        <Script id="gtm-init" strategy="beforeInteractive">
+        <Script id="gtm-init" strategy="beforeInteractive" nonce={nonce}>
           {`window.dataLayer = window.dataLayer || [];
 function gtag(){dataLayer.push(arguments);}
 gtag('consent', 'default', { analytics_storage: 'denied', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied', wait_for_update: 500 });
@@ -156,7 +159,7 @@ gtag('js', new Date());`}
       </head>
       <body suppressHydrationWarning className="bg-[#0B1220] text-[#F8FAFC] antialiased">
         {/* Google Tag Manager GTM-THN2FC77: component chính thức, xử lý đúng script và noscript */}
-        <GoogleTagManager gtmId="GTM-THN2FC77" />
+        <GoogleTagManager gtmId="GTM-THN2FC77" nonce={nonce} />
         {/* JSON-LD dạng thẻ script thường để có sẵn trong HTML trả về; escape "<" để tránh phá cú pháp */}
         <script
           id="json-ld-schema"

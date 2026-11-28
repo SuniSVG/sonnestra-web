@@ -3,6 +3,7 @@ import { publicOrigin } from '@/lib/http/origin';
 import { hasAuthCookie } from '@/lib/auth/cookies';
 import { LOCALE_COOKIE, LOCALE_HEADER } from '@/lib/i18n/config';
 import { API_V1_CORS_HEADERS, isApiV1Path } from '@/lib/api-v1/cors';
+import { buildSiteCsp, generateNonce } from '@/lib/security/csp';
 
 /**
  * Chặn các trang cần đăng nhập ngay ở tầng máy chủ.
@@ -31,6 +32,9 @@ const PROTECTED_PREFIXES = [
 const LOCALE_PREFIX_RE = /^\/(en|vi)(?=\/|$)/;
 
 const LOCALE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
+
+/** Khu quản trị: giao diện (/admin) và API (/api/admin). */
+const ADMIN_PATH_RE = /^\/(?:api\/)?admin(?=\/|$)/;
 
 export async function middleware(request: NextRequest) {
   const { search } = request.nextUrl;
@@ -65,8 +69,33 @@ export async function middleware(request: NextRequest) {
   const isEn = prefix === 'en';
   const locale = isEn ? 'en' : 'vi';
   const publicPath = isEn ? (bare === '/' ? '/en' : `/en${bare}`) : bare;
+
+  // CSP theo từng yêu cầu: nonce mới mỗi lần, nên script inline không có nonce (XSS) sẽ không chạy được.
+  // Next.js tự đọc nonce từ header CSP của request và gắn vào script của framework.
+  // Dev giữ 'unsafe-inline' vì HMR cần.
+  const nonce = process.env.NODE_ENV === 'production' ? generateNonce() : undefined;
+  const csp = buildSiteCsp(nonce);
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set(LOCALE_HEADER, locale);
+  requestHeaders.set('Content-Security-Policy', csp);
+  if (nonce) requestHeaders.set('x-nonce', nonce);
+
+  // Khu quản trị không lộ ra với người chưa có phiên: không cookie đăng nhập và không Bearer token thì trả 404
+  // như một đường dẫn không tồn tại (không 401/403 để máy quét không "phát hiện" được trang admin).
+  // Quyền thật vẫn do requireServerAdmin và AdminLayout kiểm tra; đây chỉ là lớp ngoài cùng.
+  if (
+    ADMIN_PATH_RE.test(bare) &&
+    !request.headers.has('authorization') &&
+    !hasAuthCookie(request.cookies.getAll().map((c) => c.name))
+  ) {
+    const notFound = NextResponse.rewrite(new URL('/__not-found', origin), {
+      status: 404,
+      request: { headers: requestHeaders },
+    });
+    notFound.headers.set('Content-Security-Policy', csp);
+    notFound.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
+    return notFound;
+  }
 
   const passThrough = () => {
     let response: NextResponse;
@@ -85,6 +114,7 @@ export async function middleware(request: NextRequest) {
     }
     // Cùng một URL nhưng khác nội dung theo cookie ngôn ngữ thì không được dùng chung cache
     response.headers.append('Vary', 'Cookie');
+    response.headers.set('Content-Security-Policy', csp);
     return response;
   };
 
