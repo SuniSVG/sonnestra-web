@@ -75,7 +75,7 @@ Luồng: nhập email → Supabase gửi email → bấm link → `/auth/confirm
 ## Kiểm tra sau khi deploy
 1. Đăng nhập bằng email mới: nhận email, bấm link, vào được `/dashboard`.
 2. Gọi `/api/jobs` khi chưa đăng nhập phải trả 401.
-3. Tài khoản có `role = 'admin'` trong `profiles`, hoặc email nằm trong `ADMIN_EMAILS`, vào được `/admin`.
+3. Tài khoản có `role = 'admin'` trong `profiles`, hoặc email nằm trong `ADMIN_EMAILS`, vào được `/admin` (đăng nhập trước, rồi mở `/admin`). Người chưa đăng nhập và tài khoản thường nhận **404**, không phải trang đăng nhập.
 
 ## Lưu ý trước khi mở bán
 - Video mẫu của Google còn trong `config/gallery.ts`, `app/page.tsx`, `app/jobs/[id]/page.tsx`. Thay bằng video thật.
@@ -92,7 +92,7 @@ Bucket `reference-images` riêng tư, tối đa 10MB, chỉ PNG/JPEG/WebP. Ngư�
 - Không cần đổi gì trên VPS.
 
 ## v5.3: bảo mật và quyền riêng tư
-- `next.config.ts`: Content-Security-Policy đang ở chế độ **Report-Only**. Mở console trên các trang chính, xử lý cảnh báo nếu có, rồi đổi key `Content-Security-Policy-Report-Only` thành `Content-Security-Policy`. Script hiện cho phép `unsafe-inline` vì Next.js và mã GTM cần; có thể siết lại bằng nonce sau này.
+- Content-Security-Policy đã được **áp dụng thật** (không còn Report-Only), dựng ở `lib/security/csp.ts` và gắn trong `next.config.ts`. Origin của Supabase và các biến `NEXT_PUBLIC_VIENEU_*` được tự thêm vào `connect-src`. Nếu một tính năng bị chặn, mở console, tìm dòng `Refused to ...` rồi thêm đúng origin đó vào `lib/security/csp.ts` (nhớ cập nhật `tests/security-headers.test.ts` nếu cần). Script vẫn cho phép `unsafe-inline` vì Next.js và mã GTM cần; muốn siết thêm thì chuyển sang nonce (cần render động toàn site, nên làm riêng và test kỹ). Nếu thêm thẻ của bên thứ ba trong GTM (Google Ads, Meta Pixel...), phải thêm domain của chúng vào CSP.
 - HSTS, tắt header `X-Powered-By`.
 - Giới hạn tần suất: đặt đơn 5 lần/phút, cập nhật hồ sơ 20 lần/phút mỗi người dùng. Bộ đếm lưu trong bộ nhớ từng instance, nên chỉ là lớp bảo vệ cơ bản.
 - Banner cookie (`components/CookieConsent.tsx`) dùng Google Consent Mode v2. Mặc định từ chối cookie phân tích cho đến khi người dùng chấp nhận.
@@ -130,10 +130,10 @@ Bucket `reference-images` riêng tư, tối đa 10MB, chỉ PNG/JPEG/WebP. Ngư�
 - Biến tuỳ chọn (build lại khi đổi, vì là `NEXT_PUBLIC_*`):
   - `NEXT_PUBLIC_VIENEU_MODEL_BASE`: thư mục chứa `vieneu_prefill.onnx`, `vieneu_decode_step.onnx`, `vieneu_acoustic_cached.onnx`, `vieneu_backbone_shared.data`, `vieneu_v3_heads.npz`, `config.json`, `tokenizer.json`. Mặc định là Hugging Face `pnnbao-ump/VieNeu-TTS-v3-Turbo/resolve/main/onnx_update`.
   - `NEXT_PUBLIC_VIENEU_CODEC_BASE`: thư mục codec MOSS ONNX. Mặc định là `OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano-ONNX`.
-- CSP (đang ở chế độ Report-Only) đã mở `wasm-unsafe-eval`, cdn.jsdelivr.net và huggingface.co.
+- CSP đã mở `wasm-unsafe-eval`, `worker-src blob:`, cdn.jsdelivr.net và huggingface.co (kể cả `*.hf.co` cho file LFS).
 - Giới hạn cần biết:
   - Model nặng: mỗi lần mở tab phải tải backbone ONNX (dung lượng chưa đo, cần kiểm tra với bản đang dùng). Lần đầu chậm, các lần sau lấy từ Cache API. Bản int8 (`onnx_int8`) nhẹ hơn nếu cần.
-  - Không có COOP/COEP nên onnxruntime chạy một luồng. Tốc độ phụ thuộc máy.
+  - Chỉ có COOP (`same-origin-allow-popups`), không có COEP, nên chưa bật cross-origin isolation và onnxruntime vẫn chạy một luồng. Tốc độ phụ thuộc máy.
   - Chưa port: nhân bản giọng từ file mẫu (speaker encoder, denoiser), streaming, và kiểm tra babble (thử lại khi sinh hỏng). Với văn bản dài, mỗi đoạn được sinh riêng rồi ghép.
 - Giấy phép: model và giọng VieNeu-TTS theo CC BY-NC 4.0 của pnnbao-ump. Cần ghi nguồn khi dùng. Nếu sản phẩm thương mại, phải có quyền thương mại từ tác giả.
 - Test: `tests/vieneu.test.ts` (đối chiếu với Python bằng `tests/fixtures/vieneu-parity.json`, binding WASM với bộ nhớ giả, luồng engine với model giả).
@@ -163,3 +163,11 @@ Bucket `reference-images` riêng tư, tối đa 10MB, chỉ PNG/JPEG/WebP. Ngư�
 - Dữ liệu: `redeem_codes`, `redeem_code_uses` (ai nhận mã nào), `redeem_attempts` (nhật ký mọi lần thử, tự dọn sau 30 ngày), mọi hành động cũng ghi `audit_log`. Các bảng chỉ service role truy cập được.
 - Mã lưu dạng chuẩn hóa (chữ HOA + số); khi nhập, chữ thường, dấu gạch và khoảng trắng đều được bỏ qua. Quy tắc chuẩn hóa ở `lib/redeem/format.ts` PHẢI khớp hàm SQL `normalize_redeem_code`.
 - Test: `tests/redeem.test.ts` (logic thuần, chạy trong `npm test`) và `supabase/tests/026_redeem_codes_test.sql` (chạy trên Postgres có áp migration 001..026 và `000_local_auth_storage_stub.sql`).
+
+## v5.4: xử lý kết quả quét bảo mật bên ngoài
+- CSP chuyển từ Report-Only sang áp dụng thật; thêm `worker-src`, `manifest-src`, `upgrade-insecure-requests`; thêm header `Cross-Origin-Opener-Policy: same-origin-allow-popups`.
+- `/admin`: layout kiểm tra phía server, chỉ quản trị viên đã xác thực mới thấy giao diện, còn lại nhận 404. Các API `/api/admin/*` vẫn tự kiểm tra quyền như trước.
+- `robots.txt` không còn liệt kê `/admin`, `/api/`, `/auth/`, `/_sb/`. Việc chặn lập chỉ mục dùng header `X-Robots-Tag` (admin, api, _sb) và metadata `noindex` (auth, khu vực sau đăng nhập).
+- Test mới: `tests/security-headers.test.ts` (chạy trong `npm test`).
+- SPF, DMARC, DKIM, CAA, MTA-STS nằm ở DNS, không sửa được trong code: xem `docs/DNS-EMAIL-SECURITY.md`.
+- Cookie phiên `sn-auth` có cờ `Secure` khi chạy trên HTTPS (`authCookieOptions` trong `lib/supabase/config.ts`, dùng ở trình duyệt, server và `/auth/confirm`). Trên `http://localhost` cờ này tự tắt để vẫn đăng nhập được. Cookie vẫn không HttpOnly vì Supabase browser client cần đọc bằng JavaScript. Sau khi deploy, người dùng cũ sẽ được gắn Secure vào lần phiên được làm mới tiếp theo, không cần đăng nhập lại.

@@ -1,4 +1,25 @@
 import type {NextConfig} from 'next';
+import {buildCsp} from './lib/security/csp';
+
+/** Chính sách CSP đang được ÁP DỤNG (không còn Report-Only). Xem lib/security/csp.ts. */
+const CSP = buildCsp({
+  isDev: process.env.NODE_ENV !== 'production',
+  extraUrls: [
+    process.env.NEXT_PUBLIC_SUPABASE_URL,
+    process.env.NEXT_PUBLIC_VIENEU_MODEL_BASE,
+    process.env.NEXT_PUBLIC_VIENEU_CODEC_BASE,
+    process.env.NEXT_PUBLIC_VIENEU_G2P_BASE,
+  ],
+});
+
+/** Đường dẫn không bao giờ được lập chỉ mục (bản /en là rewrite của middleware nên khớp theo URL gốc). */
+const NOINDEX_PATHS = [
+  '/api/:path*',
+  '/en/api/:path*',
+  '/admin/:path*',
+  '/en/admin/:path*',
+  '/_sb/:path*',
+];
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
@@ -54,9 +75,17 @@ const nextConfig: NextConfig = {
             value: 'DENY',
           },
           {
-            // Chạy ở chế độ báo cáo trước. Khi không còn cảnh báo trong console, đổi key thành Content-Security-Policy
-            key: 'Content-Security-Policy-Report-Only',
-            value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://www.googletagmanager.com https://cdn.jsdelivr.net; connect-src 'self' https://chodev.pro https://*.hf.space https://huggingface.co https://*.hf.co https://cdn.jsdelivr.net wss://*.hf.space https://*.supabase.co wss://*.supabase.co https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; img-src 'self' data: blob: https:; media-src 'self' blob: https:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; frame-src https://chodev.pro; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'",
+            // Đã chuyển từ Report-Only sang áp dụng thật. Nếu một tính năng bị chặn, mở console,
+            // tìm dòng "Refused to ..." rồi thêm đúng origin đó vào lib/security/csp.ts.
+            key: 'Content-Security-Policy',
+            value: CSP,
+          },
+          {
+            // Tách cửa sổ khỏi trang khác origin đã mở nó (chống rò rỉ qua window.opener).
+            // allow-popups vẫn cho popup do trang này mở (đăng nhập, GTM preview) hoạt động.
+            // Không kèm COEP nên không bật cross-origin isolation, onnxruntime vẫn chạy như cũ.
+            key: 'Cross-Origin-Opener-Policy',
+            value: 'same-origin-allow-popups',
           },
           {
             key: 'Referrer-Policy',
@@ -78,6 +107,12 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      // Thay cho việc liệt kê đường dẫn nhạy cảm trong robots.txt (file đó ai cũng đọc được).
+      // Header này không lộ gì thêm và vẫn ngăn công cụ tìm kiếm lập chỉ mục.
+      ...NOINDEX_PATHS.map((source) => ({
+        source,
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' }],
+      })),
     ];
   },
   webpack: (config, {dev}) => {

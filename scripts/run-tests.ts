@@ -22,6 +22,7 @@ import { runAuthCookieTests } from '../tests/auth-cookie.test.ts';
 import { runSeoKeywordTests } from '../tests/seo-keywords.test.ts';
 import { runStorageTests } from '../tests/storage.test.ts';
 import { runRedeemTests } from '../tests/redeem.test.ts';
+import { runSecurityHeaderTests } from '../tests/security-headers.test.ts';
 
 async function main() {
   console.log('========================================');
@@ -57,6 +58,7 @@ async function main() {
     runSeoKeywordTests();
     runStorageTests();
     runRedeemTests();
+    await runSecurityHeaderTests();
 
     console.log('========================================');
     console.log('✅ ALL TEST SUITES PASSED SUCCESSFULLY');
