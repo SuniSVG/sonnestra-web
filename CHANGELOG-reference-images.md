@@ -28,3 +28,37 @@
 - Pipeline Image to Video không còn khóa chế độ Pika ở Khung đầu. Người dùng chọn Text / Khung đầu / Tham chiếu tự do như các pipeline khác.
 - Ảnh đầu tiên tải lên ở Image to Video mặc định là Khung đầu; từ ảnh thứ hai hoặc ở pipeline khác thì mặc định là Tham chiếu.
 - Dòng mô tả dưới ô ảnh đổi theo chế độ đang chọn (Khung đầu, Tham chiếu Pika, hoặc FLUX dựng khung đầu).
+
+## v63: sửa React #418 (hydration) trên trang /create
+- `hooks/use-session.ts`: lần render đầu luôn là trạng thái "đang kiểm tra" giống server. Trước đây nếu lấy phiên đã có sẵn ngay lúc khởi tạo, một phần Suspense được hydrate muộn sẽ lệch HTML server, làm React bỏ qua việc gắn sự kiện và nút không bấm được.
+- Lỗi này có từ v60 (khi thêm chặn theo phiên), không phải do chế độ Pika/FLUX.
+- Đã kiểm tra trên Chromium với phiên đăng nhập giả: không còn lỗi hydration, các chế độ Khung đầu / Tham chiếu chuyển đúng.
+- Lỗi CSP từ `email-decode.min.js` (Cloudflare) và `/.netlify/scripts/hud` (Netlify) không sửa được trong code: cần tắt Email Address Obfuscation trên Cloudflare và tắt HUD/Drawer trên Netlify.
+
+## v64: nút gửi bị kẹt và polling quá dày
+- `/api/uploads/reference` cho tối đa 9 ảnh mỗi lần (trước là 3, nên Pika Reference 4-9 ảnh bị từ chối).
+- Trang `/create`: có timeout cho việc tải ảnh (30s cho cấp URL, 120s mỗi ảnh) và gửi tác vụ (60s). Hết giờ thì hiện thông báo và nút được mở lại thay vì treo mãi. Thông báo nhắc kiểm tra danh sách tác vụ trước khi gửi lại, vì tác vụ có thể đã được tạo trên server.
+- Polling `jobs` không chạy khi tab ẩn, và tải lại ngay khi quay lại tab.
+- Chỉ báo số dư cho navbar khi số dư thực sự đổi, nên không còn kéo theo lượt `/api/tokens` mỗi 5 giây.
+- Nếu nút vẫn kẹt sau bản này, nguyên nhân nằm ở phía mạng hoặc Supabase Storage (request tải ảnh chưa hoàn tất); cần xem trạng thái của request tải ảnh trong tab Network.
+
+## v65: giảm polling lặp lại
+- Trang chi tiết job `/jobs/[id]`: trước đây gọi API mỗi 6 giây mãi mãi, kể cả khi job đã xong. Giờ dừng hẳn khi job ở trạng thái kết thúc (done, failed, cancelled, refunded), và không gọi khi tab ẩn.
+- Dashboard: làm mới 8 giây khi có job đang chạy, còn lại 60 giây. Không làm mới khi tab ẩn; quay lại tab thì làm mới ngay.
+- Trang tạo video `/create`: 5 giây khi có job chờ hoặc đang chạy, 30 giây khi nhàn rỗi.
+- Đã kiểm chứng trên Chromium với phản hồi giả: job đã xong không còn bị gọi; job đang chạy vẫn 6 giây/lần; trang tạo video nhàn rỗi gần như không gọi thêm.
+
+## v66: giảm dữ liệu và video tải về
+- `GET /api/jobs`: trước đây trả toàn bộ lịch sử job của người dùng mỗi lần làm mới (5-8 giây/lần ở mỗi tab). Giờ chỉ trả 50 job gần nhất, tối đa 100 qua `?limit=`, kèm `Cache-Control: private, no-store`.
+- Gallery mẫu (`SampleGallery`): video chỉ tải khi người dùng hover lần đầu, không preload mọi mẫu khi mở trang.
+- Trang đăng nhập: video nền chỉ tải trên màn hình rộng và khi không bật tiết kiệm dữ liệu; không preload.
+- `next.config.ts`: `/videos`, `/images`, `/brand` có `Cache-Control: public, max-age=86400` để trình duyệt không tải lại mỗi lần.
+- Chưa làm: cache HTML. Xem ghi chú về nonce CSP ở trên; cần quyết định trước khi thay đổi.
+
+## v67: chống lạm dụng và tấn công (cần chạy migration 030)
+- Migration `030_distributed_rate_limits.sql`: bảng `rate_limit_hits` và hàm `consume_rate_limit`, dùng chung giữa mọi instance. Chạy trong Supabase SQL Editor trước khi deploy.
+- `lib/security/ip-rate-limit.ts`: `enforceIpLimit` (theo IP) và `enforceUserLimit` (theo tài khoản), trả 429 kèm `Retry-After`. Lỗi DB thì cho qua và ghi log, không chặn toàn bộ API.
+- Áp dụng: `/api/orders/[id]/status` 60/phút theo IP; webhook n8n và SePay 120/phút theo IP; `/api/v1/health` 120/phút theo IP; mọi request `/api/v1` 300/phút theo IP trước khi tra API key; `/api/tokens` 60/phút theo tài khoản.
+- `middleware.ts`: chặn sớm đường dẫn dò quét (`.env`, `.git`, `wp-admin`, `wp-login.php`, `xmlrpc.php`, `phpmyadmin`, đuôi `.php/.asp/.aspx/.jsp/.cgi`) bằng 404 không render trang.
+- Bộ đếm trong bộ nhớ (`checkRateLimit`) của từng instance không đủ chống tấn công phân tán; các endpoint quan trọng đã chuyển sang bộ đếm DB.
+- Cần làm thêm ở tầng hạ tầng: Cloudflare (WAF, rate limit, bot protection) và giới hạn/cảnh báo chi tiêu trên Netlify.

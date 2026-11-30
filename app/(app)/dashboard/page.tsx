@@ -65,12 +65,24 @@ export default function DashboardPage() {
     }
   };
 
+  const hasActiveJobs = jobs.some((j) => j.status === 'queued' || j.status === 'running');
+
   useEffect(() => {
-    fetchDashboardData();
-    // Poll updates every 8s
-    const interval = setInterval(fetchDashboardData, 8000);
-    return () => clearInterval(interval);
-  }, []);
+    void fetchDashboardData();
+    // Có tác vụ đang chạy: làm mới 8 giây; nhàn rỗi: 60 giây. Không làm mới khi tab ẩn.
+    const interval = setInterval(() => {
+      if (!document.hidden) void fetchDashboardData();
+    }, hasActiveJobs ? 8000 : 60000);
+    const onVisible = () => {
+      if (!document.hidden) void fetchDashboardData();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasActiveJobs]);
 
   const getStatusBadge = (status: VideoJob['status']) => {
     switch (status) {

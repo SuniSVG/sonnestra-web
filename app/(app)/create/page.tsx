@@ -111,7 +111,11 @@ function CreateVideoContent() {
   const jobsFailures = useRef(0);
   const pollTimer = useRef<ReturnType<typeof setInterval> | null>(null);
 
+  const lastEmittedBalance = useRef<number | null>(null);
+
   const fetchJobsAndBalance = async () => {
+    // Tab ẩn thì không cần làm mới; khi quay lại tab sẽ tải ngay
+    if (typeof document !== 'undefined' && document.hidden) return;
     try {
       const res = await fetch('/api/jobs');
       if (res.ok) {
@@ -119,7 +123,11 @@ function CreateVideoContent() {
         jobsFailures.current = 0;
         if (typeof data.balance === 'number') {
           setBalance(data.balance);
-          emitCredits(data.balance);
+          // Chỉ báo cho navbar khi số dư đổi, để không kích hoạt tải lại số token mỗi 5 giây
+          if (data.balance !== lastEmittedBalance.current) {
+            lastEmittedBalance.current = data.balance;
+            emitCredits(data.balance);
+          }
         }
         if (Array.isArray(data.jobs)) setJobs(data.jobs);
         return;
@@ -149,9 +157,20 @@ function CreateVideoContent() {
 
   useEffect(() => {
     void fetchJobsAndBalance();
-    pollTimer.current = setInterval(fetchJobsAndBalance, 5000);
-    return () => { if (pollTimer.current) clearInterval(pollTimer.current); };
   }, []);
+
+  // Có tác vụ đang chờ hoặc đang chạy: làm mới 5 giây; nhàn rỗi: 30 giây
+  const hasActiveJobs = jobs.some((j) => j.status === 'queued' || j.status === 'running');
+  useEffect(() => {
+    pollTimer.current = setInterval(fetchJobsAndBalance, hasActiveJobs ? 5000 : 30000);
+    const onVisible = () => { if (!document.hidden) void fetchJobsAndBalance(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      if (pollTimer.current) clearInterval(pollTimer.current);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasActiveJobs]);
 
   // Áp dụng mặc định trong Cài đặt. Tỷ lệ trên URL (?ratio=) vẫn được ưu tiên.
   useEffect(() => {
@@ -254,6 +273,7 @@ function CreateVideoContent() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ files: files.map((f) => ({ mime: referenceMimeOf(f) ?? f.type, size: f.size })) }),
+        signal: AbortSignal.timeout(30_000),
       });
     } catch {
       throw new Error(v('Không kết nối được máy chủ để tải ảnh lên.', 'Could not reach the server to upload images.'));
@@ -265,9 +285,13 @@ function CreateVideoContent() {
     const paths: string[] = [];
     for (let i = 0; i < files.length; i++) {
       const { path, token } = prepData.uploads[i];
-      const { error } = await supabase.storage
-        .from('reference-images')
-        .uploadToSignedUrl(path, token, files[i], { contentType: referenceMimeOf(files[i]) ?? files[i].type });
+      const { error } = await withTimeout(
+        supabase.storage
+          .from('reference-images')
+          .uploadToSignedUrl(path, token, files[i], { contentType: referenceMimeOf(files[i]) ?? files[i].type }),
+        120_000,
+        v(`Tải ảnh "${files[i].name}" quá lâu. Kiểm tra mạng rồi thử lại.`, `Uploading "${files[i].name}" took too long. Check your connection and try again.`)
+      );
       if (error) throw new Error(v(`Tải ảnh "${files[i].name}" thất bại: ${error.message}`, `Failed to upload "${files[i].name}": ${error.message}`));
       paths.push(path);
     }
@@ -311,6 +335,7 @@ function CreateVideoContent() {
     try {
       const res = await fetch('/api/jobs', {
         method: 'POST',
+        signal: AbortSignal.timeout(60_000),
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           prompt: prompt.trim(),
@@ -350,8 +375,18 @@ function CreateVideoContent() {
         // Đã gửi thành công: xóa mô tả để không vô tình gửi lại cùng một tác vụ
         setPrompt('');
       }
-    } catch {
-      setErrorMsg(v('Lỗi kết nối máy chủ khi gửi tác vụ.', 'Connection error while submitting the job.'));
+    } catch (err) {
+      const timedOut = err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError');
+      setErrorMsg(
+        timedOut
+          ? v(
+              'Máy chủ phản hồi quá chậm. Tác vụ có thể đã được tạo: kiểm tra danh sách tác vụ và số dư trước khi gửi lại, để tránh trừ credit hai lần.',
+              'The server responded too slowly. The job may already have been created: check your job list and balance before submitting again, to avoid being charged twice.'
+            )
+          : err instanceof Error && err.message
+            ? err.message
+            : v('Lỗi kết nối máy chủ khi gửi tác vụ.', 'Connection error while submitting the job.')
+      );
     } finally {
       setSubmitting(false);
     }
@@ -1020,6 +1055,15 @@ function CreateVideoContent() {
       </div>
     </div>
   );
+}
+
+/** Chạy một promise nhưng tự báo lỗi sau `ms` mili giây, để nút gửi không bị kẹt vô thời hạn. */
+function withTimeout<T>(p: Promise<T>, ms: number, message: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(message)), ms);
+  });
+  return Promise.race([p, timeout]).finally(() => clearTimeout(timer));
 }
 
 type PikaModeValue = 'text' | 'first_frame' | 'reference';

@@ -1,5 +1,6 @@
 import type { NextRequest, NextResponse } from 'next/server';
 import { checkRateLimit } from '../rate-limit';
+import { enforceIpLimit } from '../security/ip-rate-limit';
 import { getSupabaseAdmin } from '../supabase/server';
 import { API_KEY_LENGTH, hashApiKey, readApiKey } from './key-format';
 import { apiError } from './respond';
@@ -20,6 +21,9 @@ export const API_RATE_WINDOW_MS = 60 * 1000;
 export async function requireApiKey(
   req: NextRequest
 ): Promise<{ ctx: ApiKeyContext } | { response: NextResponse }> {
+  // Giới hạn theo IP trước khi tra cứu khóa trong DB: chặn dò khóa và flood, khóa hợp lệ không bị ảnh hưởng
+  const ipLimited = await enforceIpLimit(req, 'api-v1', 300, 60);
+  if (ipLimited) return { response: ipLimited };
   const read = readApiKey(req.headers);
   if (!read.ok) {
     const challenge = { 'WWW-Authenticate': 'Bearer realm="sonnestra"' };

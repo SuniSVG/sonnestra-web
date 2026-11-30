@@ -45,17 +45,29 @@ export default function JobDetailPage({
   const [copiedPrompt, setCopiedPrompt] = useState(false);
 
   useEffect(() => {
+    let timer: ReturnType<typeof setInterval> | null = null;
+    let stopped = false;
+    // Dừng hẳn khi job đã kết thúc (không còn thay đổi), tránh gọi API mãi
+    const stop = () => {
+      stopped = true;
+      if (timer) clearInterval(timer);
+      timer = null;
+    };
+
     async function fetchJob() {
+      if (stopped || document.hidden) return;
       try {
         const res = await fetch(`/api/jobs/${id}`);
         const data = await res.json();
         if (!res.ok) {
           setErrorMsg(data.error?.message || v('Không tìm thấy tác vụ video này', 'This video job could not be found'));
+          stop();
         } else {
           setJob(data.job);
           if (data.downloadUrl) {
             setDownloadUrl(data.downloadUrl);
           }
+          if (data.job && ['done', 'failed', 'cancelled', 'refunded'].includes(data.job.status)) stop();
         }
       } catch {
         setErrorMsg(v('Lỗi kết nối khi tải dữ liệu tác vụ', 'Connection error while loading job data'));
@@ -64,9 +76,9 @@ export default function JobDetailPage({
       }
     }
 
-    fetchJob();
-    const interval = setInterval(fetchJob, 6000);
-    return () => clearInterval(interval);
+    void fetchJob();
+    timer = setInterval(fetchJob, 6000);
+    return stop;
   }, [id]);
 
   const handleCopyPrompt = () => {

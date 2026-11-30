@@ -33,12 +33,20 @@ const LOCALE_PREFIX_RE = /^\/(en|vi)(?=\/|$)/;
 
 const LOCALE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 
+const SCANNER_PATH_RE =
+  /(^|\/)(\.env|\.git|\.svn|wp-admin|wp-login\.php|wp-content|wp-includes|xmlrpc\.php|phpmyadmin)(\/|$)|\.(php|asp|aspx|jsp|cgi)$/i;
+
 /** Khu quản trị: giao diện (/admin) và API (/api/admin). */
 const ADMIN_PATH_RE = /^\/(?:api\/)?admin(?=\/|$)/;
 
 export async function middleware(request: NextRequest) {
   const { search } = request.nextUrl;
   const rawPath = request.nextUrl.pathname;
+
+  // Chặn sớm các đường dẫn dò quét (WordPress, file .env/.git, script PHP...) để không tốn lượt render hay function.
+  if (SCANNER_PATH_RE.test(rawPath)) {
+    return new NextResponse(null, { status: 404, headers: { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } });
+  }
 
   // API riêng (/api/v1): chỉ xác thực bằng API key, không dính ngôn ngữ, cookie hay chuyển hướng đăng nhập.
   // Trả lời preflight OPTIONS và gắn CORS để app web khác gọi được từ trình duyệt.

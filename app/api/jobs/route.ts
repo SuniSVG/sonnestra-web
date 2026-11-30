@@ -63,14 +63,17 @@ export async function GET(req: NextRequest) {
     }
     const { user } = authResult;
 
-    const jobs = await getUserJobs(user.id);
+    // Mặc định 50 job gần nhất, tối đa 100. Trang tự làm mới nhiều lần nên không được trả toàn bộ lịch sử.
+    const requested = Number(req.nextUrl.searchParams.get('limit'));
+    const limit = Number.isFinite(requested) && requested > 0 ? Math.min(Math.floor(requested), 100) : 50;
+
+    const jobs = await getUserJobs(user.id, limit);
     const balance = await getUserCreditBalance(user.id);
 
-    return NextResponse.json({
-      success: true,
-      balance,
-      jobs,
-    });
+    return NextResponse.json(
+      { success: true, balance, jobs },
+      { headers: { 'Cache-Control': 'private, no-store' } }
+    );
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Lỗi khi tải danh sách tác vụ';
     // Ghi lỗi thật vào log máy chủ (Netlify > Functions) để tìm nguyên nhân; không trả chi tiết này cho trình duyệt

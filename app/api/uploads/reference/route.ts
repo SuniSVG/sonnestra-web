@@ -10,7 +10,7 @@ import { REFERENCE_BUCKET } from '@/lib/validations/api';
  * không đi qua Netlify function (tránh giới hạn kích thước body).
  */
 
-const MAX_FILES = 3;
+const MAX_FILES = 9; // Pika Reference nhận tối đa 9 ảnh (VPS v29)
 const MAX_BYTES = 10 * 1024 * 1024;
 const EXT: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' };
 

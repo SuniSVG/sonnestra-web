@@ -1,11 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getOrderById } from '@/lib/db';
+import { enforceIpLimit } from '@/lib/security/ip-rate-limit';
 
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const limited = await enforceIpLimit(req, 'order-status', 60, 60);
+    if (limited) return limited;
     const { id } = await params;
     const order = await getOrderById(id);
 

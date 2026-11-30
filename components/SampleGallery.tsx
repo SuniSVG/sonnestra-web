@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Play, Sparkles, Film, Copy, Check } from 'lucide-react';
 import { GALLERY_SAMPLES, GallerySample } from '@/config/gallery';
 import Link from '@/components/i18n/LocalizedLink';
@@ -96,21 +96,28 @@ function SampleVideoCard({
 }) {
   const en = useLocale() === 'en';
   const [isHovered, setIsHovered] = useState(false);
+  // Video chỉ được tải khi người dùng hover lần đầu; trước đó chỉ hiện poster ảnh (tránh tải hết mọi mẫu khi mở trang)
+  const [videoRequested, setVideoRequested] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
 
-  const handleMouseEnter = () => {
-    setIsHovered(true);
-    if (videoRef.current) {
-      videoRef.current.play().catch(() => {});
+  useEffect(() => {
+    const el = videoRef.current;
+    if (!el) return;
+    if (isHovered) {
+      void el.play().catch(() => {});
+    } else {
+      el.pause();
+      el.currentTime = 0;
     }
+  }, [isHovered, videoRequested]);
+
+  const handleMouseEnter = () => {
+    setVideoRequested(true);
+    setIsHovered(true);
   };
 
   const handleMouseLeave = () => {
     setIsHovered(false);
-    if (videoRef.current) {
-      videoRef.current.pause();
-      videoRef.current.currentTime = 0;
-    }
   };
 
   const aspectClass =
@@ -131,7 +138,8 @@ function SampleVideoCard({
         {sample.videoPreviewUrl ? (
           <video
             ref={videoRef}
-            src={sample.videoPreviewUrl}
+            src={videoRequested ? sample.videoPreviewUrl : undefined}
+            preload="none"
             poster={sample.thumbnailUrl}
             muted
             loop

@@ -517,13 +517,15 @@ export async function refundFailedJob(
   return { success: true, newBalance };
 }
 
-export async function getUserJobs(userId: string): Promise<VideoJob[]> {
+/** Job gần nhất của người dùng. Giới hạn số dòng: trước đây tải toàn bộ lịch sử mỗi lần làm mới. */
+export async function getUserJobs(userId: string, limit = 50): Promise<VideoJob[]> {
   const supabase = getSupabaseAdmin();
   const { data, error } = await supabase
     .from('jobs')
     .select('*')
     .eq('user_id', userId)
-    .order('created_at', { ascending: false });
+    .order('created_at', { ascending: false })
+    .limit(limit);
 
   if (error || !data) return [];
   return data as VideoJob[];

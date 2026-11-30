@@ -51,6 +51,11 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
+        // Video và ảnh tĩnh: trình duyệt giữ 1 ngày, không tải lại mỗi lần mở trang
+        source: '/:path(videos|images|brand)/:file*',
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' }],
+      },
+      {
         source: '/(.*)',
         headers: [
           {

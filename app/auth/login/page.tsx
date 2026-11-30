@@ -29,6 +29,13 @@ export default function LoginPage() {
   const en = useLocale() === 'en';
   const v = (vi: string, e: string) => (en ? e : vi);
   const [mode, setMode] = useState<Mode>('login');
+  // Video nền chỉ tải trên máy tính và khi không bật chế độ tiết kiệm dữ liệu
+  const [showBgVideo, setShowBgVideo] = useState(false);
+  useEffect(() => {
+    const wide = window.matchMedia('(min-width: 768px)').matches;
+    const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
+    setShowBgVideo(wide && !saveData);
+  }, []);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [agreed, setAgreed] = useState(false);
@@ -146,18 +153,18 @@ export default function LoginPage() {
       <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/images/login-poster.jpg" alt="" className="absolute inset-0 w-full h-full object-cover scale-110 blur-xl opacity-60" />
-        <video
+        {showBgVideo && <video
           autoPlay
           muted
           loop
           playsInline
-          preload="auto"
+          preload="none"
           poster="/images/login-poster.jpg"
           className="absolute inset-0 w-full h-full object-cover scale-105 blur-[3px] motion-reduce:hidden"
         >
           <source src="/videos/login-bg.webm" type="video/webm" />
           <source src="/videos/login-bg.mp4" type="video/mp4" />
-        </video>
+        </video>}
         <div className="absolute inset-0 bg-[#05080F]/60" />
         <div className="absolute inset-0 bg-[#05080F]/30" />
       </div>
