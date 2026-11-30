@@ -58,6 +58,10 @@ export const createJobSchema = z.object({
   imageService: z.enum(['flux', 'qwen']).default('flux'),
   /** 'hd': FLUX vẽ ~1 megapixel (ảnh trung gian của flow desktop). Bỏ trống = mặc định của VPS (thường 4K). */
   imageSize: z.enum(['hd']).optional(),
+  /** Chế độ FLUX cho job ảnh (VPS v29). Bỏ trống thì VPS suy ra từ số ảnh. */
+  imageMode: z.enum(['text', 'reference']).optional(),
+  /** Chế độ Pika cho job video (VPS v29). Chỉ có nghĩa khi service là pika. Bỏ trống thì VPS suy ra. */
+  pikaMode: z.enum(['text', 'first_frame', 'reference']).optional(),
   scriptOptions: z
     .object({
       parts: z.number().int().min(1).max(8).default(3),
@@ -97,7 +101,8 @@ export const createJobSchema = z.object({
     .optional(),
   referenceImages: z
     .array(z.string().regex(REFERENCE_PATH_RE, 'Đường dẫn ảnh tham chiếu không hợp lệ'))
-    .max(3, 'Tối đa 3 ảnh tham chiếu')
+    // Pika Reference nhận tối đa 9 ảnh; các loại khác tối đa 3 (kiểm tra theo loại trong create-job).
+    .max(9, 'Tối đa 9 ảnh tham chiếu')
     .default([]),
   lookbook: lookbookSchema.optional(),
 });

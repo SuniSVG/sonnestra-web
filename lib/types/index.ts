@@ -59,6 +59,10 @@ export interface JobOptions {
   imageService?: 'flux' | 'qwen';
   /** 'hd': ảnh FLUX ~1 megapixel thay vì 4K (ảnh trung gian). */
   imageSize?: 'hd';
+  /** Chế độ Pika (VPS v29): text (không ảnh), first_frame (1 ảnh khung đầu), reference (1-9 ảnh). Bỏ trống thì VPS suy ra. */
+  pikaMode?: 'text' | 'first_frame' | 'reference';
+  /** Chế độ FLUX (VPS v29): text (không ảnh) hoặc reference (1-3 ảnh). Bỏ trống thì VPS suy ra. */
+  imageMode?: 'text' | 'reference';
   promptOptions?: {
     target: 'video' | 'image' | 'general';
     seconds?: number;

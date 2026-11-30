@@ -48,7 +48,7 @@ export async function createJobForUser(userId: string, body: unknown): Promise<C
     return fail(400, 'INVALID_INPUT', issue);
   }
 
-  const { kind, prompt, duration, aspectRatio, resolution, style, pipeline, referenceImages, service, voiceover, promptOptions, imageService, imageSize, scriptOptions, lookbook } = parseResult.data;
+  const { kind, prompt, duration, aspectRatio, resolution, style, pipeline, referenceImages, service, voiceover, promptOptions, imageService, imageSize, imageMode, pikaMode, scriptOptions, lookbook } = parseResult.data;
 
 
   if (lookbook && kind !== 'image') {
@@ -74,6 +74,38 @@ export async function createJobForUser(userId: string, body: unknown): Promise<C
     }
     if (voiceover) {
       return fail(400, 'INVALID_INPUT', 'Ảnh không có giọng đọc.');
+    }
+  }
+
+  // Số ảnh tối đa: Pika Reference nhận 9 ảnh, các loại khác tối đa 3
+  const maxRefs = kind === 'video' && service === 'pika' ? 9 : 3;
+  if (referenceImages.length > maxRefs) {
+    return fail(400, 'INVALID_INPUT', `Tối đa ${maxRefs} ảnh tham chiếu cho loại này.`);
+  }
+
+  // Chế độ Pika (VPS v29): kiểm tra trước để không trừ credit cho job sẽ bị worker từ chối
+  if (kind === 'video' && pikaMode !== undefined) {
+    if (service !== 'pika') {
+      return fail(400, 'INVALID_INPUT', 'Chế độ Pika chỉ dùng với dịch vụ Pika H3 Flex.');
+    }
+    if (pikaMode === 'text' && referenceImages.length > 0) {
+      return fail(400, 'INVALID_INPUT', 'Pika chế độ Text không nhận ảnh. Chọn Khung đầu (1 ảnh) hoặc Tham chiếu (1-9 ảnh).');
+    }
+    if ((pikaMode === 'first_frame' || pikaMode === 'reference') && referenceImages.length === 0) {
+      return fail(400, 'INVALID_INPUT', pikaMode === 'first_frame' ? 'Pika Khung đầu cần 1 ảnh.' : 'Pika Tham chiếu cần ít nhất 1 ảnh.');
+    }
+  }
+
+  // Chế độ FLUX (VPS v29): Text không nhận ảnh, Reference cần ảnh, Qwen chỉ có Text
+  if (kind === 'image' && imageMode !== undefined) {
+    if (imageMode === 'text' && referenceImages.length > 0) {
+      return fail(400, 'INVALID_INPUT', 'FLUX chế độ Text không nhận ảnh tham chiếu. Chọn Tham chiếu hoặc bỏ ảnh.');
+    }
+    if (imageMode === 'reference' && referenceImages.length === 0) {
+      return fail(400, 'INVALID_INPUT', 'FLUX chế độ Tham chiếu cần ít nhất 1 ảnh.');
+    }
+    if (imageMode === 'reference' && imageService !== 'flux') {
+      return fail(400, 'INVALID_INPUT', 'Qwen-Image chỉ có chế độ Text. Chọn FLUX 3 Klein cho Tham chiếu.');
     }
   }
 
@@ -128,7 +160,7 @@ export async function createJobForUser(userId: string, body: unknown): Promise<C
           : kind === 'prompt'
             ? { duration: '5s', aspectRatio, resolution: '720p', style, pipeline: 'text_to_video', referenceImages: [], promptOptions: promptOptions ?? { target: 'video', lang: 'en' } }
             : kind === 'image'
-              ? { duration: '5s', aspectRatio, resolution: '720p', style, pipeline: 'text_to_video', referenceImages, imageService, ...(imageSize ? { imageSize } : {}) }
+              ? { duration: '5s', aspectRatio, resolution: '720p', style, pipeline: 'text_to_video', referenceImages, imageService, ...(imageSize ? { imageSize } : {}), ...(imageMode && imageService === 'flux' ? { imageMode } : {}) }
               : {
                   duration,
                   aspectRatio,
@@ -138,6 +170,7 @@ export async function createJobForUser(userId: string, body: unknown): Promise<C
                   referenceImages,
                   service,
                   ...(voiceover ? { voiceover } : {}),
+                  ...(service === 'pika' && pikaMode ? { pikaMode } : {}),
                 },
       creditCost,
       lookbook

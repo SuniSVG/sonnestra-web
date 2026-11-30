@@ -34,16 +34,26 @@ export function runValidationTests() {
   });
   check(!shortPromptJob.success, 'Short prompt (< 10 chars) should fail');
 
+  // Schema cho phép tối đa 9 ảnh (Pika Reference); giới hạn theo loại nằm trong create-job
+  const ref = (n: number) =>
+    Array.from({ length: n }, (_, i) =>
+      `11111111-2222-3333-4444-555555555555/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeee${String(i + 10)}.png`
+    );
+  const nineImages = createJobSchema.safeParse({
+    prompt: 'Mô tả video hợp lệ dài hơn 10 ký tự',
+    referenceImages: ref(9),
+  });
+  check(nineImages.success, 'Nine images should pass schema (Pika Reference)');
   const tooManyImages = createJobSchema.safeParse({
     prompt: 'Mô tả video hợp lệ dài hơn 10 ký tự',
-    referenceImages: [
-      '11111111-2222-3333-4444-555555555555/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeee01.png',
-      '11111111-2222-3333-4444-555555555555/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeee02.png',
-      '11111111-2222-3333-4444-555555555555/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeee03.png',
-      '11111111-2222-3333-4444-555555555555/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeee04.png', // 4 images > max 3
-    ],
+    referenceImages: ref(10), // 10 > max 9
   });
-  check(!tooManyImages.success, 'More than 3 images should fail');
+  check(!tooManyImages.success, 'More than 9 images should fail');
+  const badPikaMode = createJobSchema.safeParse({
+    prompt: 'Mô tả video hợp lệ dài hơn 10 ký tự',
+    pikaMode: 'nope',
+  });
+  check(!badPikaMode.success, 'Unknown pikaMode should fail');
   console.log('✓ createJobSchema passed');
 
   // Test 3: sepayWebhookSchema

@@ -58,6 +58,9 @@ function CreateVideoContent() {
   // Mô hình ảnh: FLUX là mặc định. Qwen chỉ khi người dùng chọn.
   const [imageService, setImageService] = useState<'flux' | 'qwen'>('flux');
   const isImage = kind === 'image';
+  // Chế độ Pika (VPS v29) và FLUX: mặc định Text khi chưa có ảnh; hai chế độ này tự đồng bộ theo số ảnh
+  const [pikaMode, setPikaMode] = useState<PikaModeValue>('text');
+  const [imageMode, setImageMode] = useState<FluxModeValue>('text');
   const [voiceGender, setVoiceGender] = useState<'' | 'nu' | 'nam'>('');
 
   // System & Balance State
@@ -75,6 +78,35 @@ function CreateVideoContent() {
     : service === 'pika' ? 'Pika H3 Flex' : service === 'ltx' ? 'LTX 2.3' : 'Wan 2.2 + FLUX';
   const fixedRes = hasFixedResolution(service);
   const hasEnoughCredits = balance >= creditCost;
+
+  const refCount = referenceImages.length;
+  // Số ảnh tối đa: Pika Reference nhận 9, FLUX và các dịch vụ khác nhận 3
+  const maxRefs = isImage ? 3 : service === 'pika' ? 9 : 3;
+  // Ảnh sang video luôn dùng ảnh đầu tiên làm khung đầu, nên Pika cố định First Frame
+  const effectivePikaMode: PikaModeValue =
+    pipeline === 'image_to_video' && refCount > 0 ? 'first_frame' : pikaMode;
+  const sendPikaMode = !isImage && service === 'pika';
+  const sendImageMode = isImage && imageService === 'flux';
+
+  const isPikaModeDisabled = (m: PikaModeValue): boolean => {
+    if (pipeline === 'image_to_video') return m !== 'first_frame';
+    if (m === 'text') return refCount > 0;
+    if (m === 'first_frame') return refCount === 0 || refCount > 1;
+    return refCount === 0;
+  };
+  const isFluxModeDisabled = (m: FluxModeValue): boolean =>
+    m === 'text' ? refCount > 0 : refCount === 0;
+
+  // Khi số ảnh đổi, đưa chế độ về trạng thái hợp lệ (0 ảnh: Text; có ảnh: không còn Text)
+  useEffect(() => {
+    setPikaMode((prev) => {
+      if (refCount === 0) return 'text';
+      if (prev === 'text') return 'reference';
+      if (refCount > 1 && prev === 'first_frame') return 'reference';
+      return prev;
+    });
+    setImageMode(refCount === 0 ? 'text' : 'reference');
+  }, [refCount]);
 
   // Đếm lỗi liên tiếp của việc tải danh sách job. Sau 3 lần lỗi thì dừng polling, không spam máy chủ.
   const jobsFailures = useRef(0);
@@ -177,8 +209,8 @@ function CreateVideoContent() {
     e.target.value = '';
     if (files.length === 0) return;
 
-    if (referenceImages.length + files.length > 3) {
-      setErrorMsg(v('Bạn chỉ có thể tải lên tối đa 3 ảnh tham chiếu.', 'You can upload up to 3 reference images.'));
+    if (referenceImages.length + files.length > maxRefs) {
+      setErrorMsg(v(`Bạn chỉ có thể tải lên tối đa ${maxRefs} ảnh tham chiếu.`, `You can upload up to ${maxRefs} reference images.`));
       return;
     }
 
@@ -292,6 +324,8 @@ function CreateVideoContent() {
           pipeline,
           service,
           referenceImages: referencePaths,
+          ...(sendPikaMode ? { pikaMode: effectivePikaMode } : {}),
+          ...(sendImageMode ? { imageMode } : {}),
           ...(!isImage && voiceText.trim()
             ? { voiceover: { text: voiceText.trim(), ...(voiceGender ? { gender: voiceGender } : {}) } }
             : {}),
@@ -514,6 +548,41 @@ function CreateVideoContent() {
 
             )}
 
+            {/* Chế độ Pika: Text, Khung đầu hoặc Tham chiếu */}
+            {sendPikaMode && (
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold uppercase tracking-wider text-[#F8FAFC] block">
+                {v('Chế độ Pika', 'Pika mode')}
+              </label>
+              <div className="grid grid-cols-3 gap-2 bg-[#0B1220] p-1.5 rounded-xl border border-[#26324D]">
+                {PIKA_MODE_OPTIONS.map((opt) => {
+                  const active = effectivePikaMode === opt.value;
+                  const disabled = isPikaModeDisabled(opt.value);
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      disabled={disabled}
+                      onClick={() => setPikaMode(opt.value)}
+                      className={`py-2 px-1 rounded-lg text-xs font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed ${active ? 'bg-[#FF9F1C] text-[#0B1220]' : 'text-[#94A3B8] hover:text-[#F8FAFC] disabled:hover:text-[#94A3B8]'}`}
+                    >
+                      {en ? opt.labelEn : opt.labelVi}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-[11px] text-[#64748B] leading-relaxed">
+                {pipeline === 'image_to_video'
+                  ? v('Ảnh sang video dùng ảnh đầu tiên làm khung đầu.', 'Image-to-video uses the first image as the first frame.')
+                  : effectivePikaMode === 'text'
+                    ? v('Chỉ dùng mô tả chữ, không có ảnh. Thêm ảnh sẽ tự chuyển sang Tham chiếu.', 'Text only, no images. Adding an image switches to Reference.')
+                    : effectivePikaMode === 'first_frame'
+                      ? v('Ảnh duy nhất này là khung đầu của video.', 'This single image is the first frame of the video.')
+                      : v('Dùng 1-9 ảnh để giữ nhân vật, sản phẩm hoặc phong cách.', 'Use 1-9 images to keep the character, product or style.')}
+              </p>
+            </div>
+            )}
+
             {/* Pipeline Mode Switcher */}
             {!isImage && (
             <div className="space-y-1.5">
@@ -598,6 +667,37 @@ function CreateVideoContent() {
               />
             </div>
 
+            {/* Chế độ FLUX: Text hoặc Tham chiếu (VPS v29) */}
+            {sendImageMode && (
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold uppercase tracking-wider text-[#F8FAFC] block">
+                {v('Chế độ FLUX', 'FLUX mode')}
+              </label>
+              <div className="grid grid-cols-2 gap-2 bg-[#0B1220] p-1.5 rounded-xl border border-[#26324D]">
+                {FLUX_MODE_OPTIONS.map((opt) => {
+                  const active = imageMode === opt.value;
+                  const disabled = isFluxModeDisabled(opt.value);
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      disabled={disabled}
+                      onClick={() => setImageMode(opt.value)}
+                      className={`py-2 px-1 rounded-lg text-xs font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed ${active ? 'bg-[#FF9F1C] text-[#0B1220]' : 'text-[#94A3B8] hover:text-[#F8FAFC] disabled:hover:text-[#94A3B8]'}`}
+                    >
+                      {en ? opt.labelEn : opt.labelVi}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-[11px] text-[#64748B] leading-relaxed">
+                {imageMode === 'text'
+                  ? v('FLUX vẽ ảnh chỉ từ mô tả. Thêm ảnh sẽ tự chuyển sang Tham chiếu.', 'FLUX draws from the description only. Adding an image switches to Reference.')
+                  : v('FLUX bám theo 1-3 ảnh để giữ nhân vật, trang phục hoặc phong cách.', 'FLUX follows 1-3 images to keep the character, outfit or style.')}
+              </p>
+            </div>
+            )}
+
             {/* Reference Images Upload (Required if Image-to-Video) */}
             {(!isImage || imageService === 'flux') && (
             <div className="space-y-2">
@@ -609,7 +709,7 @@ function CreateVideoContent() {
                   </span>
                 </span>
                 <span className="text-[11px] text-[#94A3B8]">
-                  {referenceImages.length} / 3 {v('ảnh', 'images')}
+                  {referenceImages.length} / {maxRefs} {v('ảnh', 'images')}
                 </span>
               </div>
               <p className="text-[11px] text-[#64748B] leading-relaxed">
@@ -652,7 +752,7 @@ function CreateVideoContent() {
                   </div>
                 ))}
 
-                {referenceImages.length < 3 && (
+                {referenceImages.length < maxRefs && (
                   <label className="aspect-square border-2 border-dashed border-[#26324D] hover:border-[#FF9F1C] rounded-xl flex flex-col items-center justify-center p-3 cursor-pointer transition-colors bg-[#0B1220]/50 hover:bg-[#1A2540]/30 text-center">
                     <Upload className="w-5 h-5 text-[#94A3B8] mb-1" />
                     <span className="text-[11px] text-[#94A3B8]">{v('Thêm ảnh (tối đa 10MB)', 'Add image (max 10MB)')}</span>
@@ -914,6 +1014,20 @@ function CreateVideoContent() {
     </div>
   );
 }
+
+type PikaModeValue = 'text' | 'first_frame' | 'reference';
+type FluxModeValue = 'text' | 'reference';
+
+const PIKA_MODE_OPTIONS: { value: PikaModeValue; labelVi: string; labelEn: string }[] = [
+  { value: 'text', labelVi: 'Text (chỉ chữ)', labelEn: 'Text only' },
+  { value: 'first_frame', labelVi: 'Khung đầu (1 ảnh)', labelEn: 'First frame (1 image)' },
+  { value: 'reference', labelVi: 'Tham chiếu (1-9 ảnh)', labelEn: 'Reference (1-9 images)' },
+];
+
+const FLUX_MODE_OPTIONS: { value: FluxModeValue; labelVi: string; labelEn: string }[] = [
+  { value: 'text', labelVi: 'Text (chỉ chữ)', labelEn: 'Text only' },
+  { value: 'reference', labelVi: 'Tham chiếu (1-3 ảnh)', labelEn: 'Reference (1-3 images)' },
+];
 
 export default function CreateVideoPage() {
   const en = useLocale() === 'en';

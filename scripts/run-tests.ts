@@ -23,6 +23,7 @@ import { runSeoKeywordTests } from '../tests/seo-keywords.test.ts';
 import { runStorageTests } from '../tests/storage.test.ts';
 import { runRedeemTests } from '../tests/redeem.test.ts';
 import { runSecurityHeaderTests } from '../tests/security-headers.test.ts';
+import { runJobModeTests } from '../tests/job-modes.test.ts';
 
 async function main() {
   console.log('========================================');
@@ -59,10 +60,13 @@ async function main() {
     runStorageTests();
     runRedeemTests();
     await runSecurityHeaderTests();
+    await runJobModeTests();
 
     console.log('========================================');
     console.log('✅ ALL TEST SUITES PASSED SUCCESSFULLY');
     console.log('========================================');
+    // Một số module (Supabase client) giữ kết nối mở, nên thoát tiến trình rõ ràng sau khi test xong
+    process.exit(0);
   } catch (error) {
     console.error('❌ Test suite failed:', error);
     process.exit(1);
