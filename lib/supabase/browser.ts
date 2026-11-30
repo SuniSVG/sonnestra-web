@@ -31,7 +31,11 @@ export function createSupabaseStorageClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   if (!url || !key) throw new Error('Thiếu cấu hình Supabase lúc build.');
+  // isSingleton: false là BẮT BUỘC. createBrowserClient mặc định trả về MỘT client dùng chung trong trình duyệt;
+  // nếu client Auth (đi qua /_sb) đã được tạo trước đó thì hàm này sẽ nhận lại chính nó, và ảnh bị tải qua
+  // proxy Netlify (lỗi 413) thay vì đi thẳng tới Supabase.
   return createBrowserClient(url, key, {
+    isSingleton: false,
     auth: { detectSessionInUrl: false, persistSession: false, autoRefreshToken: false },
   });
 }

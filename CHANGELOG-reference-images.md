@@ -62,3 +62,8 @@
 - `middleware.ts`: chặn sớm đường dẫn dò quét (`.env`, `.git`, `wp-admin`, `wp-login.php`, `xmlrpc.php`, `phpmyadmin`, đuôi `.php/.asp/.aspx/.jsp/.cgi`) bằng 404 không render trang.
 - Bộ đếm trong bộ nhớ (`checkRateLimit`) của từng instance không đủ chống tấn công phân tán; các endpoint quan trọng đã chuyển sang bộ đếm DB.
 - Cần làm thêm ở tầng hạ tầng: Cloudflare (WAF, rate limit, bot protection) và giới hạn/cảnh báo chi tiêu trên Netlify.
+
+## v68: sửa lỗi tải ảnh tham chiếu bị 413 (HTTP 413 error)
+- Nguyên nhân: `createBrowserClient` của `@supabase/ssr` mặc định trả về MỘT client dùng chung (singleton) trong trình duyệt. `createSupabaseStorageClient()` vì thế nhận lại client Auth đã tạo trước đó (địa chỉ `origin/_sb`), nên ảnh bị tải qua proxy Netlify và bị chặn 413 thay vì đi thẳng tới Supabase.
+- `lib/supabase/browser.ts`: thêm `isSingleton: false` cho `createSupabaseStorageClient()`.
+- Sau khi deploy, request `PUT .../upload/sign/reference-images` phải có host là `<project>.supabase.co`. Không cần đổi VPS hay migration.
