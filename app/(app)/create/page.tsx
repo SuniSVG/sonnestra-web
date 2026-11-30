@@ -82,14 +82,12 @@ function CreateVideoContent() {
   const refCount = referenceImages.length;
   // Số ảnh tối đa: Pika Reference nhận 9, FLUX và các dịch vụ khác nhận 3
   const maxRefs = isImage ? 3 : service === 'pika' ? 9 : 3;
-  // Ảnh sang video luôn dùng ảnh đầu tiên làm khung đầu, nên Pika cố định First Frame
-  const effectivePikaMode: PikaModeValue =
-    pipeline === 'image_to_video' && refCount > 0 ? 'first_frame' : pikaMode;
+  // Chế độ Pika do người dùng chọn; pipeline chỉ đặt mặc định (xem effect bên dưới), không khóa
+  const effectivePikaMode: PikaModeValue = pikaMode;
   const sendPikaMode = !isImage && service === 'pika';
   const sendImageMode = isImage && imageService === 'flux';
 
   const isPikaModeDisabled = (m: PikaModeValue): boolean => {
-    if (pipeline === 'image_to_video') return m !== 'first_frame';
     if (m === 'text') return refCount > 0;
     if (m === 'first_frame') return refCount === 0 || refCount > 1;
     return refCount === 0;
@@ -98,15 +96,16 @@ function CreateVideoContent() {
     m === 'text' ? refCount > 0 : refCount === 0;
 
   // Khi số ảnh đổi, đưa chế độ về trạng thái hợp lệ (0 ảnh: Text; có ảnh: không còn Text)
+  // Ảnh đầu tiên ở pipeline Image to Video mặc định là Khung đầu; các trường hợp còn lại mặc định Tham chiếu.
   useEffect(() => {
     setPikaMode((prev) => {
       if (refCount === 0) return 'text';
-      if (prev === 'text') return 'reference';
+      if (prev === 'text') return pipeline === 'image_to_video' && refCount === 1 ? 'first_frame' : 'reference';
       if (refCount > 1 && prev === 'first_frame') return 'reference';
       return prev;
     });
     setImageMode(refCount === 0 ? 'text' : 'reference');
-  }, [refCount]);
+  }, [refCount, pipeline]);
 
   // Đếm lỗi liên tiếp của việc tải danh sách job. Sau 3 lần lỗi thì dừng polling, không spam máy chủ.
   const jobsFailures = useRef(0);
@@ -572,9 +571,7 @@ function CreateVideoContent() {
                 })}
               </div>
               <p className="text-[11px] text-[#64748B] leading-relaxed">
-                {pipeline === 'image_to_video'
-                  ? v('Ảnh sang video dùng ảnh đầu tiên làm khung đầu.', 'Image-to-video uses the first image as the first frame.')
-                  : effectivePikaMode === 'text'
+                {effectivePikaMode === 'text'
                     ? v('Chỉ dùng mô tả chữ, không có ảnh. Thêm ảnh sẽ tự chuyển sang Tham chiếu.', 'Text only, no images. Adding an image switches to Reference.')
                     : effectivePikaMode === 'first_frame'
                       ? v('Ảnh duy nhất này là khung đầu của video.', 'This single image is the first frame of the video.')
@@ -718,15 +715,25 @@ function CreateVideoContent() {
                       'FLUX sẽ bám theo ảnh này để giữ nhân vật, trang phục hoặc phong cách.',
                       'FLUX will follow these images to keep the character, outfit or style.'
                     )
-                  : pipeline === 'image_to_video'
-                    ? v(
-                        'Ảnh đầu tiên được dùng làm khung hình đầu của video.',
-                        'The first image is used as the first frame of the video.'
-                      )
-                    : v(
-                        'FLUX dùng các ảnh này để dựng khung hình đầu theo mô tả, rồi video chuyển động từ khung đó. JPG, PNG hoặc WebP.',
-                        'FLUX uses these images to build the first frame from your description, then the video animates from it. JPG, PNG or WebP.'
-                      )}
+                  : sendPikaMode
+                    ? effectivePikaMode === 'first_frame'
+                      ? v(
+                          'Ảnh duy nhất này được dùng làm khung hình đầu của video.',
+                          'This single image is used as the first frame of the video.'
+                        )
+                      : v(
+                          'Pika dùng các ảnh này làm tham chiếu để giữ nhân vật, sản phẩm hoặc phong cách. JPG, PNG hoặc WebP.',
+                          'Pika uses these images as references to keep the character, product or style. JPG, PNG or WebP.'
+                        )
+                    : pipeline === 'image_to_video'
+                      ? v(
+                          'Ảnh đầu tiên được dùng làm khung hình đầu của video.',
+                          'The first image is used as the first frame of the video.'
+                        )
+                      : v(
+                          'FLUX dùng các ảnh này để dựng khung hình đầu theo mô tả, rồi video chuyển động từ khung đó. JPG, PNG hoặc WebP.',
+                          'FLUX uses these images to build the first frame from your description, then the video animates from it. JPG, PNG or WebP.'
+                        )}
               </p>
 
               <div className="grid grid-cols-3 gap-3">

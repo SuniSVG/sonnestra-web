@@ -23,3 +23,8 @@
 - Server kiểm tra trước khi trừ credit: sai số ảnh so với chế độ, chế độ Pika cho dịch vụ không phải Pika, FLUX Reference với Qwen. Các trường hợp này trả 400 và không trừ credit.
 - Test mới `tests/job-modes.test.ts`. Test schema ảnh cập nhật: 9 ảnh pass, trên 9 bị từ chối. `scripts/run-tests.ts` thoát rõ ràng sau khi xong.
 - Trang `/image` riêng chưa có bộ chọn; VPS tự suy ra chế độ FLUX từ số ảnh.
+
+## v62: sửa không chọn được Tham chiếu khi pipeline là Image to Video
+- Pipeline Image to Video không còn khóa chế độ Pika ở Khung đầu. Người dùng chọn Text / Khung đầu / Tham chiếu tự do như các pipeline khác.
+- Ảnh đầu tiên tải lên ở Image to Video mặc định là Khung đầu; từ ảnh thứ hai hoặc ở pipeline khác thì mặc định là Tham chiếu.
+- Dòng mô tả dưới ô ảnh đổi theo chế độ đang chọn (Khung đầu, Tham chiếu Pika, hoặc FLUX dựng khung đầu).
