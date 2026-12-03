@@ -10,6 +10,7 @@ import AuthGate from '@/components/AuthGate';
 import { hasFixedResolution, imageCreditCost, videoCreditCost, VIDEO_DURATIONS, videoChunksOf, type VideoDuration, type VideoService } from '@/config/pricing';
 import { SONNESTRA_PRESETS, SonnestraPreset, PipelineMode } from '@/config/presets';
 import type { VideoJob } from '@/lib/types';
+import { previewUrlOf } from '@/lib/jobs/preview';
 import { createSupabaseStorageClient } from '@/lib/supabase/browser';
 import { emitCredits } from '@/lib/credits-events';
 import { useLocale } from '@/components/i18n/LocaleProvider';
@@ -1017,6 +1018,22 @@ function CreateVideoContent() {
                       </span>
                     )}
                   </div>
+
+                  {previewUrlOf(job) && (
+                    <figure className="space-y-1">
+                      <img
+                        src={previewUrlOf(job)!}
+                        alt={v('Khung đầu tạo từ ảnh tham chiếu', 'Keyframe created from the reference images')}
+                        loading="lazy"
+                        className="w-full max-h-56 object-contain rounded-lg bg-[#0B1120] border border-[#1A2540]"
+                      />
+                      <figcaption className="text-[11px] text-[#94A3B8]">
+                        {job.status === 'done'
+                          ? v('Khung đầu đã dùng để tạo video', 'Keyframe used to create the video')
+                          : v('Ảnh xem trước: video đang được tạo từ khung này', 'Preview: the video is being generated from this frame')}
+                      </figcaption>
+                    </figure>
+                  )}
 
                   <p className="text-xs text-[#F8FAFC] line-clamp-2 leading-relaxed font-mono">
                     &ldquo;{job.prompt}&rdquo;

@@ -67,3 +67,9 @@
 - Nguyên nhân: `createBrowserClient` của `@supabase/ssr` mặc định trả về MỘT client dùng chung (singleton) trong trình duyệt. `createSupabaseStorageClient()` vì thế nhận lại client Auth đã tạo trước đó (địa chỉ `origin/_sb`), nên ảnh bị tải qua proxy Netlify và bị chặn 413 thay vì đi thẳng tới Supabase.
 - `lib/supabase/browser.ts`: thêm `isSingleton: false` cho `createSupabaseStorageClient()`.
 - Sau khi deploy, request `PUT .../upload/sign/reference-images` phải có host là `<project>.supabase.co`. Không cần đổi VPS hay migration.
+
+## v69: hiển thị ảnh xem trước (khung đầu) khi job video đang chạy
+- Route mới `GET /api/jobs/[id]/preview`: chỉ chủ job (hoặc admin) xem được, chuyển hướng tới link có chữ ký trên media server. Trả 404 nếu chưa có ảnh.
+- `lib/jobs/preview.ts`: đọc key ảnh từ `result_text` (`{"preview": "..."}`), chỉ áp dụng cho job video.
+- Trang `/create`: mỗi job có khung đầu hiện ảnh ngay bên trên mô tả, kèm chú thích đang tạo video hoặc đã dùng khung này.
+- Cần VPS v35 trở lên để worker lưu ảnh xem trước. Không cần migration.
