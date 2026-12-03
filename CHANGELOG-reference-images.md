@@ -73,3 +73,11 @@
 - `lib/jobs/preview.ts`: đọc key ảnh từ `result_text` (`{"preview": "..."}`), chỉ áp dụng cho job video.
 - Trang `/create`: mỗi job có khung đầu hiện ảnh ngay bên trên mô tả, kèm chú thích đang tạo video hoặc đã dùng khung này.
 - Cần VPS v35 trở lên để worker lưu ảnh xem trước. Không cần migration.
+
+## v70: ảnh gốc (base) và ảnh tham chiếu, hướng dẫn sử dụng
+- Ảnh đầu tiên luôn là **ảnh gốc**; từ ảnh thứ 2 là **ảnh tham chiếu**. Chỉ tải 1 ảnh thì ảnh đó làm ảnh gốc, không cần tham chiếu.
+- Nút "Làm ảnh gốc" trên mỗi ảnh tham chiếu để đổi thứ tự. Thẻ "Ảnh gốc" / "Tham chiếu N" hiện trên từng ảnh.
+- Hướng dẫn ngắn luôn hiện, hướng dẫn chi tiết mở bằng "Hướng dẫn chi tiết" (các bước, ví dụ ghép 2 người, ảnh nên dùng và nên tránh).
+- Giới hạn 3 ảnh (gồm ảnh gốc) cho mọi job ảnh và video. Schema và `create-job` đồng bộ với giới hạn này.
+- Trang `/create` và `/image` dùng cùng cách hiển thị.
+- Cần VPS v36 trở lên.

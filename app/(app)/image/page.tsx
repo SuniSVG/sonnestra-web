@@ -162,6 +162,19 @@ function ImageGenerator() {
     setReferenceFiles((prev) => [...prev, ...newFiles]);
   };
 
+  /** Đưa một ảnh lên vị trí ảnh gốc (đầu danh sách). Ảnh đầu tiên luôn là ảnh gốc khi gửi job. */
+  const promoteToBase = (index: number) => {
+    if (index <= 0) return;
+    const move = <T,>(list: T[]): T[] => {
+      const next = [...list];
+      const [picked] = next.splice(index, 1);
+      next.unshift(picked);
+      return next;
+    };
+    setReferencePreviews((prev) => move(prev));
+    setReferenceFiles((prev) => move(prev));
+  };
+
   const removeReference = (index: number) => {
     setReferencePreviews((prev) => {
       const url = prev[index];
@@ -323,27 +336,59 @@ function ImageGenerator() {
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-medium text-[#94A3B8] flex items-center gap-1.5">
-                  <Upload className="w-3.5 h-3.5 text-[#34D399]" /> {v('Ảnh tham chiếu (tùy chọn)', 'Reference images (optional)')}
+                  <Upload className="w-3.5 h-3.5 text-[#34D399]" /> {v('Ảnh gốc và ảnh tham chiếu (tùy chọn)', 'Base and reference images (optional)')}
                 </span>
                 <span className="text-[11px] text-[#64748B]">
                   {referenceFiles.length} / {MAX_REFERENCES} {v('ảnh', 'images')}
                 </span>
               </div>
-              <p className="text-[11px] text-[#64748B] leading-relaxed">
-                {v(
-                  'FLUX sẽ bám theo ảnh này để giữ nhân vật, trang phục hoặc phong cách. JPG, PNG hoặc WebP, tối đa 10MB mỗi ảnh.',
-                  'FLUX will follow these images to keep the character, outfit or style. JPG, PNG or WebP, up to 10MB each.'
-                )}
-              </p>
+              <div className="rounded-xl border border-[#26324D] bg-[#0A1020]/60 p-3 text-[12px] leading-relaxed text-[#CBD5E1] space-y-1.5">
+                <p>
+                  <strong className="text-[#F8FAFC]">{v('Ảnh 1 là ảnh gốc.', 'Image 1 is the base image.')}</strong>{' '}
+                  {v(
+                    'Klein chỉnh sửa từ ảnh này. Chỉ có 1 ảnh thì ảnh đó làm ảnh gốc, không cần ảnh tham chiếu.',
+                    'Klein edits from this image. With only one image, it becomes the base and no references are needed.'
+                  )}
+                </p>
+                <p>
+                  {v(
+                    'Từ ảnh thứ 2 trở đi là ảnh tham chiếu để giữ nhân vật, trang phục hoặc phong cách. Muốn đổi ảnh gốc, bấm "Làm ảnh gốc".',
+                    'From the second image on, images are references that keep the character, outfit or style. To change the base, press "Make base".'
+                  )}
+                </p>
+                <p className="text-[#94A3B8]">
+                  {v(
+                    'Ví dụ ghép 2 người: ảnh 1 là người A, ảnh 2 là người B, prompt ghi rõ "người bên trái là người trong ảnh gốc, người bên phải là người trong ảnh tham chiếu". Ảnh nên rõ mặt, mỗi ảnh một người, JPG, PNG hoặc WebP, tối đa 10MB.',
+                    'Example: image 1 is person A, image 2 is person B, and the prompt says "the person on the left is from the base image, the person on the right is from the reference image". Use clear faces, one person per photo, JPG, PNG or WebP, up to 10MB.'
+                  )}
+                </p>
+              </div>
               <div className="grid grid-cols-3 gap-3">
                 {referencePreviews.map((url, idx) => (
                   <div key={url} className="relative aspect-square overflow-hidden rounded-xl border border-[#26324D] bg-[#0A1020]">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={url}
-                      alt={v(`Ảnh tham chiếu ${idx + 1}`, `Reference image ${idx + 1}`)}
+                      alt={idx === 0 ? v('Ảnh gốc', 'Base image') : v(`Ảnh tham chiếu ${idx}`, `Reference image ${idx}`)}
                       className="h-full w-full object-cover"
                     />
+                    <span
+                      className={`absolute top-1.5 left-1.5 rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                        idx === 0 ? 'bg-[#34D399] text-[#0A1020]' : 'bg-black/70 text-white'
+                      }`}
+                    >
+                      {idx === 0 ? v('Ảnh gốc', 'Base') : v(`Tham chiếu ${idx}`, `Ref ${idx}`)}
+                    </span>
+                    {idx > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => promoteToBase(idx)}
+                        disabled={busy}
+                        className="absolute bottom-1.5 left-1.5 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold text-white hover:bg-[#34D399] hover:text-[#0A1020] disabled:opacity-50"
+                      >
+                        {v('Làm ảnh gốc', 'Make base')}
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => removeReference(idx)}

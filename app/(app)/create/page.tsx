@@ -81,8 +81,8 @@ function CreateVideoContent() {
   const hasEnoughCredits = balance >= creditCost;
 
   const refCount = referenceImages.length;
-  // Số ảnh tối đa: Pika Reference nhận 9, FLUX và các dịch vụ khác nhận 3
-  const maxRefs = isImage ? 3 : service === 'pika' ? 9 : 3;
+  // Tối đa 3 ảnh: ảnh đầu là ảnh gốc, ảnh 2 và 3 là ảnh tham chiếu (Klein nhận đúng thứ tự này)
+  const maxRefs = 3;
   // Chế độ Pika do người dùng chọn; pipeline chỉ đặt mặc định (xem effect bên dưới), không khóa
   const effectivePikaMode: PikaModeValue = pikaMode;
   const sendPikaMode = !isImage && service === 'pika';
@@ -253,6 +253,19 @@ function CreateVideoContent() {
     setErrorMsg(null);
     setReferenceImages((prev) => [...prev, ...newImgs]);
     setReferenceFiles((prev) => [...prev, ...newFiles]);
+  };
+
+  // Đưa một ảnh lên vị trí ảnh gốc (vị trí 0), các ảnh khác giữ nguyên thứ tự
+  const promoteToBase = (index: number) => {
+    if (index <= 0) return;
+    const move = <T,>(list: T[]): T[] => {
+      const next = [...list];
+      const [picked] = next.splice(index, 1);
+      next.unshift(picked);
+      return next;
+    };
+    setReferenceImages((prev) => move(prev));
+    setReferenceFiles((prev) => move(prev));
   };
 
   const removeImage = (index: number) => {
@@ -733,44 +746,90 @@ function CreateVideoContent() {
 
             {/* Reference Images Upload (Required if Image-to-Video) */}
             {(!isImage || imageService === 'flux') && (
-            <div className="space-y-2">
+            <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold uppercase tracking-wider text-[#F8FAFC] flex items-center gap-1.5">
                   <Upload className="w-3.5 h-3.5 text-[#FF9F1C]" />
-                  <span>
-                    {v('Ảnh tham chiếu', 'Reference images')} {!isImage && pipeline === 'image_to_video' ? v('(Bắt buộc)', '(required)') : v('(Tùy chọn)', '(optional)')}
-                  </span>
+                  <span>{v('Ảnh gốc và ảnh tham chiếu', 'Base and reference images')} {v('(Tùy chọn)', '(optional)')}</span>
                 </span>
                 <span className="text-[11px] text-[#94A3B8]">
                   {referenceImages.length} / {maxRefs} {v('ảnh', 'images')}
                 </span>
               </div>
-              <p className="text-[11px] text-[#64748B] leading-relaxed">
-                {isImage
-                  ? v(
-                      'FLUX sẽ bám theo ảnh này để giữ nhân vật, trang phục hoặc phong cách.',
-                      'FLUX will follow these images to keep the character, outfit or style.'
-                    )
-                  : sendPikaMode
-                    ? effectivePikaMode === 'first_frame'
-                      ? v(
-                          'Ảnh duy nhất này được dùng làm khung hình đầu của video.',
-                          'This single image is used as the first frame of the video.'
-                        )
-                      : v(
-                          'Pika dùng các ảnh này làm tham chiếu để giữ nhân vật, sản phẩm hoặc phong cách. JPG, PNG hoặc WebP.',
-                          'Pika uses these images as references to keep the character, product or style. JPG, PNG or WebP.'
-                        )
+
+              <div className="rounded-xl border border-[#26324D] bg-[#0B1220]/60 p-3 text-[12px] leading-relaxed text-[#CBD5E1] space-y-1.5">
+                <p>
+                  <strong className="text-[#F8FAFC]">{v('Ảnh 1 là ảnh gốc.', 'Image 1 is the base image.')}</strong>{' '}
+                  {v(
+                    'AI dựng hoặc chỉnh sửa từ ảnh này. Nếu chỉ tải 1 ảnh thì ảnh đó làm ảnh gốc, không có ảnh tham chiếu.',
+                    'The AI builds or edits from this image. With only one image, it becomes the base image and there are no references.'
+                  )}
+                </p>
+                <p>
+                  {v(
+                    'Từ ảnh thứ 2 trở đi là ảnh tham chiếu, dùng để giữ nhân vật, trang phục hoặc phong cách.',
+                    'From the second image on, images are references that keep the character, outfit or style.'
+                  )}
+                </p>
+                <p>
+                  {v(
+                    'Muốn đổi ảnh gốc, bấm "Làm ảnh gốc" ở ảnh bạn chọn.',
+                    'To change the base image, press "Make base" on the image you want.'
+                  )}
+                </p>
+                <p className="text-[#94A3B8]">
+                  {isImage
+                    ? v(
+                        'Klein chỉnh sửa ảnh gốc theo mô tả, còn ảnh tham chiếu giữ nhân vật và phong cách.',
+                        'Klein edits the base image as described, and the references keep the character and style.'
+                      )
                     : pipeline === 'image_to_video'
                       ? v(
-                          'Ảnh đầu tiên được dùng làm khung hình đầu của video.',
-                          'The first image is used as the first frame of the video.'
+                          'Ảnh gốc được dùng làm khung hình đầu của video.',
+                          'The base image is used as the first frame of the video.'
                         )
                       : v(
-                          'FLUX dùng các ảnh này để dựng khung hình đầu theo mô tả, rồi video chuyển động từ khung đó. JPG, PNG hoặc WebP.',
-                          'FLUX uses these images to build the first frame from your description, then the video animates from it. JPG, PNG or WebP.'
+                          'Klein tạo khung hình đầu từ ảnh gốc và ảnh tham chiếu, rồi Pika làm chuyển động cho khung đó.',
+                          'Klein builds the first frame from the base and reference images, then Pika animates that frame.'
                         )}
-              </p>
+                </p>
+              </div>
+
+              <details className="text-[12px] text-[#94A3B8]">
+                <summary className="cursor-pointer text-[#FF9F1C] font-semibold select-none">
+                  {v('Hướng dẫn chi tiết', 'Detailed guide')}
+                </summary>
+                <div className="mt-2 space-y-2 leading-relaxed">
+                  <p className="font-semibold text-[#F8FAFC]">{v('Các bước', 'Steps')}</p>
+                  <p>
+                    {v(
+                      '1. Tải ảnh gốc (ảnh 1). 2. Nếu cần giữ thêm người, trang phục hoặc phong cách, tải ảnh tham chiếu (ảnh 2, 3). 3. Viết prompt mô tả cảnh, nhắc đến từng người theo vị trí.',
+                      '1. Upload the base image (image 1). 2. If you need to keep another person, outfit or style, add reference images (images 2 and 3). 3. Write a prompt describing the scene, naming each person by position.'
+                    )}
+                  </p>
+                  <p className="font-semibold text-[#F8FAFC]">{v('Ví dụ ghép 2 người', 'Example: two people together')}</p>
+                  <p>
+                    {v(
+                      'Ảnh 1 là người A, ảnh 2 là người B. Prompt: "Người bên trái là người trong ảnh gốc, người bên phải là người trong ảnh tham chiếu, cùng đứng trong công viên dưới nắng nhẹ, nhìn thẳng vào camera."',
+                      'Image 1 is person A, image 2 is person B. Prompt: "The person on the left is the person from the base image, the person on the right is the person from the reference image, standing together in a park in soft sunlight, looking at the camera."'
+                    )}
+                  </p>
+                  <p className="font-semibold text-[#F8FAFC]">{v('Ảnh nên dùng', 'Good photos')}</p>
+                  <p>
+                    {v(
+                      'Rõ mặt, nhìn thẳng, ánh sáng đều, nền đơn giản, mỗi ảnh chỉ có một người. JPG, PNG hoặc WebP, tối đa 10MB mỗi ảnh.',
+                      'Clear face, facing the camera, even lighting, plain background, one person per photo. JPG, PNG or WebP, up to 10MB each.'
+                    )}
+                  </p>
+                  <p className="font-semibold text-[#F8FAFC]">{v('Nên tránh', 'Avoid')}</p>
+                  <p>
+                    {v(
+                      'Ảnh nhóm nhiều người, mặt bị che hoặc đeo kính đen, ảnh mờ. Các ảnh nên có ánh sáng và góc chụp gần nhau.',
+                      'Group photos, faces covered or wearing dark glasses, blurry photos. Try to keep lighting and camera angle similar across images.'
+                    )}
+                  </p>
+                </div>
+              </details>
 
               <div className="grid grid-cols-3 gap-3">
                 {referenceImages.map((imgUrl, idx) => (
@@ -781,9 +840,25 @@ function CreateVideoContent() {
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={imgUrl}
-                      alt={v(`Ảnh tham chiếu ${idx + 1}`, `Reference image ${idx + 1}`)}
+                      alt={idx === 0 ? v('Ảnh gốc', 'Base image') : v(`Ảnh tham chiếu ${idx}`, `Reference image ${idx}`)}
                       className="w-full h-full object-cover"
                     />
+                    <span
+                      className={`absolute top-1.5 left-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                        idx === 0 ? 'bg-[#FF9F1C] text-[#0B1220]' : 'bg-black/70 text-white'
+                      }`}
+                    >
+                      {idx === 0 ? v('Ảnh gốc', 'Base') : v(`Tham chiếu ${idx}`, `Ref ${idx}`)}
+                    </span>
+                    {idx > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => promoteToBase(idx)}
+                        className="absolute bottom-1.5 left-1.5 bg-black/70 hover:bg-[#FF9F1C] hover:text-[#0B1220] text-white text-[10px] font-semibold px-1.5 py-0.5 rounded transition-colors"
+                      >
+                        {v('Làm ảnh gốc', 'Make base')}
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => removeImage(idx)}
