@@ -35,6 +35,7 @@ export default function JobDetailPage({
   const loc = en ? 'en-US' : 'vi-VN';
   const [job, setJob] = useState<VideoJob | null>(null);
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
+  const [fastDownloadUrl, setFastDownloadUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -45,29 +46,20 @@ export default function JobDetailPage({
   const [copiedPrompt, setCopiedPrompt] = useState(false);
 
   useEffect(() => {
-    let timer: ReturnType<typeof setInterval> | null = null;
-    let stopped = false;
-    // Dừng hẳn khi job đã kết thúc (không còn thay đổi), tránh gọi API mãi
-    const stop = () => {
-      stopped = true;
-      if (timer) clearInterval(timer);
-      timer = null;
-    };
-
     async function fetchJob() {
-      if (stopped || document.hidden) return;
       try {
         const res = await fetch(`/api/jobs/${id}`);
         const data = await res.json();
         if (!res.ok) {
           setErrorMsg(data.error?.message || v('Không tìm thấy tác vụ video này', 'This video job could not be found'));
-          stop();
         } else {
           setJob(data.job);
           if (data.downloadUrl) {
             setDownloadUrl(data.downloadUrl);
           }
-          if (data.job && ['done', 'failed', 'cancelled', 'refunded'].includes(data.job.status)) stop();
+          if (data.fastDownloadUrl) {
+            setFastDownloadUrl(data.fastDownloadUrl);
+          }
         }
       } catch {
         setErrorMsg(v('Lỗi kết nối khi tải dữ liệu tác vụ', 'Connection error while loading job data'));
@@ -76,9 +68,9 @@ export default function JobDetailPage({
       }
     }
 
-    void fetchJob();
-    timer = setInterval(fetchJob, 6000);
-    return stop;
+    fetchJob();
+    const interval = setInterval(fetchJob, 6000);
+    return () => clearInterval(interval);
   }, [id]);
 
   const handleCopyPrompt = () => {
@@ -95,6 +87,14 @@ export default function JobDetailPage({
       setReportModalOpen(false);
     }, 2000);
   };
+
+  // Chế độ hành động đã xong: hiện hai video cạnh nhau (bản thường và bản x1.25)
+  const dual = !!job && job.status === 'done' && job.kind !== 'image' && !!downloadUrl && !!fastDownloadUrl;
+  const aspectClass = job?.options.aspectRatio === '9:16'
+    ? 'aspect-[9/16]'
+    : job?.options.aspectRatio === '1:1'
+    ? 'aspect-square'
+    : 'aspect-[16/9]';
 
   return (
     <div className="min-h-screen bg-[#0B1220] text-[#F8FAFC] flex flex-col">
@@ -133,6 +133,45 @@ export default function JobDetailPage({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             {/* Left: Video Player or Progress State */}
             <div className="lg:col-span-7 space-y-4">
+              {dual && job && (
+                <div className="bg-[#121B2E] border border-[#26324D] rounded-2xl p-3 sm:p-4 shadow-xl">
+                  <div className="grid grid-cols-2 gap-3 sm:gap-4">
+                    {[
+                      { key: 'normal', label: v('Bản thường (1x)', 'Normal (1x)'), src: downloadUrl as string, file: `sonnestra_video_${job.id}.mp4` },
+                      { key: 'fast', label: v('Bản hành động (x1.25)', 'Action version (x1.25)'), src: fastDownloadUrl as string, file: `sonnestra_video_${job.id}_x1.25.mp4` },
+                    ].map((item) => (
+                      <div key={item.key} className="space-y-2.5 min-w-0">
+                        <div className={`relative bg-black rounded-xl overflow-hidden w-full ${aspectClass}`}>
+                          <video
+                            src={item.src}
+                            controls
+                            autoPlay
+                            muted
+                            loop
+                            playsInline
+                            className="w-full h-full object-cover"
+                          />
+                        </div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-[#F8FAFC] truncate">{item.label}</span>
+                          <a
+                            href={item.src}
+                            download={item.file}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="shrink-0 bg-[#FF9F1C] hover:bg-[#FFB347] text-[#0B1220] py-1.5 px-3 rounded-lg font-bold text-[11px] flex items-center gap-1.5 transition-all"
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                            <span>{v('Tải về', 'Download')}</span>
+                          </a>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {!dual && (
               <div className="bg-[#121B2E] border border-[#26324D] rounded-2xl p-3 sm:p-4 shadow-xl">
                 <div
                   className={`relative bg-black rounded-xl overflow-hidden mx-auto flex items-center justify-center ${
@@ -178,9 +217,17 @@ export default function JobDetailPage({
                 </div>
               </div>
 
+              )}
+
+              {job && job.status === 'done' && job.options.actionMode && !fastDownloadUrl && job.kind !== 'image' && (
+                <p className="text-[11px] text-[#FBBF24] leading-relaxed">
+                  {v('Bản tăng tốc x1.25 không được tạo cho tác vụ này. Bạn vẫn có bản thường bên dưới.', 'The x1.25 version could not be made for this job. The normal version is still available below.')}
+                </p>
+              )}
+
               {/* Action Buttons */}
               <div className="flex flex-wrap items-center gap-3">
-                {job.status === 'done' && downloadUrl && (
+                {job.status === 'done' && downloadUrl && !dual && (
                   <a
                     href={downloadUrl}
                     download={job.kind === 'image' ? `sonnestra_anh_${job.id}.png` : `sonnestra_video_${job.id}.mp4`}

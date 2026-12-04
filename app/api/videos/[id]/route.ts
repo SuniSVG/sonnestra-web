@@ -27,14 +27,18 @@ export async function GET(
       );
     }
 
-    if (job.status !== 'done' || !job.output_key) {
+    // ?variant=fast: bản tăng tốc x1.25 (chế độ hành động). Mặc định: bản thường.
+    const fast = req.nextUrl.searchParams.get('variant') === 'fast';
+    const key = fast ? job.fast_output_key : job.output_key;
+
+    if (job.status !== 'done' || !key) {
       return NextResponse.json(
         { error: { code: 'NOT_READY', message: 'Video chưa sẵn sàng' } },
         { status: 409 }
       );
     }
 
-    return NextResponse.redirect(generateMediaUrl(job.output_key), 302);
+    return NextResponse.redirect(generateMediaUrl(key), 302);
   } catch (error) {
     console.error('[videos] lỗi:', error);
     return NextResponse.json(

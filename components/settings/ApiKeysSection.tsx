@@ -19,19 +19,15 @@ interface Notice {
   text: string;
 }
 
-/** Toàn bộ endpoint của /api/v1, đúng với docs/API-V1.md. Thêm endpoint mới thì thêm vào đây. */
 const ENDPOINTS: Array<{ method: string; path: string; noteKey: MessageKey }> = [
-  { method: 'GET', path: '/api/v1/health', noteKey: 'apikeys.ep.health' },
   { method: 'GET', path: '/api/v1/me', noteKey: 'apikeys.ep.balance' },
   { method: 'GET', path: '/api/v1/tokens', noteKey: 'apikeys.ep.tokens' },
   { method: 'GET', path: '/api/v1/jobs', noteKey: 'apikeys.ep.jobsList' },
   { method: 'POST', path: '/api/v1/jobs', noteKey: 'apikeys.ep.jobsCreate' },
   { method: 'GET', path: '/api/v1/jobs/{id}', noteKey: 'apikeys.ep.jobDetail' },
   { method: 'GET', path: '/api/v1/jobs/{id}/download', noteKey: 'apikeys.ep.jobDownload' },
+  { method: 'GET', path: '/api/v1/jobs/{id}/download?variant=fast', noteKey: 'apikeys.ep.jobDownloadFast' },
   { method: 'POST', path: '/api/v1/jobs/{id}/cancel', noteKey: 'apikeys.ep.jobCancel' },
-  { method: 'POST', path: '/api/v1/uploads/reference', noteKey: 'apikeys.ep.upload' },
-  { method: 'GET', path: '/api/v1/prompts', noteKey: 'apikeys.ep.prompts' },
-  { method: 'GET', path: '/api/v1/script-prompts', noteKey: 'apikeys.ep.scriptPrompts' },
 ];
 
 export default function ApiKeysSection() {
@@ -44,7 +40,7 @@ export default function ApiKeysSection() {
   const [creating, setCreating] = useState(false);
   const [revokingId, setRevokingId] = useState<string | null>(null);
   const [newKey, setNewKey] = useState<{ key: string; name: string } | null>(null);
-  const [copied, setCopied] = useState<'key' | 'example' | 'flow' | null>(null);
+  const [copied, setCopied] = useState<'key' | 'example' | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [origin, setOrigin] = useState('https://ten-mien-cua-ban.com');
 
@@ -123,7 +119,7 @@ export default function ApiKeysSection() {
     }
   };
 
-  const copy = async (text: string, which: 'key' | 'example' | 'flow') => {
+  const copy = async (text: string, which: 'key' | 'example') => {
     try {
       await navigator.clipboard.writeText(text);
       setCopied(which);
@@ -134,26 +130,7 @@ export default function ApiKeysSection() {
   };
 
   const atLimit = keys.length >= max;
-  const keyText = newKey?.key ?? '<KHÓA_CỦA_BẠN>';
-  const exampleCurl = `curl ${origin}/api/v1/me \\\n  -H "Authorization: Bearer ${keyText}"`;
-  const flowExample = [
-    `KEY="${keyText}"`,
-    `BASE="${origin}"`,
-    '',
-    '# 1. Tạo video (lưu lại job.id trong phản hồi)',
-    'curl -s -X POST "$BASE/api/v1/jobs" \\',
-    '  -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \\',
-    '  -d \'{"kind":"video","prompt":"Một chú mèo đi dạo trong vườn hoa","duration":"5s","aspectRatio":"9:16"}\'',
-    '',
-    '# 2. Hỏi trạng thái mỗi 5-10 giây cho tới khi status là "done"',
-    'curl -s "$BASE/api/v1/jobs/<JOB_ID>" -H "Authorization: Bearer $KEY"',
-    '',
-    '# 3a. Lấy link tải dạng JSON (url, expires_at, filename)',
-    'curl -s "$BASE/api/v1/jobs/<JOB_ID>/download?format=json" -H "Authorization: Bearer $KEY"',
-    '',
-    '# 3b. Hoặc tải thẳng về máy (ảnh dùng cùng endpoint)',
-    'curl -L "$BASE/api/v1/jobs/<JOB_ID>/download" -H "Authorization: Bearer $KEY" -o video.mp4',
-  ].join('\n');
+  const exampleCurl = `curl ${origin}/api/v1/me \\\n  -H "Authorization: Bearer ${newKey?.key ?? '<KHÓA_CỦA_BẠN>'}"`;
 
   return (
     <SettingsRow id="api" title={t('apikeys.title')} desc={t('apikeys.desc', { max })}>
@@ -252,26 +229,6 @@ export default function ApiKeysSection() {
                 {copied === 'example' ? <CheckCircle2 className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
               </button>
             </div>
-          </div>
-          <div className="space-y-2">
-            <p className="text-xs text-[#94A3B8]">
-              {t('apikeys.baseUrl')} <code className="break-all font-mono text-[#CBD5E1]">{origin}</code>
-            </p>
-            <p className="text-xs font-medium text-[#CBD5E1]">{t('apikeys.flowTitle')}</p>
-            <div className="relative">
-              <pre className="overflow-x-auto rounded-lg border border-[#1E293B] bg-[#070C16] p-3 pr-12 font-mono text-xs text-[#CBD5E1]">
-                {flowExample}
-              </pre>
-              <button
-                type="button"
-                onClick={() => copy(flowExample, 'flow')}
-                aria-label={t('apikeys.copyFlow')}
-                className="absolute right-2 top-2 rounded-md p-1.5 text-[#94A3B8] hover:bg-[#1A2540] hover:text-[#F8FAFC]"
-              >
-                {copied === 'flow' ? <CheckCircle2 className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-              </button>
-            </div>
-            <p className="text-[11px] text-[#64748B]">{t('apikeys.flowNote')}</p>
           </div>
           <ul className="space-y-1.5 text-xs">
             {ENDPOINTS.map((ep) => (

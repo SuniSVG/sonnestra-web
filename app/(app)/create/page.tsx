@@ -1,18 +1,17 @@
 'use client';
 
 import React, { useState, useEffect, useRef, Suspense } from 'react';
-import { referenceMimeOf } from '@/lib/upload/reference-mime';
 import { useSearchParams } from 'next/navigation';
 import Link from '@/components/i18n/LocalizedLink';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import AuthGate from '@/components/AuthGate';
-import { hasFixedResolution, imageCreditCost, videoCreditCost, VIDEO_DURATIONS, videoChunksOf, type VideoDuration, type VideoService } from '@/config/pricing';
+import { hasFixedResolution, imageCreditCostFor, videoCreditCost, VIDEO_DURATIONS, videoChunksOf, type VideoDuration, type VideoService } from '@/config/pricing';
 import { SONNESTRA_PRESETS, SonnestraPreset, PipelineMode } from '@/config/presets';
 import type { VideoJob } from '@/lib/types';
-import { previewUrlOf } from '@/lib/jobs/preview';
 import { createSupabaseStorageClient } from '@/lib/supabase/browser';
 import { emitCredits } from '@/lib/credits-events';
+import { maxReferenceImages } from '@/lib/reference-limits';
 import { useLocale } from '@/components/i18n/LocaleProvider';
 import {
   Sparkles,
@@ -57,12 +56,11 @@ function CreateVideoContent() {
   // Loại đầu ra: video (mặc định) hoặc ảnh (FLUX 3 Klein, có thể kèm ảnh tham chiếu)
   const [kind, setKind] = useState<'video' | 'image'>('video');
   // Mô hình ảnh: FLUX là mặc định. Qwen chỉ khi người dùng chọn.
-  const [imageService, setImageService] = useState<'flux' | 'qwen'>('flux');
+  const [imageService, setImageService] = useState<'flux' | 'qwen' | 'minimax'>('flux');
   const isImage = kind === 'image';
-  // Chế độ Pika (VPS v29) và FLUX: mặc định Text khi chưa có ảnh; hai chế độ này tự đồng bộ theo số ảnh
-  const [pikaMode, setPikaMode] = useState<PikaModeValue>('text');
-  const [imageMode, setImageMode] = useState<FluxModeValue>('text');
   const [voiceGender, setVoiceGender] = useState<'' | 'nu' | 'nam'>('');
+  // Chế độ hành động: xuất thêm bản video tăng tốc x1.25 (chỉ với video)
+  const [actionMode, setActionMode] = useState(false);
 
   // System & Balance State
   const [balance, setBalance] = useState<number>(0);
@@ -72,51 +70,34 @@ function CreateVideoContent() {
   const [successToast, setSuccessToast] = useState<string | null>(null);
 
   // Giá tính theo dịch vụ đang chọn (Pika được tính như 720p vì luôn xuất 768p)
-  const creditCost = isImage ? imageCreditCost() : videoCreditCost(service, duration, resolution);
+  const creditCost = isImage ? imageCreditCostFor(imageService) : videoCreditCost(service, duration, resolution);
   const imageTag = v('(ảnh)', '(image)');
   const serviceName = isImage
-    ? (imageService === 'qwen' ? `Qwen-Image 2.1 ${imageTag}` : `FLUX 3 Klein ${imageTag}`)
+    ? (imageService === 'qwen' ? `Qwen-Image 2.1 ${imageTag}` : imageService === 'minimax' ? `MiniMax H3 Image ${imageTag}` : `FLUX 3 Klein ${imageTag}`)
     : service === 'pika' ? 'Pika H3 Flex' : service === 'ltx' ? 'LTX 2.3' : 'Wan 2.2 + FLUX';
   const fixedRes = hasFixedResolution(service);
   const hasEnoughCredits = balance >= creditCost;
+  // Số ảnh tham chiếu tối đa theo dịch vụ (Pika 9, Wan/LTX 8, FLUX ảnh 3, MiniMax ảnh 8)
+  const maxRefs = maxReferenceImages({ kind, service, imageService });
 
-  const refCount = referenceImages.length;
-  // Tối đa 3 ảnh: ảnh đầu là ảnh gốc, ảnh 2 và 3 là ảnh tham chiếu (Klein nhận đúng thứ tự này)
-  const maxRefs = 3;
-  // Chế độ Pika do người dùng chọn; pipeline chỉ đặt mặc định (xem effect bên dưới), không khóa
-  const effectivePikaMode: PikaModeValue = pikaMode;
-  const sendPikaMode = !isImage && service === 'pika';
-  const sendImageMode = isImage && imageService === 'flux';
-
-  const isPikaModeDisabled = (m: PikaModeValue): boolean => {
-    if (m === 'text') return refCount > 0;
-    if (m === 'first_frame') return refCount === 0 || refCount > 1;
-    return refCount === 0;
-  };
-  const isFluxModeDisabled = (m: FluxModeValue): boolean =>
-    m === 'text' ? refCount > 0 : refCount === 0;
-
-  // Khi số ảnh đổi, đưa chế độ về trạng thái hợp lệ (0 ảnh: Text; có ảnh: không còn Text)
-  // Ảnh đầu tiên ở pipeline Image to Video mặc định là Khung đầu; các trường hợp còn lại mặc định Tham chiếu.
+  // Đổi sang dịch vụ có giới hạn thấp hơn thì bỏ bớt ảnh cuối, giữ các ảnh đầu tiên
   useEffect(() => {
-    setPikaMode((prev) => {
-      if (refCount === 0) return 'text';
-      if (prev === 'text') return pipeline === 'image_to_video' && refCount === 1 ? 'first_frame' : 'reference';
-      if (refCount > 1 && prev === 'first_frame') return 'reference';
-      return prev;
-    });
-    setImageMode(refCount === 0 ? 'text' : 'reference');
-  }, [refCount, pipeline]);
+    if (referenceImages.length <= maxRefs) return;
+    referenceImages.slice(maxRefs).forEach((u) => URL.revokeObjectURL(u));
+    setReferenceImages((prev) => prev.slice(0, maxRefs));
+    setReferenceFiles((prev) => prev.slice(0, maxRefs));
+    setErrorMsg(v(
+      `Dịch vụ này chỉ nhận tối đa ${maxRefs} ảnh tham chiếu, đã giữ ${maxRefs} ảnh đầu tiên.`,
+      `This service accepts up to ${maxRefs} reference images, the first ${maxRefs} were kept.`
+    ));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [maxRefs]);
 
   // Đếm lỗi liên tiếp của việc tải danh sách job. Sau 3 lần lỗi thì dừng polling, không spam máy chủ.
   const jobsFailures = useRef(0);
   const pollTimer = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  const lastEmittedBalance = useRef<number | null>(null);
-
   const fetchJobsAndBalance = async () => {
-    // Tab ẩn thì không cần làm mới; khi quay lại tab sẽ tải ngay
-    if (typeof document !== 'undefined' && document.hidden) return;
     try {
       const res = await fetch('/api/jobs');
       if (res.ok) {
@@ -124,11 +105,7 @@ function CreateVideoContent() {
         jobsFailures.current = 0;
         if (typeof data.balance === 'number') {
           setBalance(data.balance);
-          // Chỉ báo cho navbar khi số dư đổi, để không kích hoạt tải lại số token mỗi 5 giây
-          if (data.balance !== lastEmittedBalance.current) {
-            lastEmittedBalance.current = data.balance;
-            emitCredits(data.balance);
-          }
+          emitCredits(data.balance);
         }
         if (Array.isArray(data.jobs)) setJobs(data.jobs);
         return;
@@ -158,20 +135,9 @@ function CreateVideoContent() {
 
   useEffect(() => {
     void fetchJobsAndBalance();
+    pollTimer.current = setInterval(fetchJobsAndBalance, 5000);
+    return () => { if (pollTimer.current) clearInterval(pollTimer.current); };
   }, []);
-
-  // Có tác vụ đang chờ hoặc đang chạy: làm mới 5 giây; nhàn rỗi: 30 giây
-  const hasActiveJobs = jobs.some((j) => j.status === 'queued' || j.status === 'running');
-  useEffect(() => {
-    pollTimer.current = setInterval(fetchJobsAndBalance, hasActiveJobs ? 5000 : 30000);
-    const onVisible = () => { if (!document.hidden) void fetchJobsAndBalance(); };
-    document.addEventListener('visibilitychange', onVisible);
-    return () => {
-      if (pollTimer.current) clearInterval(pollTimer.current);
-      document.removeEventListener('visibilitychange', onVisible);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hasActiveJobs]);
 
   // Áp dụng mặc định trong Cài đặt. Tỷ lệ trên URL (?ratio=) vẫn được ưu tiên.
   useEffect(() => {
@@ -208,7 +174,7 @@ function CreateVideoContent() {
     if (next === 'image' && imageService === 'qwen') clearReferences();
   };
 
-  const handleImageServiceChange = (next: 'flux' | 'qwen') => {
+  const handleImageServiceChange = (next: 'flux' | 'qwen' | 'minimax') => {
     setImageService(next);
     if (next === 'qwen') clearReferences();
   };
@@ -223,13 +189,14 @@ function CreateVideoContent() {
   };
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    // Chép danh sách trước khi reset ô chọn, để chọn lại đúng tệp đó vẫn kích hoạt onChange
-    const files = Array.from(e.target.files ?? []);
-    e.target.value = '';
-    if (files.length === 0) return;
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
 
     if (referenceImages.length + files.length > maxRefs) {
-      setErrorMsg(v(`Bạn chỉ có thể tải lên tối đa ${maxRefs} ảnh tham chiếu.`, `You can upload up to ${maxRefs} reference images.`));
+      setErrorMsg(v(
+        `Bạn chỉ có thể tải lên tối đa ${maxRefs} ảnh tham chiếu cho dịch vụ này.`,
+        `You can upload up to ${maxRefs} reference images for this service.`
+      ));
       return;
     }
 
@@ -241,7 +208,7 @@ function CreateVideoContent() {
         setErrorMsg(v(`Tệp "${file.name}" vượt quá kích thước 10MB.`, `"${file.name}" is larger than 10MB.`));
         return;
       }
-      if (!referenceMimeOf(file)) {
+      if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
         setErrorMsg(v(`Tệp "${file.name}" không đúng định dạng JPG/PNG/WebP.`, `"${file.name}" is not a JPG, PNG or WebP file.`));
         return;
       }
@@ -253,19 +220,6 @@ function CreateVideoContent() {
     setErrorMsg(null);
     setReferenceImages((prev) => [...prev, ...newImgs]);
     setReferenceFiles((prev) => [...prev, ...newFiles]);
-  };
-
-  // Đưa một ảnh lên vị trí ảnh gốc (vị trí 0), các ảnh khác giữ nguyên thứ tự
-  const promoteToBase = (index: number) => {
-    if (index <= 0) return;
-    const move = <T,>(list: T[]): T[] => {
-      const next = [...list];
-      const [picked] = next.splice(index, 1);
-      next.unshift(picked);
-      return next;
-    };
-    setReferenceImages((prev) => move(prev));
-    setReferenceFiles((prev) => move(prev));
   };
 
   const removeImage = (index: number) => {
@@ -286,8 +240,7 @@ function CreateVideoContent() {
       prep = await fetch('/api/uploads/reference', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ files: files.map((f) => ({ mime: referenceMimeOf(f) ?? f.type, size: f.size })) }),
-        signal: AbortSignal.timeout(30_000),
+        body: JSON.stringify({ files: files.map((f) => ({ mime: f.type, size: f.size })) }),
       });
     } catch {
       throw new Error(v('Không kết nối được máy chủ để tải ảnh lên.', 'Could not reach the server to upload images.'));
@@ -299,13 +252,9 @@ function CreateVideoContent() {
     const paths: string[] = [];
     for (let i = 0; i < files.length; i++) {
       const { path, token } = prepData.uploads[i];
-      const { error } = await withTimeout(
-        supabase.storage
-          .from('reference-images')
-          .uploadToSignedUrl(path, token, files[i], { contentType: referenceMimeOf(files[i]) ?? files[i].type }),
-        120_000,
-        v(`Tải ảnh "${files[i].name}" quá lâu. Kiểm tra mạng rồi thử lại.`, `Uploading "${files[i].name}" took too long. Check your connection and try again.`)
-      );
+      const { error } = await supabase.storage
+        .from('reference-images')
+        .uploadToSignedUrl(path, token, files[i], { contentType: files[i].type });
       if (error) throw new Error(v(`Tải ảnh "${files[i].name}" thất bại: ${error.message}`, `Failed to upload "${files[i].name}": ${error.message}`));
       paths.push(path);
     }
@@ -349,7 +298,6 @@ function CreateVideoContent() {
     try {
       const res = await fetch('/api/jobs', {
         method: 'POST',
-        signal: AbortSignal.timeout(60_000),
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           prompt: prompt.trim(),
@@ -362,8 +310,7 @@ function CreateVideoContent() {
           pipeline,
           service,
           referenceImages: referencePaths,
-          ...(sendPikaMode ? { pikaMode: effectivePikaMode } : {}),
-          ...(sendImageMode ? { imageMode } : {}),
+          actionMode: !isImage && actionMode,
           ...(!isImage && voiceText.trim()
             ? { voiceover: { text: voiceText.trim(), ...(voiceGender ? { gender: voiceGender } : {}) } }
             : {}),
@@ -389,18 +336,8 @@ function CreateVideoContent() {
         // Đã gửi thành công: xóa mô tả để không vô tình gửi lại cùng một tác vụ
         setPrompt('');
       }
-    } catch (err) {
-      const timedOut = err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError');
-      setErrorMsg(
-        timedOut
-          ? v(
-              'Máy chủ phản hồi quá chậm. Tác vụ có thể đã được tạo: kiểm tra danh sách tác vụ và số dư trước khi gửi lại, để tránh trừ credit hai lần.',
-              'The server responded too slowly. The job may already have been created: check your job list and balance before submitting again, to avoid being charged twice.'
-            )
-          : err instanceof Error && err.message
-            ? err.message
-            : v('Lỗi kết nối máy chủ khi gửi tác vụ.', 'Connection error while submitting the job.')
-      );
+    } catch {
+      setErrorMsg(v('Lỗi kết nối máy chủ khi gửi tác vụ.', 'Connection error while submitting the job.'));
     } finally {
       setSubmitting(false);
     }
@@ -490,15 +427,15 @@ function CreateVideoContent() {
               ))}
             </div>
             {isImage && (
-              <div className="grid grid-cols-2 gap-2 bg-[#0B1220] p-1.5 rounded-xl border border-[#26324D] mt-2">
-                {(['flux', 'qwen'] as const).map((m) => (
+              <div className="grid grid-cols-3 gap-2 bg-[#0B1220] p-1.5 rounded-xl border border-[#26324D] mt-2">
+                {(['flux', 'qwen', 'minimax'] as const).map((m) => (
                   <button
                     key={m}
                     type="button"
                     onClick={() => handleImageServiceChange(m)}
                     className={`py-2 rounded-lg text-xs font-bold transition-all ${imageService === m ? 'bg-[#FF9F1C] text-[#0B1220]' : 'text-[#94A3B8] hover:text-[#F8FAFC]'}`}
                   >
-                    {m === 'flux' ? v('FLUX 3 Klein (mặc định)', 'FLUX 3 Klein (default)') : 'Qwen-Image 2.1'}
+                    {m === 'flux' ? v('FLUX 3 Klein (mặc định)', 'FLUX 3 Klein (default)') : m === 'minimax' ? 'MiniMax H3 Image (5 credit)' : 'Qwen-Image 2.1'}
                   </button>
                 ))}
               </div>
@@ -596,39 +533,6 @@ function CreateVideoContent() {
 
             )}
 
-            {/* Chế độ Pika: Text, Khung đầu hoặc Tham chiếu */}
-            {sendPikaMode && (
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold uppercase tracking-wider text-[#F8FAFC] block">
-                {v('Chế độ Pika', 'Pika mode')}
-              </label>
-              <div className="grid grid-cols-3 gap-2 bg-[#0B1220] p-1.5 rounded-xl border border-[#26324D]">
-                {PIKA_MODE_OPTIONS.map((opt) => {
-                  const active = effectivePikaMode === opt.value;
-                  const disabled = isPikaModeDisabled(opt.value);
-                  return (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      disabled={disabled}
-                      onClick={() => setPikaMode(opt.value)}
-                      className={`py-2 px-1 rounded-lg text-xs font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed ${active ? 'bg-[#FF9F1C] text-[#0B1220]' : 'text-[#94A3B8] hover:text-[#F8FAFC] disabled:hover:text-[#94A3B8]'}`}
-                    >
-                      {en ? opt.labelEn : opt.labelVi}
-                    </button>
-                  );
-                })}
-              </div>
-              <p className="text-[11px] text-[#64748B] leading-relaxed">
-                {effectivePikaMode === 'text'
-                    ? v('Chỉ dùng mô tả chữ, không có ảnh. Thêm ảnh sẽ tự chuyển sang Tham chiếu.', 'Text only, no images. Adding an image switches to Reference.')
-                    : effectivePikaMode === 'first_frame'
-                      ? v('Ảnh duy nhất này là khung đầu của video.', 'This single image is the first frame of the video.')
-                      : v('Dùng 1-9 ảnh để giữ nhân vật, sản phẩm hoặc phong cách.', 'Use 1-9 images to keep the character, product or style.')}
-              </p>
-            </div>
-            )}
-
             {/* Pipeline Mode Switcher */}
             {!isImage && (
             <div className="space-y-1.5">
@@ -713,123 +617,36 @@ function CreateVideoContent() {
               />
             </div>
 
-            {/* Chế độ FLUX: Text hoặc Tham chiếu (VPS v29) */}
-            {sendImageMode && (
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold uppercase tracking-wider text-[#F8FAFC] block">
-                {v('Chế độ FLUX', 'FLUX mode')}
-              </label>
-              <div className="grid grid-cols-2 gap-2 bg-[#0B1220] p-1.5 rounded-xl border border-[#26324D]">
-                {FLUX_MODE_OPTIONS.map((opt) => {
-                  const active = imageMode === opt.value;
-                  const disabled = isFluxModeDisabled(opt.value);
-                  return (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      disabled={disabled}
-                      onClick={() => setImageMode(opt.value)}
-                      className={`py-2 px-1 rounded-lg text-xs font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed ${active ? 'bg-[#FF9F1C] text-[#0B1220]' : 'text-[#94A3B8] hover:text-[#F8FAFC] disabled:hover:text-[#94A3B8]'}`}
-                    >
-                      {en ? opt.labelEn : opt.labelVi}
-                    </button>
-                  );
-                })}
-              </div>
-              <p className="text-[11px] text-[#64748B] leading-relaxed">
-                {imageMode === 'text'
-                  ? v('FLUX vẽ ảnh chỉ từ mô tả. Thêm ảnh sẽ tự chuyển sang Tham chiếu.', 'FLUX draws from the description only. Adding an image switches to Reference.')
-                  : v('FLUX bám theo 1-3 ảnh để giữ nhân vật, trang phục hoặc phong cách.', 'FLUX follows 1-3 images to keep the character, outfit or style.')}
-              </p>
-            </div>
-            )}
-
             {/* Reference Images Upload (Required if Image-to-Video) */}
-            {(!isImage || imageService === 'flux') && (
-            <div className="space-y-3">
+            {(!isImage || imageService !== 'qwen') && (
+            <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold uppercase tracking-wider text-[#F8FAFC] flex items-center gap-1.5">
                   <Upload className="w-3.5 h-3.5 text-[#FF9F1C]" />
-                  <span>{v('Ảnh gốc và ảnh tham chiếu', 'Base and reference images')} {v('(Tùy chọn)', '(optional)')}</span>
+                  <span>
+                    {v('Ảnh tham chiếu', 'Reference images')} {!isImage && pipeline === 'image_to_video' ? v('(Bắt buộc)', '(required)') : v('(Tùy chọn)', '(optional)')}
+                  </span>
                 </span>
                 <span className="text-[11px] text-[#94A3B8]">
                   {referenceImages.length} / {maxRefs} {v('ảnh', 'images')}
                 </span>
               </div>
-
-              <div className="rounded-xl border border-[#26324D] bg-[#0B1220]/60 p-3 text-[12px] leading-relaxed text-[#CBD5E1] space-y-1.5">
-                <p>
-                  <strong className="text-[#F8FAFC]">{v('Ảnh 1 là ảnh gốc.', 'Image 1 is the base image.')}</strong>{' '}
-                  {v(
-                    'AI dựng hoặc chỉnh sửa từ ảnh này. Nếu chỉ tải 1 ảnh thì ảnh đó làm ảnh gốc, không có ảnh tham chiếu.',
-                    'The AI builds or edits from this image. With only one image, it becomes the base image and there are no references.'
-                  )}
-                </p>
-                <p>
-                  {v(
-                    'Từ ảnh thứ 2 trở đi là ảnh tham chiếu, dùng để giữ nhân vật, trang phục hoặc phong cách.',
-                    'From the second image on, images are references that keep the character, outfit or style.'
-                  )}
-                </p>
-                <p>
-                  {v(
-                    'Muốn đổi ảnh gốc, bấm "Làm ảnh gốc" ở ảnh bạn chọn.',
-                    'To change the base image, press "Make base" on the image you want.'
-                  )}
-                </p>
-                <p className="text-[#94A3B8]">
-                  {isImage
+              <p className="text-[11px] text-[#64748B] leading-relaxed">
+                {isImage
+                  ? v(
+                      'FLUX sẽ bám theo ảnh này để giữ nhân vật, trang phục hoặc phong cách.',
+                      'FLUX will follow these images to keep the character, outfit or style.'
+                    )
+                  : pipeline === 'image_to_video'
                     ? v(
-                        'Klein chỉnh sửa ảnh gốc theo mô tả, còn ảnh tham chiếu giữ nhân vật và phong cách.',
-                        'Klein edits the base image as described, and the references keep the character and style.'
+                        'Ảnh đầu tiên được dùng làm khung hình đầu của video.',
+                        'The first image is used as the first frame of the video.'
                       )
-                    : pipeline === 'image_to_video'
-                      ? v(
-                          'Ảnh gốc được dùng làm khung hình đầu của video.',
-                          'The base image is used as the first frame of the video.'
-                        )
-                      : v(
-                          'Klein tạo khung hình đầu từ ảnh gốc và ảnh tham chiếu, rồi Pika làm chuyển động cho khung đó.',
-                          'Klein builds the first frame from the base and reference images, then Pika animates that frame.'
-                        )}
-                </p>
-              </div>
-
-              <details className="text-[12px] text-[#94A3B8]">
-                <summary className="cursor-pointer text-[#FF9F1C] font-semibold select-none">
-                  {v('Hướng dẫn chi tiết', 'Detailed guide')}
-                </summary>
-                <div className="mt-2 space-y-2 leading-relaxed">
-                  <p className="font-semibold text-[#F8FAFC]">{v('Các bước', 'Steps')}</p>
-                  <p>
-                    {v(
-                      '1. Tải ảnh gốc (ảnh 1). 2. Nếu cần giữ thêm người, trang phục hoặc phong cách, tải ảnh tham chiếu (ảnh 2, 3). 3. Viết prompt mô tả cảnh, nhắc đến từng người theo vị trí.',
-                      '1. Upload the base image (image 1). 2. If you need to keep another person, outfit or style, add reference images (images 2 and 3). 3. Write a prompt describing the scene, naming each person by position.'
-                    )}
-                  </p>
-                  <p className="font-semibold text-[#F8FAFC]">{v('Ví dụ ghép 2 người', 'Example: two people together')}</p>
-                  <p>
-                    {v(
-                      'Ảnh 1 là người A, ảnh 2 là người B. Prompt: "Người bên trái là người trong ảnh gốc, người bên phải là người trong ảnh tham chiếu, cùng đứng trong công viên dưới nắng nhẹ, nhìn thẳng vào camera."',
-                      'Image 1 is person A, image 2 is person B. Prompt: "The person on the left is the person from the base image, the person on the right is the person from the reference image, standing together in a park in soft sunlight, looking at the camera."'
-                    )}
-                  </p>
-                  <p className="font-semibold text-[#F8FAFC]">{v('Ảnh nên dùng', 'Good photos')}</p>
-                  <p>
-                    {v(
-                      'Rõ mặt, nhìn thẳng, ánh sáng đều, nền đơn giản, mỗi ảnh chỉ có một người. JPG, PNG hoặc WebP, tối đa 10MB mỗi ảnh.',
-                      'Clear face, facing the camera, even lighting, plain background, one person per photo. JPG, PNG or WebP, up to 10MB each.'
-                    )}
-                  </p>
-                  <p className="font-semibold text-[#F8FAFC]">{v('Nên tránh', 'Avoid')}</p>
-                  <p>
-                    {v(
-                      'Ảnh nhóm nhiều người, mặt bị che hoặc đeo kính đen, ảnh mờ. Các ảnh nên có ánh sáng và góc chụp gần nhau.',
-                      'Group photos, faces covered or wearing dark glasses, blurry photos. Try to keep lighting and camera angle similar across images.'
-                    )}
-                  </p>
-                </div>
-              </details>
+                    : v(
+                        'FLUX dùng các ảnh này để dựng khung hình đầu theo mô tả, rồi video chuyển động từ khung đó. JPG, PNG hoặc WebP.',
+                        'FLUX uses these images to build the first frame from your description, then the video animates from it. JPG, PNG or WebP.'
+                      )}
+              </p>
 
               <div className="grid grid-cols-3 gap-3">
                 {referenceImages.map((imgUrl, idx) => (
@@ -840,25 +657,9 @@ function CreateVideoContent() {
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={imgUrl}
-                      alt={idx === 0 ? v('Ảnh gốc', 'Base image') : v(`Ảnh tham chiếu ${idx}`, `Reference image ${idx}`)}
+                      alt={v(`Ảnh tham chiếu ${idx + 1}`, `Reference image ${idx + 1}`)}
                       className="w-full h-full object-cover"
                     />
-                    <span
-                      className={`absolute top-1.5 left-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded ${
-                        idx === 0 ? 'bg-[#FF9F1C] text-[#0B1220]' : 'bg-black/70 text-white'
-                      }`}
-                    >
-                      {idx === 0 ? v('Ảnh gốc', 'Base') : v(`Tham chiếu ${idx}`, `Ref ${idx}`)}
-                    </span>
-                    {idx > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => promoteToBase(idx)}
-                        className="absolute bottom-1.5 left-1.5 bg-black/70 hover:bg-[#FF9F1C] hover:text-[#0B1220] text-white text-[10px] font-semibold px-1.5 py-0.5 rounded transition-colors"
-                      >
-                        {v('Làm ảnh gốc', 'Make base')}
-                      </button>
-                    )}
                     <button
                       type="button"
                       onClick={() => removeImage(idx)}
@@ -973,6 +774,49 @@ function CreateVideoContent() {
               )}
             </div>
 
+            {/* Chế độ hành động: xuất thêm bản video tăng tốc x1.25. Không tính thêm credit. */}
+            {!isImage && (
+            <button
+              type="button"
+              role="switch"
+              aria-checked={actionMode}
+              onClick={() => setActionMode((on) => !on)}
+              className={`w-full flex items-center justify-between gap-4 p-3.5 rounded-xl border text-left transition-all ${
+                actionMode
+                  ? 'bg-[#1A2540] border-[#FF9F1C]'
+                  : 'bg-[#0B1220] border-[#26324D] hover:border-[#3a4b73]'
+              }`}
+            >
+              <span className="space-y-0.5">
+                <span className="block text-xs font-bold text-[#F8FAFC]">
+                  {v('Chế độ hành động (x1.25)', 'Action mode (x1.25)')}
+                </span>
+                <span className="block text-[11px] text-[#94A3B8] leading-relaxed">
+                  {actionMode
+                    ? v(
+                        'Sẽ xuất 2 video: bản thường và bản tăng tốc 1.25 lần. Không tốn thêm credit.',
+                        'Two videos will be exported: the normal one and a 1.25x faster one. No extra credits.'
+                      )
+                    : v(
+                        'Xuất thêm một bản video tăng tốc 1.25 lần bên cạnh bản thường. Không tốn thêm credit.',
+                        'Also export a 1.25x faster version next to the normal one. No extra credits.'
+                      )}
+                </span>
+              </span>
+              <span
+                className={`shrink-0 relative w-10 h-6 rounded-full transition-colors ${
+                  actionMode ? 'bg-[#FF9F1C]' : 'bg-[#26324D]'
+                }`}
+              >
+                <span
+                  className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white transition-transform ${
+                    actionMode ? 'translate-x-4' : ''
+                  }`}
+                />
+              </span>
+            </button>
+            )}
+
             {/* Giọng đọc VieNeu (tùy chọn): ghép thay âm thanh của video */}
             {!isImage && (
             <div className="space-y-1.5">
@@ -988,6 +832,14 @@ function CreateVideoContent() {
                 placeholder={v('Để trống nếu không cần giọng đọc. Video sẽ ghép lời này thay cho âm thanh gốc.', 'Leave empty if you do not need a voiceover. The video will use this text instead of the original audio.')}
                 className="w-full bg-[#0B1220] border border-[#26324D] rounded-xl p-3 text-sm text-[#F8FAFC] placeholder:text-[#64748B] focus:outline-none focus:border-[#FF9F1C]"
               />
+              {voiceText.trim() && (
+                <p className="text-[11px] text-[#94A3B8] leading-relaxed">
+                  {v(
+                    'Khi có giọng đọc, nhân vật trong video sẽ không được yêu cầu nói. Giọng VieNeu sẽ thay âm thanh.',
+                    'With a voiceover, characters in the video will not be asked to speak. VieNeu audio replaces the sound.'
+                  )}
+                </p>
+              )}
               {voiceText.trim() && (
                 <div className="flex gap-2 text-xs">
                   {(['', 'nu', 'nam'] as const).map((g) => (
@@ -1018,6 +870,9 @@ function CreateVideoContent() {
                     ? v('1 đoạn', '1 segment')
                     : v(`${videoChunksOf(duration)} đoạn nối`, `${videoChunksOf(duration)} chained segments`)}, {fixedRes ? (service === 'pika' ? '768p' : '~1MP') : resolution})
                 </span>
+                {!isImage && actionMode && (
+                  <span className="ml-1 text-[11px] text-[#FF9F1C]">{v('+ bản x1.25', '+ x1.25 version')}</span>
+                )}
               </div>
 
               <button
@@ -1094,29 +949,13 @@ function CreateVideoContent() {
                     )}
                   </div>
 
-                  {previewUrlOf(job) && (
-                    <figure className="space-y-1">
-                      <img
-                        src={previewUrlOf(job)!}
-                        alt={v('Khung đầu tạo từ ảnh tham chiếu', 'Keyframe created from the reference images')}
-                        loading="lazy"
-                        className="w-full max-h-56 object-contain rounded-lg bg-[#0B1120] border border-[#1A2540]"
-                      />
-                      <figcaption className="text-[11px] text-[#94A3B8]">
-                        {job.status === 'done'
-                          ? v('Khung đầu đã dùng để tạo video', 'Keyframe used to create the video')
-                          : v('Ảnh xem trước: video đang được tạo từ khung này', 'Preview: the video is being generated from this frame')}
-                      </figcaption>
-                    </figure>
-                  )}
-
                   <p className="text-xs text-[#F8FAFC] line-clamp-2 leading-relaxed font-mono">
                     &ldquo;{job.prompt}&rdquo;
                   </p>
 
                   <div className="flex items-center justify-between text-[11px] text-[#94A3B8] pt-1 border-t border-[#1A2540]">
                     <span>
-                      {job.options.aspectRatio} • {job.options.duration} • {job.credit_cost} cr
+                      {job.options.aspectRatio} • {job.options.duration} • {job.credit_cost} cr{job.options.actionMode ? ' • x1.25' : ''}
                     </span>
 
                     <div className="flex items-center gap-3">
@@ -1148,29 +987,6 @@ function CreateVideoContent() {
     </div>
   );
 }
-
-/** Chạy một promise nhưng tự báo lỗi sau `ms` mili giây, để nút gửi không bị kẹt vô thời hạn. */
-function withTimeout<T>(p: Promise<T>, ms: number, message: string): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error(message)), ms);
-  });
-  return Promise.race([p, timeout]).finally(() => clearTimeout(timer));
-}
-
-type PikaModeValue = 'text' | 'first_frame' | 'reference';
-type FluxModeValue = 'text' | 'reference';
-
-const PIKA_MODE_OPTIONS: { value: PikaModeValue; labelVi: string; labelEn: string }[] = [
-  { value: 'text', labelVi: 'Text (chỉ chữ)', labelEn: 'Text only' },
-  { value: 'first_frame', labelVi: 'Khung đầu (1 ảnh)', labelEn: 'First frame (1 image)' },
-  { value: 'reference', labelVi: 'Tham chiếu (1-9 ảnh)', labelEn: 'Reference (1-9 images)' },
-];
-
-const FLUX_MODE_OPTIONS: { value: FluxModeValue; labelVi: string; labelEn: string }[] = [
-  { value: 'text', labelVi: 'Text (chỉ chữ)', labelEn: 'Text only' },
-  { value: 'reference', labelVi: 'Tham chiếu (1-3 ảnh)', labelEn: 'Reference (1-3 images)' },
-];
 
 export default function CreateVideoPage() {
   const en = useLocale() === 'en';

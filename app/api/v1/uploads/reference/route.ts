@@ -14,7 +14,7 @@ import { REFERENCE_BUCKET } from '@/lib/validations/api';
 /**
  * POST /api/v1/uploads/reference
  * Body: chính byte của ảnh (image/png, image/jpeg hoặc image/webp), tối đa 4 MB.
- * Trả 201 { data: { path, mime, size } }. Dùng path này trong referenceImages khi tạo job.
+ * Trả 201 { path }. Dùng path này trong referenceImages khi tạo job.
  * Client không gọi Supabase trực tiếp: server tự lưu vào bucket trong thư mục của chủ khóa.
  */
 export async function POST(req: NextRequest) {

@@ -22,9 +22,9 @@ export const CREDIT_PACKS: CreditPack[] = [
     id: 'pack_trial',
     name: 'Dùng Thử',
     credits: 30,
-    priceVnd: 6000,
+    priceVnd: 15000,
     videoMinutes: 0.25,
-    pricePerMinuteVnd: 24000,
+    pricePerMinuteVnd: 60000,
     kind: 'credits',
     maxConcurrent: 1,
     description: 'Trải nghiệm lần đầu cho người mới, mỗi tài khoản mua 1 lần.',
@@ -40,9 +40,9 @@ export const CREDIT_PACKS: CreditPack[] = [
     id: 'pack_topup',
     name: 'Nạp Nhanh',
     credits: 60,
-    priceVnd: 12000,
+    priceVnd: 29000,
     videoMinutes: 0.5,
-    pricePerMinuteVnd: 24000,
+    pricePerMinuteVnd: 58000,
     kind: 'credits',
     maxConcurrent: 1,
     description: 'Mua thêm linh hoạt khi cần nạp nhanh ít credit.',
@@ -58,9 +58,9 @@ export const CREDIT_PACKS: CreditPack[] = [
     id: 'pack_boost',
     name: 'Nạp Mạnh',
     credits: 120,
-    priceVnd: 24000,
+    priceVnd: 55000,
     videoMinutes: 1,
-    pricePerMinuteVnd: 24000,
+    pricePerMinuteVnd: 55000,
     kind: 'credits',
     maxConcurrent: 1,
     description: 'Nạp nhiều hơn, giá mỗi phút thấp hơn cho nhu cầu thường xuyên.',
@@ -76,7 +76,7 @@ export const CREDIT_PACKS: CreditPack[] = [
     id: 'member_starter',
     name: 'Gói Khởi Đầu',
     credits: 80,
-    priceVnd: 16000,
+    priceVnd: 110000,
     kind: 'plan',
     validityDays: 30,
     dailyRegenTokens: 20,
@@ -88,7 +88,7 @@ export const CREDIT_PACKS: CreditPack[] = [
     id: 'member_creator',
     name: 'Gói Sáng Tạo',
     credits: 200,
-    priceVnd: 40000,
+    priceVnd: 260000,
     kind: 'plan',
     validityDays: 30,
     dailyRegenTokens: 40,
@@ -101,7 +101,7 @@ export const CREDIT_PACKS: CreditPack[] = [
     id: 'member_agency',
     name: 'Gói Doanh Nghiệp',
     credits: 500,
-    priceVnd: 100000,
+    priceVnd: 600000,
     kind: 'plan',
     validityDays: 30,
     dailyRegenTokens: 80,
@@ -113,7 +113,7 @@ export const CREDIT_PACKS: CreditPack[] = [
     id: 'member_bulk',
     name: 'Gói Sản Xuất',
     credits: 1333,
-    priceVnd: 266600,
+    priceVnd: 1500000,
     kind: 'plan',
     validityDays: 30,
     dailyRegenTokens: 150,
@@ -125,9 +125,8 @@ export const CREDIT_PACKS: CreditPack[] = [
 
 /** Số ngày của một kỳ gói thành viên (dùng để quy đổi token hồi theo tháng) */
 export const REGEN_WINDOW_DAYS = 30;
-/** Quy đổi: 10 token = 1 video 5 giây (720p) = 2.000đ. Tỉ giá: 1 token = 200đ. */
+/** Quy đổi: 10 token = 1 video 5 giây (720p) */
 export const TOKENS_PER_5S_VIDEO = 10;
-export const VND_PER_TOKEN = 200;
 
 
 
@@ -252,19 +251,18 @@ export function imageCreditCost(): number {
   return IMAGE_CREDIT_COST;
 }
 
+/** Giá một ảnh MiniMax H3 (4 MP, tối đa 8 ảnh tham chiếu). GIÁ TẠM, chưa được chủ sở hữu duyệt. */
+export const MINIMAX_IMAGE_CREDIT_COST = 5;
+/** Giá ảnh theo mô hình: MiniMax 5 credit, FLUX và Qwen 1 credit. */
+export function imageCreditCostFor(service: 'flux' | 'qwen' | 'minimax' | undefined): number {
+  return service === 'minimax' ? MINIMAX_IMAGE_CREDIT_COST : IMAGE_CREDIT_COST;
+}
+
 /** Nhãn cụm GPU hiển thị cho người dùng và lưu vào cột provider. */
 export function providerLabel(service: VideoService): string {
   if (service === 'pika') return 'pika-h3-flex';
   if (service === 'ltx') return 'ltx-2.3-10eros';
   return 'wan2.2';
-}
-
-/**
- * Giá một lần nâng cấp prompt bằng Gemini (credit). GIÁ TẠM, chưa được chủ sở hữu duyệt.
- */
-export const PROMPT_CREDIT_COST = 1;
-export function promptCreditCost(): number {
-  return PROMPT_CREDIT_COST;
 }
 
 /**
@@ -277,11 +275,6 @@ export function scriptCreditCost(): number {
 
 /** Nhãn cho job kịch bản. */
 export function scriptProviderLabel(): string {
-  return 'gemini-flash-lite';
-}
-
-/** Nhãn cho job prompt. */
-export function promptProviderLabel(): string {
   return 'gemini-flash-lite';
 }
 

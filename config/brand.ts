@@ -1,7 +1,7 @@
 export const BRAND = {
   name: 'SONNESTRA',
   tagline: 'Nền tảng tạo video AI chuẩn điện ảnh cho người sáng tạo Việt',
-  domain: 'sonnestra.io.vn',
+  domain: 'sonnestra.vn',
   supportEmail: 'hotro@sonnestra.vn',
   hotline: '1900 6868',
   companyName: 'CÔNG TY TNHH CÔNG NGHỆ SONNESTRA',

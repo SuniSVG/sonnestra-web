@@ -1,14 +1,5 @@
 import type {NextConfig} from 'next';
 
-/** Đường dẫn không bao giờ được lập chỉ mục (bản /en là rewrite của middleware nên khớp theo URL gốc). */
-const NOINDEX_PATHS = [
-  '/api/:path*',
-  '/en/api/:path*',
-  '/admin/:path*',
-  '/en/admin/:path*',
-  '/_sb/:path*',
-];
-
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
@@ -51,11 +42,6 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
-        // Video và ảnh tĩnh: trình duyệt giữ 1 ngày, không tải lại mỗi lần mở trang
-        source: '/:path(videos|images|brand)/:file*',
-        headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' }],
-      },
-      {
         source: '/(.*)',
         headers: [
           {
@@ -67,14 +53,14 @@ const nextConfig: NextConfig = {
             key: 'X-Frame-Options',
             value: 'DENY',
           },
-          // Content-Security-Policy KHÔNG đặt ở đây: nó cần nonce riêng cho từng yêu cầu nên do middleware.ts gắn
-          // (xem lib/security/csp.ts). Nếu thêm lại một CSP tĩnh ở đây, hai chính sách sẽ cùng áp dụng và chặn nhau.
           {
-            // Tách cửa sổ khỏi trang khác origin đã mở nó (chống rò rỉ qua window.opener).
-            // allow-popups vẫn cho popup do trang này mở (đăng nhập, GTM preview) hoạt động.
-            // Không kèm COEP nên không bật cross-origin isolation, onnxruntime vẫn chạy như cũ.
-            key: 'Cross-Origin-Opener-Policy',
-            value: 'same-origin-allow-popups',
+            key: 'Strict-Transport-Security',
+            value: 'max-age=31536000; includeSubDomains',
+          },
+          {
+            // Chạy ở chế độ báo cáo trước. Khi không còn cảnh báo trong console, đổi key thành Content-Security-Policy
+            key: 'Content-Security-Policy-Report-Only',
+            value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://www.googletagmanager.com https://cdn.jsdelivr.net; connect-src 'self' https://chodev.pro https://*.hf.space https://huggingface.co https://*.hf.co https://cdn.jsdelivr.net wss://*.hf.space https://*.supabase.co wss://*.supabase.co https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; img-src 'self' data: blob: https:; media-src 'self' blob: https:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; frame-src https://chodev.pro; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'",
           },
           {
             key: 'Referrer-Policy',
@@ -82,26 +68,14 @@ const nextConfig: NextConfig = {
           },
           {
             key: 'Permissions-Policy',
-            value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()',
+            value: 'camera=(), microphone=(), geolocation=()',
           },
           {
-            // Một header HSTS duy nhất, bật preload (2 năm)
             key: 'Strict-Transport-Security',
             value: 'max-age=63072000; includeSubDomains; preload',
           },
-          {
-            // Chặn Flash/PDF đọc chéo domain
-            key: 'X-Permitted-Cross-Domain-Policies',
-            value: 'none',
-          },
         ],
       },
-      // Thay cho việc liệt kê đường dẫn nhạy cảm trong robots.txt (file đó ai cũng đọc được).
-      // Header này không lộ gì thêm và vẫn ngăn công cụ tìm kiếm lập chỉ mục.
-      ...NOINDEX_PATHS.map((source) => ({
-        source,
-        headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' }],
-      })),
     ];
   },
   webpack: (config, {dev}) => {

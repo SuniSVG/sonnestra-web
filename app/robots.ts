@@ -1,17 +1,27 @@
 import { MetadataRoute } from 'next';
 import { env } from '@/lib/env';
 
-/**
- * robots.txt ai cũng đọc được, nên KHÔNG liệt kê đường dẫn riêng tư (/admin, /api, /auth...) ở đây:
- * làm vậy chỉ chỉ đường cho kẻ xấu. Việc chặn lập chỉ mục được làm bằng cách khác:
- *  - /admin, /api, /_sb: header X-Robots-Tag trong next.config.ts
- *  - /auth và khu vực sau đăng nhập: metadata robots noindex trong layout tương ứng
- * Cả hai ngôn ngữ (có và không có tiền tố /en) dùng chung các lớp này.
- */
+/** Khu vực riêng tư: giữ nguyên cho cả hai ngôn ngữ (có và không có tiền tố /en). */
+const PRIVATE_PATHS = [
+  '/admin',
+  '/api/',
+  '/checkout',
+  '/jobs/',
+  '/profile',
+  '/settings',
+  '/dashboard',
+  '/create',
+  '/image',
+  '/script',
+  '/auth/',
+  '/_sb/',
+];
+
 export default function robots(): MetadataRoute.Robots {
   const base = env.APP_URL.replace(/\/$/, '');
+  const disallow = PRIVATE_PATHS.flatMap((p) => [p, `/en${p}`]);
   return {
-    rules: [{ userAgent: '*', allow: '/' }],
+    rules: [{ userAgent: '*', allow: '/', disallow }],
     sitemap: `${base}/sitemap.xml`,
     host: base,
   };

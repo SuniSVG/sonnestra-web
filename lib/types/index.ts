@@ -56,23 +56,12 @@ export interface JobOptions {
   lookbook?: { outfits?: string[]; graph?: import('@/lib/lookbook-graph').LookGraphInput; faces: string[]; aspectRatio?: '16:9' | '9:16' | '1:1'; seed?: number };
   service?: 'pika' | 'wan' | 'ltx';
   scriptOptions?: { parts: number; aspect: '9:16' | '16:9' | '1:1'; lang: 'vi' | 'en'; secondsPerPart: number };
-  imageService?: 'flux' | 'qwen';
+  imageService?: 'flux' | 'qwen' | 'minimax';
   /** 'hd': ảnh FLUX ~1 megapixel thay vì 4K (ảnh trung gian). */
   imageSize?: 'hd';
-  /** Chế độ Pika (VPS v29): text (không ảnh), first_frame (1 ảnh khung đầu), reference (1-9 ảnh). Bỏ trống thì VPS suy ra. */
-  pikaMode?: 'text' | 'first_frame' | 'reference';
-  /** Chế độ FLUX (VPS v29): text (không ảnh) hoặc reference (1-3 ảnh). Bỏ trống thì VPS suy ra. */
-  imageMode?: 'text' | 'reference';
-  promptOptions?: {
-    target: 'video' | 'image' | 'general';
-    seconds?: number;
-    lang?: 'en' | 'keep';
-    anchor?: string;
-    camera?: 'locked' | 'auto';
-    ratio?: '16:9' | '9:16' | '1:1';
-    extra?: string;
-  };
   voiceover?: { text: string; voice?: string; gender?: 'nu' | 'nam'; speed?: number };
+  /** Chế độ hành động: có bản video tăng tốc x1.25 (fast_output_key). */
+  actionMode?: boolean;
 }
 
 export interface VideoJob {
@@ -80,7 +69,7 @@ export interface VideoJob {
   user_id: string;
   status: JobStatus;
   /** 'video' (job cũ) hoặc 'image'. */
-  kind?: 'video' | 'image' | 'prompt' | 'script';
+  kind?: 'video' | 'image' | 'script';
   result_text?: string | null;
   prompt: string;
   options: JobOptions;
@@ -89,6 +78,8 @@ export interface VideoJob {
   attempts: number;
   error?: string | null;
   output_key?: string | null;
+  /** Bản video tăng tốc x1.25 (chỉ khi bật chế độ hành động). */
+  fast_output_key?: string | null;
   created_at: string;
   started_at?: string | null;
   finished_at?: string | null;

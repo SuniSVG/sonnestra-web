@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { env } from '@/lib/env';
-import { enforceIpLimit } from '@/lib/security/ip-rate-limit';
 
 function safeEqual(a: string, b: string): boolean {
   try {
@@ -19,8 +18,6 @@ function safeEqual(a: string, b: string): boolean {
  * Tiếp nhận thông báo chuyển khoản ngân hàng tự động, xử lý atomic qua RPC apply_sepay_payment
  */
 export async function POST(req: NextRequest) {
-  const limited = await enforceIpLimit(req, 'webhook-sepay', 120, 60);
-  if (limited) return limited;
   const expected = process.env.SEPAY_API_KEY;
   if (!expected) {
     console.error('[SePay Webhook] LỖI CẤU HÌNH: SEPAY_API_KEY chưa được thiết lập hoặc dùng khóa demo');

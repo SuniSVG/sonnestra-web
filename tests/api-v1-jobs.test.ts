@@ -50,8 +50,40 @@ function testPresentHidesInternals() {
   check(script.result_text === 'Lời thoại', 'kịch bản trả result_text khi xong');
 }
 
+function testPresentActionMode() {
+  console.log('  • trình bày chế độ hành động (bản x1.25)');
+  const base = {
+    id: 'job-2',
+    user_id: 'user-1',
+    status: 'done',
+    prompt: 'Một con mèo',
+    options: { service: 'pika', actionMode: true },
+    credit_cost: 5,
+    provider: 'pika',
+    attempts: 1,
+    created_at: '2026-01-01T00:00:00Z',
+    output_key: 'user-1/job-2.mp4',
+    fast_output_key: 'user-1/job-2-x125.mp4',
+    kind: 'video',
+  } as unknown as VideoJob;
+
+  const view = presentJob(base);
+  check(view.action_mode === true, 'job bật chế độ hành động có action_mode');
+  check(view.has_fast_file === true, 'job có bản x1.25 có has_fast_file');
+  check(!('fast_output_key' in view), 'không lộ đường dẫn bản x1.25');
+  check(!('options' in view), 'vẫn không trả options');
+
+  const normal = presentJob({ ...base, options: { service: 'pika' }, fast_output_key: null } as unknown as VideoJob);
+  check(normal.action_mode === false, 'job thường có action_mode = false');
+  check(normal.has_fast_file === false, 'job thường không có bản x1.25');
+
+  const pending = presentJob({ ...base, status: 'running', output_key: null } as unknown as VideoJob);
+  check(pending.has_fast_file === false, 'job chưa xong không có bản x1.25');
+}
+
 export function runApiJobsTests() {
   console.log('\n📦 Test tác vụ API (/api/v1/jobs)');
   testClassify();
   testPresentHidesInternals();
+  testPresentActionMode();
 }

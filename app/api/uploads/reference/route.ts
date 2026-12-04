@@ -4,13 +4,14 @@ import { z } from 'zod';
 import { requireServerUser, getSupabaseAdmin } from '@/lib/supabase/server';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { REFERENCE_BUCKET } from '@/lib/validations/api';
+import { REFERENCE_MAX_PER_UPLOAD } from '@/lib/reference-limits';
 
 /**
  * Cấp signed upload URL cho ảnh tham chiếu. Trình duyệt tải thẳng lên Supabase Storage,
  * không đi qua Netlify function (tránh giới hạn kích thước body).
  */
 
-const MAX_FILES = 9; // Pika Reference nhận tối đa 9 ảnh (VPS v29)
+const MAX_FILES = REFERENCE_MAX_PER_UPLOAD;
 const MAX_BYTES = 10 * 1024 * 1024;
 const EXT: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' };
 

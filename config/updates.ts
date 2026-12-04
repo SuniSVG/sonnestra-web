@@ -18,24 +18,6 @@ export interface ReleaseNote {
 /** Mới nhất đứng đầu. Thêm bản mới vào đầu mảng khi phát hành. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
-    version: 'v5.8',
-    date: '2026-11-16',
-    title: 'Nhập mã quà tặng nhận token',
-    titleEn: 'Redeem gift codes for tokens',
-    items: [
-      {
-        tag: 'new',
-        text: 'Nhập mã quà tặng ở trang Hồ sơ để nhận token ngay. Mỗi mã dùng 1 lần cho mỗi tài khoản.',
-        textEn: 'Enter a gift code on your Profile page to receive tokens instantly. Each code can be used once per account.',
-      },
-      {
-        tag: 'new',
-        text: 'Nhiều mã dành riêng cho khách đã từng mua hàng. Hệ thống báo rõ điều kiện nếu bạn chưa đủ.',
-        textEn: 'Many codes are reserved for customers who have purchased before. If you do not qualify yet, you will see exactly why.',
-      },
-    ],
-  },
-  {
     version: 'v5.6',
     date: '2026-11-13',
     title: 'Lookbook: kết quả ngay trên canvas và node Bối cảnh',

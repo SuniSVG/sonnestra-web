@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabase/server';
-import { enforceIpLimit } from '@/lib/security/ip-rate-limit';
 import { N8N_SIGNATURE_HEADER, N8N_TIMESTAMP_HEADER, verifyN8nSignature } from '@/lib/n8n';
 import { filmCallbackSchema } from '@/lib/film/contract';
 
@@ -10,8 +9,6 @@ const MAX_BODY_BYTES = 64 * 1024;
  * n8n gọi về sau khi dựng phim xong (hoặc lỗi). Chỉ chấp nhận yêu cầu có chữ ký HMAC hợp lệ.
  */
 export async function POST(req: NextRequest) {
-  const limited = await enforceIpLimit(req, 'webhook-n8n', 120, 60);
-  if (limited) return limited;
   const secret = process.env.N8N_WEBHOOK_SECRET;
   if (!secret || secret.length < 32) {
     return NextResponse.json({ error: { code: 'MISCONFIGURED' } }, { status: 500 });

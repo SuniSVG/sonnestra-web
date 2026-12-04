@@ -33,14 +33,18 @@ export async function GET(
 
     // Đường dẫn tới route video (route này chuyển hướng sang link có chữ ký trên VPS)
     let downloadUrl: string | null = null;
-    if (job.status === 'done' && job.kind !== 'prompt' && job.kind !== 'script') {
+    let fastDownloadUrl: string | null = null;
+    if (job.status === 'done' && job.kind !== 'script') {
       downloadUrl = `/api/videos/${job.id}`;
+      // Bản tăng tốc x1.25 chỉ có khi bật chế độ hành động
+      if (job.fast_output_key) fastDownloadUrl = `/api/videos/${job.id}?variant=fast`;
     }
 
     return NextResponse.json({
       success: true,
       job,
       downloadUrl,
+      fastDownloadUrl,
     });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Lỗi khi lấy thông tin tác vụ';

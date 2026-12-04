@@ -45,7 +45,6 @@ const LEDGER_LABEL: Record<string, string> = {
   job_cancelled: 'Hủy tác vụ (hoàn token)',
   film_charge: 'Dựng phim lookbook',
   film_refund: 'Hoàn token dựng phim lỗi',
-  redeem_code: 'Nhập mã quà tặng',
 };
 
 const LEDGER_LABEL_EN: Record<string, string> = {
@@ -56,7 +55,6 @@ const LEDGER_LABEL_EN: Record<string, string> = {
   job_cancelled: 'Job cancelled (tokens refunded)',
   film_charge: 'Lookbook film rendering',
   film_refund: 'Refund for failed film rendering',
-  redeem_code: 'Gift code redeemed',
 };
 
 export function ledgerLabel(reason: string, en = false): string {

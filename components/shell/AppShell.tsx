@@ -27,7 +27,6 @@ import { BRAND } from '@/config/brand';
 import { useSession } from '@/hooks/use-session';
 import AuthMenu from '@/components/AuthMenu';
 import ChodevBadge from '@/components/ChodevBadge';
-import SpeedTestBadge from '@/components/SpeedTestBadge';
 import TokenMeter from '@/components/tokens/TokenMeter';
 import { InShellContext } from '@/components/shell/InShell';
 import { LocaleSwitch, useT } from '@/components/i18n/LocaleProvider';
@@ -58,7 +57,6 @@ const GROUPS: NavGroup[] = [
       { href: '/image', labelKey: 'nav.createImage', icon: ImageIcon },
       { href: '/voice', labelKey: 'nav.voice', icon: Mic },
       { href: '/script', labelKey: 'nav.script', icon: FileText },
-      { href: '/prompt', labelKey: 'nav.promptUpgrade', icon: Wand2 },
       { href: '/create/free', labelKey: 'nav.freeTrial', icon: Gift },
     ],
   },
@@ -123,7 +121,7 @@ function Brand() {
   return (
     <Link href="/" className="flex items-center gap-2.5 px-3 py-2">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/brand/logo-mark.png" alt="" width={161} height={128} aria-hidden className="h-8 w-auto" />
+      <img src="/brand/logo-mark.png" alt="" aria-hidden className="h-8 w-auto" />
       <span className="text-sm font-extrabold tracking-wide">{BRAND.name}</span>
     </Link>
   );
@@ -218,9 +216,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             <div className="ml-auto flex items-center gap-2">
               {/* Đã đăng nhập: huy hiệu Chợ Dev nằm sát bên trái phần token (màn hình đủ rộng) */}
               {user && (
-                <div className="hidden xl:flex items-center gap-2">
+                <div className="hidden xl:flex">
                   <ChodevBadge />
-                  <SpeedTestBadge />
                 </div>
               )}
               {user && tokens && (

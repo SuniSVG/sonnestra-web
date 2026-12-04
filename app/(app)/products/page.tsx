@@ -8,7 +8,6 @@ import {
   VIDEO_DURATIONS,
   type VideoDuration,
   imageCreditCost,
-  promptCreditCost,
   scriptCreditCost,
   type VideoService,
 } from '@/config/pricing';
@@ -140,7 +139,6 @@ export default async function ProductsPage() {
   const t = (key: MessageKey) => translate(locale, key);
   const videoPrice = (service: VideoService, d: Duration) => videoCreditCost(service, d, '720p');
   const imageCost = imageCreditCost();
-  const promptCost = promptCreditCost();
   const scriptCost = scriptCreditCost();
 
   return (
@@ -337,23 +335,6 @@ export default async function ProductsPage() {
               subtitle={v('Giúp chuẩn bị nội dung trước khi tạo video.', 'Help you prepare content before creating a video.')}
             />
             <div className="grid md:grid-cols-2 gap-5">
-              <div className="glass-card p-5 flex items-start gap-4">
-                <div className="icon-glow w-12 h-12 shrink-0 text-[#C4B5FD]" style={{ ['--glow' as string]: '#8B5CF688' }}>
-                  <Wand2 className="w-5 h-5" />
-                </div>
-                <div className="flex-1">
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="font-bold text-[#F8FAFC]">{v('Nâng cấp prompt', 'Prompt upgrade')}</div>
-                    <span className="text-sm font-extrabold gradient-text-hero tabular-nums">{promptCost} {v('credit', 'credits')}</span>
-                  </div>
-                  <p className="text-sm text-[#94A3B8] mt-1.5 leading-relaxed">
-                    {v(
-                      'Biến mô tả ngắn thành prompt chi tiết hơn cho video hoặc ảnh.',
-                      'Turn a short description into a more detailed prompt for a video or image.'
-                    )}
-                  </p>
-                </div>
-              </div>
               <div className="glass-card p-5 flex items-start gap-4">
                 <div className="icon-glow w-12 h-12 shrink-0 text-[#67E8F9]" style={{ ['--glow' as string]: '#22D3EE88' }}>
                   <Layers className="w-5 h-5" />

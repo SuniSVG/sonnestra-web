@@ -1,5 +1,5 @@
 import { createBrowserClient } from '@supabase/ssr';
-import { authCookieOptions, SUPABASE_PROXY_PATH } from './config';
+import { SUPABASE_AUTH_COOKIE, SUPABASE_PROXY_PATH } from './config';
 
 /**
  * Supabase client chạy trong trình duyệt (dùng publishable key, an toàn để lộ).
@@ -19,7 +19,7 @@ export function createSupabaseBrowserClient() {
   // Tắt tự đổi code trên URL: code PKCE chỉ được đổi một lần, do /auth/confirm xử lý.
   return createBrowserClient(authUrl, key, {
     auth: { detectSessionInUrl: false },
-    cookieOptions: authCookieOptions(typeof window !== 'undefined' && window.location.protocol === 'https:'),
+    cookieOptions: { name: SUPABASE_AUTH_COOKIE },
   });
 }
 
@@ -31,11 +31,7 @@ export function createSupabaseStorageClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   if (!url || !key) throw new Error('Thiếu cấu hình Supabase lúc build.');
-  // isSingleton: false là BẮT BUỘC. createBrowserClient mặc định trả về MỘT client dùng chung trong trình duyệt;
-  // nếu client Auth (đi qua /_sb) đã được tạo trước đó thì hàm này sẽ nhận lại chính nó, và ảnh bị tải qua
-  // proxy Netlify (lỗi 413) thay vì đi thẳng tới Supabase.
   return createBrowserClient(url, key, {
-    isSingleton: false,
     auth: { detectSessionInUrl: false, persistSession: false, autoRefreshToken: false },
   });
 }

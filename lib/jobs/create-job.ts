@@ -3,10 +3,8 @@ import { createJobSchema } from '@/lib/validations/api';
 import { checkRateLimit } from '@/lib/rate-limit';
 import {
   billingResolution,
-  imageCreditCost,
+  imageCreditCostFor,
   imageProviderLabel,
-  promptCreditCost,
-  promptProviderLabel,
   scriptCreditCost,
   scriptProviderLabel,
   lookbookGraphCreditCost,
@@ -17,6 +15,7 @@ import {
 import { debitAndCreateJob, getUserCreditBalance } from '@/lib/db';
 import type { VideoJob } from '@/lib/types';
 import { classifyJobCreateError, type JobFailure } from './errors';
+import { maxReferenceImages } from '@/lib/reference-limits';
 
 /**
  * Luồng tạo tác vụ dùng chung cho POST /api/jobs (phiên trình duyệt)
@@ -48,7 +47,7 @@ export async function createJobForUser(userId: string, body: unknown): Promise<C
     return fail(400, 'INVALID_INPUT', issue);
   }
 
-  const { kind, prompt, duration, aspectRatio, resolution, style, pipeline, referenceImages, service, voiceover, promptOptions, imageService, imageSize, imageMode, pikaMode, scriptOptions, lookbook } = parseResult.data;
+  const { kind, prompt, duration, aspectRatio, resolution, style, pipeline, referenceImages, service, voiceover, imageService, imageSize, scriptOptions, lookbook, actionMode } = parseResult.data;
 
 
   if (lookbook && kind !== 'image') {
@@ -59,54 +58,21 @@ export async function createJobForUser(userId: string, body: unknown): Promise<C
     return fail(400, 'INVALID_INPUT', 'Kịch bản chỉ nhận văn bản.');
   }
 
-  // Nâng cấp prompt: chỉ nhận văn bản, không ảnh tham chiếu, không giọng đọc
-  if (kind === 'prompt') {
-    if (referenceImages.length > 0 || voiceover) {
-      return fail(400, 'INVALID_INPUT', 'Nâng cấp prompt chỉ nhận văn bản.');
-    }
-  }
-
   // Ảnh: chỉ tạo từ chữ, không có ảnh tham chiếu và giọng đọc
   if (kind === 'image') {
     // Ảnh tham chiếu chỉ dùng được với FLUX 3 Klein (Qwen chưa hỗ trợ)
-    if (referenceImages.length > 0 && imageService !== 'flux') {
-      return fail(400, 'INVALID_INPUT', 'Ảnh tham chiếu chỉ dùng được với FLUX 3 Klein.');
+    if (referenceImages.length > 0 && imageService === 'qwen') {
+      return fail(400, 'INVALID_INPUT', 'Ảnh tham chiếu chỉ dùng được với FLUX 3 Klein hoặc MiniMax H3.');
     }
     if (voiceover) {
       return fail(400, 'INVALID_INPUT', 'Ảnh không có giọng đọc.');
     }
   }
 
-  // Số ảnh tối đa: Pika Reference nhận 9 ảnh, các loại khác tối đa 3
-  const maxRefs = kind === 'video' && service === 'pika' ? 9 : 3;
+  // Số ảnh tham chiếu theo dịch vụ (Pika 9, Wan/LTX 8, FLUX ảnh 3, MiniMax ảnh 8)
+  const maxRefs = maxReferenceImages({ kind, service, imageService });
   if (referenceImages.length > maxRefs) {
-    return fail(400, 'INVALID_INPUT', `Tối đa ${maxRefs} ảnh tham chiếu cho loại này.`);
-  }
-
-  // Chế độ Pika (VPS v29): kiểm tra trước để không trừ credit cho job sẽ bị worker từ chối
-  if (kind === 'video' && pikaMode !== undefined) {
-    if (service !== 'pika') {
-      return fail(400, 'INVALID_INPUT', 'Chế độ Pika chỉ dùng với dịch vụ Pika H3 Flex.');
-    }
-    if (pikaMode === 'text' && referenceImages.length > 0) {
-      return fail(400, 'INVALID_INPUT', 'Pika chế độ Text không nhận ảnh. Chọn Khung đầu (1 ảnh) hoặc Tham chiếu (1-9 ảnh).');
-    }
-    if ((pikaMode === 'first_frame' || pikaMode === 'reference') && referenceImages.length === 0) {
-      return fail(400, 'INVALID_INPUT', pikaMode === 'first_frame' ? 'Pika Khung đầu cần 1 ảnh.' : 'Pika Tham chiếu cần ít nhất 1 ảnh.');
-    }
-  }
-
-  // Chế độ FLUX (VPS v29): Text không nhận ảnh, Reference cần ảnh, Qwen chỉ có Text
-  if (kind === 'image' && imageMode !== undefined) {
-    if (imageMode === 'text' && referenceImages.length > 0) {
-      return fail(400, 'INVALID_INPUT', 'FLUX chế độ Text không nhận ảnh tham chiếu. Chọn Tham chiếu hoặc bỏ ảnh.');
-    }
-    if (imageMode === 'reference' && referenceImages.length === 0) {
-      return fail(400, 'INVALID_INPUT', 'FLUX chế độ Tham chiếu cần ít nhất 1 ảnh.');
-    }
-    if (imageMode === 'reference' && imageService !== 'flux') {
-      return fail(400, 'INVALID_INPUT', 'Qwen-Image chỉ có chế độ Text. Chọn FLUX 3 Klein cho Tham chiếu.');
-    }
+    return fail(400, 'INVALID_INPUT', `Lựa chọn này nhận tối đa ${maxRefs} ảnh tham chiếu.`);
   }
 
   // Chỉ chấp nhận ảnh nằm trong thư mục của chính người dùng này
@@ -132,10 +98,8 @@ export async function createJobForUser(userId: string, body: unknown): Promise<C
     ? lookbookCost
     : kind === 'script'
       ? scriptCreditCost()
-      : kind === 'prompt'
-        ? promptCreditCost()
         : kind === 'image'
-          ? imageCreditCost()
+          ? imageCreditCostFor(imageService)
           : videoCreditCost(service, duration, resolution);
 
   try {
@@ -157,10 +121,8 @@ export async function createJobForUser(userId: string, body: unknown): Promise<C
         ? { duration: '5s', aspectRatio: lookbook.aspectRatio, resolution: '720p', style, pipeline: 'text_to_video', referenceImages: [], imageService: 'flux', lookbook }
         : kind === 'script'
           ? { duration: '5s', aspectRatio, resolution: '720p', style, pipeline: 'text_to_video', referenceImages: [], scriptOptions: scriptOptions ?? { parts: 3, aspect: aspectRatio, lang: 'vi', secondsPerPart: 10 } }
-          : kind === 'prompt'
-            ? { duration: '5s', aspectRatio, resolution: '720p', style, pipeline: 'text_to_video', referenceImages: [], promptOptions: promptOptions ?? { target: 'video', lang: 'en' } }
             : kind === 'image'
-              ? { duration: '5s', aspectRatio, resolution: '720p', style, pipeline: 'text_to_video', referenceImages, imageService, ...(imageSize ? { imageSize } : {}), ...(imageMode && imageService === 'flux' ? { imageMode } : {}) }
+              ? { duration: '5s', aspectRatio, resolution: '720p', style, pipeline: 'text_to_video', referenceImages, imageService, ...(imageSize ? { imageSize } : {}) }
               : {
                   duration,
                   aspectRatio,
@@ -170,17 +132,16 @@ export async function createJobForUser(userId: string, body: unknown): Promise<C
                   referenceImages,
                   service,
                   ...(voiceover ? { voiceover } : {}),
-                  ...(service === 'pika' && pikaMode ? { pikaMode } : {}),
+                  // Chế độ hành động: worker sẽ tạo thêm bản x1.25. Không tính thêm credit.
+                  ...(actionMode ? { actionMode: true } : {}),
                 },
       creditCost,
       lookbook
         ? imageProviderLabel()
         : kind === 'script'
           ? scriptProviderLabel()
-          : kind === 'prompt'
-            ? promptProviderLabel()
             : kind === 'image'
-              ? (imageService === 'qwen' ? 'qwen-image-2.1' : imageProviderLabel())
+              ? (imageService === 'qwen' ? 'qwen-image-2.1' : imageService === 'minimax' ? 'minimax-h3-image' : imageProviderLabel())
               : providerLabel(service),
       kind
     );

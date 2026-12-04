@@ -17,9 +17,6 @@ export function classifyJobCreateError(message: string): JobFailure {
       message: message.replace('MAX_CONCURRENT_EXCEEDED: ', ''),
     };
   }
-  if (message.includes('INVALID_INPUT: Số credit')) {
-    return { status: 400, code: 'INVALID_INPUT', message: 'Số credit của tác vụ không hợp lệ.' };
-  }
   if (message.includes('INSUFFICIENT_CREDITS')) {
     return {
       status: 402,

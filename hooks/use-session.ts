@@ -14,8 +14,7 @@ export interface SessionState {
  * Trước đây mỗi component (AppShell, AuthGate, Navbar...) tự gọi getUser() qua mạng
  * nên mỗi lần chuyển trang đều chờ thêm 0.3–1s và hiện "đang kiểm tra".
  */
-const INITIAL_SESSION: SessionState = { user: null, loading: true };
-let shared: SessionState = INITIAL_SESSION;
+let shared: SessionState = { user: null, loading: true };
 let started = false;
 const listeners = new Set<(s: SessionState) => void>();
 
@@ -45,10 +44,7 @@ function start() {
 
 /** Theo dõi phiên đăng nhập trong trình duyệt, dùng chung một nguồn cho mọi component. */
 export function useSession(): SessionState {
-  // Lần render đầu PHẢI giống server (loading: true). Nếu lấy `shared` ngay ở đây, một phần Suspense
-  // được hydrate muộn có thể thấy phiên đã có sẵn và lệch với HTML server (React #418).
-  // Trạng thái thật được đồng bộ ngay sau khi hydrate, trong effect.
-  const [state, setState] = useState<SessionState>(INITIAL_SESSION);
+  const [state, setState] = useState<SessionState>(shared);
 
   useEffect(() => {
     listeners.add(setState);

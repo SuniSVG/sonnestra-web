@@ -30,7 +30,7 @@ const HOW_STEPS = [
   {
     n: '01',
     title: 'Nhập ý tưởng kịch bản',
-    desc: 'Mô tả bối cảnh, chủ thể, góc máy và hành động bằng tiếng Việt tự nhiên. Tùy chọn tải lên tối đa 3 ảnh sản phẩm để AI giữ đúng nhận diện mẫu.',
+    desc: 'Mô tả bối cảnh, chủ thể, góc máy và hành động bằng tiếng Việt tự nhiên. Tùy chọn tải lên tối đa 9 ảnh sản phẩm để AI giữ đúng nhận diện mẫu.',
     img: '/images/how/step-1.webp',
     badge: 'bg-[#8B5CF6]',
     glow: '#8B5CF6',
@@ -65,7 +65,7 @@ const HOW_PERKS = [
 const HOW_TEXT_EN = [
   {
     title: 'Enter your script idea',
-    desc: 'Describe the setting, subject, camera angle and action in plain language. Optionally upload up to 3 product images so the AI keeps your product’s look.',
+    desc: 'Describe the setting, subject, camera angle and action in plain language. Optionally upload up to 9 product images so the AI keeps your product’s look.',
   },
   {
     title: 'Choose duration and aspect ratio',
