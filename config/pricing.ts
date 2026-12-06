@@ -287,6 +287,14 @@ export function minimalAdsProviderLabel(): string {
   return 'vieneu-ffmpeg';
 }
 
+/**
+ * Giá một lượt nâng cấp prompt bằng Gemini (job kind 'prompt'). GIÁ TẠM, chưa được chủ sở hữu duyệt.
+ */
+export const PROMPT_CREDIT_COST = 1;
+export function promptCreditCost(): number {
+  return PROMPT_CREDIT_COST;
+}
+
 /** Nhãn cho job kịch bản. */
 export function scriptProviderLabel(): string {
   return 'gemini-flash-lite';
