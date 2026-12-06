@@ -124,34 +124,3 @@ export const adminOrderConfirmSchema = z.object({
   reason: z.string().min(5, 'Lý do xác nhận thủ công phải có ít nhất 5 ký tự'),
 });
 
-/**
- * Mã nạp credit (redeem). Schema tạm để build chạy: các route đổi và quản lý mã
- * cần được đối chiếu lại với các trường thực tế của chúng.
- */
-export const redeemCodeSchema = z.object({
-  code: z
-    .string()
-    .trim()
-    .min(4, 'Mã không hợp lệ')
-    .max(64, 'Mã không hợp lệ')
-    .transform((s) => s.toUpperCase()),
-});
-
-export const createRedeemCodesSchema = z.object({
-  count: z.number().int().min(1, 'Tạo ít nhất 1 mã').max(500, 'Tối đa 500 mã mỗi lần'),
-  credits: z.number().int().min(1, 'Số credit phải lớn hơn 0').max(100000, 'Số credit quá lớn'),
-  prefix: z
-    .string()
-    .trim()
-    .max(12)
-    .regex(/^[A-Za-z0-9-]*$/, 'Tiền tố chỉ gồm chữ, số và dấu gạch ngang')
-    .optional(),
-  maxUses: z.number().int().min(1).max(10000).default(1),
-  expiresAt: z.string().datetime({ message: 'Ngày hết hạn không hợp lệ' }).optional(),
-});
-
-export const updateRedeemCodeSchema = z.object({
-  id: z.string().min(1, 'ID mã là bắt buộc'),
-  active: z.boolean().optional(),
-  expiresAt: z.string().datetime({ message: 'Ngày hết hạn không hợp lệ' }).nullable().optional(),
-});
