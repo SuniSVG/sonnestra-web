@@ -46,6 +46,8 @@ export interface CreditLedgerEntry {
 
 export type JobStatus = 'queued' | 'running' | 'done' | 'failed' | 'cancelled' | 'refunded';
 
+import type { MinimalAdsOptions } from '@/lib/minimal-ads/contract';
+
 export interface JobOptions {
   duration: '5s' | '10s' | '15s' | '20s' | '25s' | '30s';
   aspectRatio: '16:9' | '9:16' | '1:1';
@@ -60,6 +62,8 @@ export interface JobOptions {
   /** 'hd': ảnh FLUX ~1 megapixel thay vì 4K (ảnh trung gian). */
   imageSize?: 'hd';
   voiceover?: { text: string; voice?: string; gender?: 'nu' | 'nam'; speed?: number };
+  /** Tuỳ chọn Minimal Ads (kind minimal_ads). */
+  minimalAds?: MinimalAdsOptions;
   /** Chế độ hành động: có bản video tăng tốc x1.25 (fast_output_key). */
   actionMode?: boolean;
 }
@@ -69,7 +73,7 @@ export interface VideoJob {
   user_id: string;
   status: JobStatus;
   /** 'video' (job cũ) hoặc 'image'. */
-  kind?: 'video' | 'image' | 'script';
+  kind?: 'video' | 'image' | 'script' | 'minimal_ads';
   result_text?: string | null;
   prompt: string;
   options: JobOptions;

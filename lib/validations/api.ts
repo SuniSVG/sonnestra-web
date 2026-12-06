@@ -52,8 +52,29 @@ export const lookbookSchema = z.object({
   message: 'Cần ít nhất 1 bộ đồ hoặc một graph lookbook',
 });
 
+/** Minimal Ads: mỗi câu là một cảnh (lời đọc + phụ đề), mỗi cảnh một ảnh sản phẩm. */
+export const minimalAdsSchema = z.object({
+  lines: z
+    .array(z.string().trim().min(1, 'Mỗi cảnh cần có nội dung').max(160, 'Mỗi câu tối đa 160 ký tự'))
+    .min(1, 'Cần ít nhất 1 cảnh')
+    .max(6, 'Tối đa 6 cảnh'),
+  images: z
+    .array(z.string().regex(REFERENCE_PATH_RE, 'Đường dẫn ảnh sản phẩm không hợp lệ'))
+    .min(1, 'Cần ít nhất 1 ảnh sản phẩm')
+    .max(6, 'Tối đa 6 ảnh sản phẩm'),
+  aspectRatio: z.enum(['16:9', '9:16', '1:1']).default('9:16'),
+  gender: z.enum(['nu', 'nam']).optional(),
+  subtitles: z.boolean().default(true),
+  template: z.enum(['minimal', 'split']).default('minimal'),
+  logo: z.string().regex(REFERENCE_PATH_RE, 'Đường dẫn logo không hợp lệ').optional(),
+  data: z.string().max(20000, 'Bảng dữ liệu tối đa 20KB').optional(),
+  charts: z.enum(['auto', 'off']).default('auto'),
+  exportFull: z.boolean().default(false),
+});
+
 export const createJobSchema = z.object({
-  kind: z.enum(['video', 'image', 'script']).default('video'),
+  kind: z.enum(['video', 'image', 'script', 'minimal_ads']).default('video'),
+  minimalAds: minimalAdsSchema.optional(),
   imageService: z.enum(['flux', 'qwen', 'minimax']).default('flux'),
   /** 'hd': FLUX vẽ ~1 megapixel (ảnh trung gian của flow desktop). Bỏ trống = mặc định của VPS (thường 4K). */
   imageSize: z.enum(['hd']).optional(),

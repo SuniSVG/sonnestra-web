@@ -13,6 +13,7 @@ import { API_V1_CORS_HEADERS, isApiV1Path } from '@/lib/api-v1/cors';
 const PROTECTED_PREFIXES = [
   '/create',
   '/script',
+  '/minimal-ads',
   '/checkout',
   '/profile',
   '/settings',
@@ -141,6 +142,7 @@ export const config = {
     '/create/:path*',
     '/prompt/:path*',
     '/script/:path*',
+    '/minimal-ads/:path*',
     '/checkout/:path*',
     '/profile/:path*',
     '/settings/:path*',

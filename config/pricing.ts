@@ -273,6 +273,20 @@ export function scriptCreditCost(): number {
   return SCRIPT_CREDIT_COST;
 }
 
+/**
+ * Giá một lượt Minimal Ads (ảnh + giọng VieNeu + phụ đề, dựng bằng FFmpeg, không dùng GPU).
+ * GIÁ TẠM, chưa được chủ sở hữu duyệt.
+ */
+export const MINIMAL_ADS_CREDIT_COST = 2;
+export function minimalAdsCreditCost(): number {
+  return MINIMAL_ADS_CREDIT_COST;
+}
+
+/** Nhãn cho job Minimal Ads. */
+export function minimalAdsProviderLabel(): string {
+  return 'vieneu-ffmpeg';
+}
+
 /** Nhãn cho job kịch bản. */
 export function scriptProviderLabel(): string {
   return 'gemini-flash-lite';

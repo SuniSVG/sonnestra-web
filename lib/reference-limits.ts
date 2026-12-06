@@ -9,11 +9,11 @@
 export const REFERENCE_MAX_PER_UPLOAD = 9;
 
 export function maxReferenceImages(input: {
-  kind?: 'video' | 'image' | 'script';
+  kind?: 'video' | 'image' | 'script' | 'minimal_ads';
   service?: 'pika' | 'wan' | 'ltx';
   imageService?: 'flux' | 'qwen' | 'minimax';
 }): number {
-  if (input.kind === 'script') return 0;
+  if (input.kind === 'script' || input.kind === 'minimal_ads') return 0;
   if (input.kind === 'image') {
     if (input.imageService === 'qwen') return 0;
     if (input.imageService === 'minimax') return 8;

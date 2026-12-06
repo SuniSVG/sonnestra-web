@@ -18,6 +18,7 @@ import { runApiCorsTests } from '../tests/api-v1-cors.test.ts';
 import { runApiJobsTests } from '../tests/api-v1-jobs.test.ts';
 import { runApiReferenceTests } from '../tests/api-v1-reference.test.ts';
 import { runStorageTests } from '../tests/storage.test.ts';
+import { runMinimalAdsTests } from '../tests/minimal-ads.test.ts';
 
 async function main() {
   console.log('========================================');
@@ -49,6 +50,7 @@ async function main() {
     runApiJobsTests();
     runApiReferenceTests();
     runStorageTests();
+    runMinimalAdsTests();
 
     console.log('========================================');
     console.log('✅ ALL TEST SUITES PASSED SUCCESSFULLY');

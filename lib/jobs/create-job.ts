@@ -11,6 +11,8 @@ import {
   LOOKBOOK_RUN_FEE,
   providerLabel,
   videoCreditCost,
+  minimalAdsCreditCost,
+  minimalAdsProviderLabel,
 } from '@/config/pricing';
 import { debitAndCreateJob, getUserCreditBalance } from '@/lib/db';
 import type { VideoJob } from '@/lib/types';
@@ -47,7 +49,7 @@ export async function createJobForUser(userId: string, body: unknown): Promise<C
     return fail(400, 'INVALID_INPUT', issue);
   }
 
-  const { kind, prompt, duration, aspectRatio, resolution, style, pipeline, referenceImages, service, voiceover, imageService, imageSize, scriptOptions, lookbook, actionMode } = parseResult.data;
+  const { kind, prompt, duration, aspectRatio, resolution, style, pipeline, referenceImages, service, voiceover, imageService, imageSize, scriptOptions, lookbook, actionMode, minimalAds } = parseResult.data;
 
 
   if (lookbook && kind !== 'image') {
@@ -56,6 +58,20 @@ export async function createJobForUser(userId: string, body: unknown): Promise<C
 
   if (kind === 'script' && (referenceImages.length > 0 || voiceover)) {
     return fail(400, 'INVALID_INPUT', 'Kịch bản chỉ nhận văn bản.');
+  }
+
+  // Minimal Ads: ảnh và câu đọc nằm trong minimalAds. Không dùng referenceImages hay voiceover riêng.
+  if (kind === 'minimal_ads') {
+    if (!minimalAds) return fail(400, 'INVALID_INPUT', 'Thiếu nội dung Minimal Ads.');
+    if (referenceImages.length > 0 || voiceover) {
+      return fail(400, 'INVALID_INPUT', 'Minimal Ads nhận ảnh và lời đọc trong minimalAds, không dùng referenceImages hay voiceover.');
+    }
+    if (minimalAds.images.some((p) => !p.startsWith(`${userId}/`))) {
+      return fail(400, 'INVALID_INPUT', 'Ảnh sản phẩm không thuộc tài khoản này.');
+    }
+    if (minimalAds.logo && !minimalAds.logo.startsWith(`${userId}/`)) {
+      return fail(400, 'INVALID_INPUT', 'Logo không thuộc tài khoản này.');
+    }
   }
 
   // Ảnh: chỉ tạo từ chữ, không có ảnh tham chiếu và giọng đọc
@@ -96,6 +112,8 @@ export async function createJobForUser(userId: string, body: unknown): Promise<C
   const lookbookCost = lookbookGraph ? LOOKBOOK_RUN_FEE + lookbookGraphCreditCost(lookbookGenerations) : 0;
   const creditCost = lookbook
     ? lookbookCost
+    : kind === 'minimal_ads'
+      ? minimalAdsCreditCost()
     : kind === 'script'
       ? scriptCreditCost()
         : kind === 'image'
@@ -119,6 +137,8 @@ export async function createJobForUser(userId: string, body: unknown): Promise<C
       prompt,
       lookbook
         ? { duration: '5s', aspectRatio: lookbook.aspectRatio, resolution: '720p', style, pipeline: 'text_to_video', referenceImages: [], imageService: 'flux', lookbook }
+        : kind === 'minimal_ads'
+          ? { duration: '5s', aspectRatio: minimalAds?.aspectRatio ?? aspectRatio, resolution: '720p', style, pipeline: 'text_to_video', referenceImages: [], ...(minimalAds ? { minimalAds } : {}) }
         : kind === 'script'
           ? { duration: '5s', aspectRatio, resolution: '720p', style, pipeline: 'text_to_video', referenceImages: [], scriptOptions: scriptOptions ?? { parts: 3, aspect: aspectRatio, lang: 'vi', secondsPerPart: 10 } }
             : kind === 'image'
@@ -138,6 +158,8 @@ export async function createJobForUser(userId: string, body: unknown): Promise<C
       creditCost,
       lookbook
         ? imageProviderLabel()
+        : kind === 'minimal_ads'
+          ? minimalAdsProviderLabel()
         : kind === 'script'
           ? scriptProviderLabel()
             : kind === 'image'
