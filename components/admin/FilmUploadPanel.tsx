@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useLocale } from '@/components/i18n/LocaleProvider';
 import { RefreshCw, Trash2, Upload } from 'lucide-react';
 
@@ -67,6 +67,7 @@ export default function FilmUploadPanel() {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [metaSaving, setMetaSaving] = useState(false);
+  const [pendingJobs, setPendingJobs] = useState<{ id: string; createdAt: string; status: string }[] | null>(null);
 
   const errorText = (code: string | undefined, fallback: string) => {
     const map: Record<string, string> = {
@@ -107,6 +108,31 @@ export default function FilmUploadPanel() {
       setListLoading(false);
     }
   }, [en]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const loadPending = useCallback(async () => {
+    try {
+      const res = await fetch('/api/admin/films/pending', { cache: 'no-store' });
+      const body = await res.json().catch(() => null);
+      const list: { id: string; createdAt: string; status: string }[] =
+        res.ok && Array.isArray(body?.jobs) ? body.jobs : [];
+      setPendingJobs(list);
+      setJobId((current) => {
+        if (list.some((j) => j.id === current)) return current;
+        return list.length === 1 ? list[0].id : '';
+      });
+    } catch {
+      setPendingJobs([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadPending();
+  }, [loadPending]);
+
+  useEffect(() => {
+    if (UUID_RE.test(jobId)) loadList(jobId);
+    else setFiles(null);
+  }, [jobId, loadList]);
 
   const handleDelete = async (name: string) => {
     const ok = window.confirm(
@@ -280,14 +306,31 @@ export default function FilmUploadPanel() {
 
         <div className="grid gap-4 sm:grid-cols-3">
           <label className="sm:col-span-3 block">
-            <span className="text-xs text-[#94A3B8]">{v('Mã job', 'Job ID')}</span>
-            <input
+            <span className="text-xs text-[#94A3B8] flex justify-between">
+              <span>{v('Job đang chờ dựng phim', 'Job waiting for film')}</span>
+              <button type="button" onClick={loadPending} disabled={busy} className="text-[#FF9F1C] hover:underline disabled:opacity-50">
+                {v('Làm mới danh sách', 'Refresh list')}
+              </button>
+            </span>
+            <select
               className={inputClass}
               value={jobId}
-              onChange={(e) => setJobId(e.target.value.trim())}
-              placeholder="6f1d3c0e-…"
-              disabled={busy}
-            />
+              onChange={(e) => setJobId(e.target.value)}
+              disabled={busy || !pendingJobs || pendingJobs.length === 0}
+            >
+              <option value="">
+                {pendingJobs === null
+                  ? v('Đang tải…', 'Loading…')
+                  : pendingJobs.length === 0
+                    ? v('Không có job nào đang chờ dựng phim', 'No job is waiting for a film')
+                    : v('Chọn job', 'Choose a job')}
+              </option>
+              {pendingJobs?.map((j) => (
+                <option key={j.id} value={j.id}>
+                  {new Date(j.createdAt).toLocaleString(en ? 'en-US' : 'vi-VN')} · {j.status === 'running' ? v('đang dựng', 'running') : v('chờ dựng', 'queued')} · {j.id.slice(0, 8)}
+                </option>
+              ))}
+            </select>
           </label>
           <label className="block">
             <span className="text-xs text-[#94A3B8]">{v('Mã node', 'Node ID')}</span>
