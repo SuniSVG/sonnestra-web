@@ -20,6 +20,7 @@ import {
   User,
   Settings,
   LifeBuoy,
+  PlayCircle,
   Menu,
   X,
   type LucideIcon,
@@ -64,7 +65,10 @@ const GROUPS: NavGroup[] = [
   },
   {
     labelKey: 'nav.groupLibrary',
-    items: [{ href: '/dashboard', labelKey: 'nav.myJobs', icon: LayoutGrid }],
+    items: [
+      { href: '/dashboard', labelKey: 'nav.myJobs', icon: LayoutGrid },
+      { href: '/videos', labelKey: 'nav.publicVideos', icon: PlayCircle },
+    ],
   },
   {
     labelKey: 'nav.groupMore',

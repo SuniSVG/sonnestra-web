@@ -1,4 +1,4 @@
-Contact: mailto:hotro@sonnestra.vn
+Contact: mailto:hotro@sonnestra.io.vn
 Expires: 2027-11-12T00:00:00.000Z
 Preferred-Languages: vi, en
 Canonical: https://sonnestra.netlify.app/.well-known/security.txt

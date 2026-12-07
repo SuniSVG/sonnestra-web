@@ -10,15 +10,22 @@ import {
   MINIMAL_MAX_LINES,
   MINIMAL_MAX_LINE_CHARS,
   MINIMAL_TEMPLATES,
+  MOTION_GROUPS,
+  MOTION_NAME,
   parseMinimalResult,
+  type MinimalMotion,
   type MinimalAspect,
   type MinimalTemplate,
 } from '@/lib/minimal-ads/contract';
 import { parseDataCsv, DATA_MAX_BYTES, type Dataset } from '@/lib/minimal-ads/csv';
+import { loadVoiceCatalog, listVoices, resolveVoiceId, GENDER_LABEL, GENDER_LABEL_EN, STYLE_LABEL, STYLE_LABEL_EN, type VoiceInfo } from '@/lib/vieneu/voices';
 import type { VideoJob } from '@/lib/types';
 import { Clapperboard, Upload, X, Plus, Loader2, CheckCircle2, AlertCircle, Download, FileSpreadsheet, ImagePlus } from 'lucide-react';
 import Timeline from './Timeline';
 import ShotLibrary from './ShotLibrary';
+import ShotCard from './ShotCard';
+import ShotSampleLibrary, { SAMPLE_COUNT } from './ShotSampleLibrary';
+import { voiceLabelOf } from '@/lib/minimal-ads/library';
 
 const MIN_PROMPT = 10;
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
@@ -82,8 +89,12 @@ export default function MinimalAdsStudio() {
   const [images, setImages] = useState<PickedImage[]>([]);
   const [scenes, setScenes] = useState<string[]>(Array(MIN_SCENES).fill(''));
   const [aspect, setAspect] = useState<MinimalAspect>('9:16');
-  const [gender, setGender] = useState<'' | 'nu' | 'nam'>('');
+  const [voices, setVoices] = useState<VoiceInfo[]>([]);
+  const [voiceId, setVoiceId] = useState('');
+  const [voiceError, setVoiceError] = useState<string | null>(null);
   const [template, setTemplate] = useState<MinimalTemplate>('minimal');
+  const [motion, setMotion] = useState<MinimalMotion>('auto');
+  const [libOpen, setLibOpen] = useState(false);
   const [subtitles, setSubtitles] = useState(true);
   // Tài sản: logo và bảng dữ liệu cho biểu đồ
   const [logo, setLogo] = useState<PickedImage | null>(null);
@@ -131,6 +142,19 @@ export default function MinimalAdsStudio() {
     }
   };
   useEffect(() => { loadJobs(); }, []);
+  useEffect(() => {
+    let alive = true;
+    loadVoiceCatalog()
+      .then((catalog) => {
+        if (!alive) return;
+        setVoices(listVoices(catalog));
+        setVoiceId((cur) => cur || resolveVoiceId(catalog.default_voice, catalog));
+      })
+      .catch((e: unknown) => {
+        if (alive) setVoiceError(e instanceof Error ? e.message : 'Không tải được giọng');
+      });
+    return () => { alive = false; };
+  }, []);
 
   const pickImages = (fileList: FileList | null) => {
     if (!fileList) return;
@@ -213,6 +237,7 @@ export default function MinimalAdsStudio() {
 
     if (images.length < 1) return setErrorMsg(v('Tải lên ít nhất 1 ảnh sản phẩm.', 'Upload at least 1 product image.'));
     if (lines.length < 1) return setErrorMsg(v('Nhập ít nhất 1 cảnh có nội dung.', 'Enter at least 1 scene with text.'));
+    if (!voiceId) return setErrorMsg(v('Danh sách giọng chưa tải xong, thử lại sau.', 'The voice list has not loaded yet, please try again.'));
     if (prompt.length < MIN_PROMPT) return setErrorMsg(v('Nội dung quá ngắn, hãy viết thêm.', 'The copy is too short, please add more.'));
     if (dataFile?.error) return setErrorMsg(v(`Bảng dữ liệu: ${dataFile.error}`, `Data table: ${dataFile.error}`));
     if (balance !== null && balance < cost) {
@@ -235,8 +260,9 @@ export default function MinimalAdsStudio() {
             lines,
             images: productPaths,
             aspectRatio: aspect,
-            ...(gender ? { gender } : {}),
+            voice: voiceId,
             template,
+            motion,
             // Mẫu Tách đôi dùng chữ lớn thay phụ đề
             subtitles: split ? false : subtitles,
             ...(logoPath ? { logo: logoPath } : {}),
@@ -409,18 +435,43 @@ export default function MinimalAdsStudio() {
             </div>
           </div>
           <div>
-            <label htmlFor="ma-voice" className={label}>{v('Giọng đọc', 'Voice')}</label>
-            <select id="ma-voice" value={gender} onChange={(e) => setGender(e.target.value as '' | 'nu' | 'nam')} className={field}>
-              <option value="">{v('Mặc định', 'Default')}</option>
-              <option value="nu">{v('Nữ', 'Female')}</option>
-              <option value="nam">{v('Nam', 'Male')}</option>
+            <label htmlFor="ma-voice" className={label}>{v('Giọng đọc', 'Voice')}{voices.length > 0 && ` (${voices.length})`}</label>
+            <select id="ma-voice" value={voiceId} onChange={(e) => setVoiceId(e.target.value)} disabled={voices.length === 0} className={field}>
+              {voices.length === 0 && <option value="">{voiceError ?? v('Đang tải giọng…', 'Loading voices…')}</option>}
+              {(['female', 'male'] as const).map((g) => (
+                <optgroup key={g} label={(en ? GENDER_LABEL_EN : GENDER_LABEL)[g]}>
+                  {voices.filter((x) => x.gender === g).map((x) => (
+                    <option key={x.id} value={x.id}>
+                      {x.id} · {x.region} · {(en ? STYLE_LABEL_EN : STYLE_LABEL)[x.style] ?? x.style}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
             </select>
           </div>
-          <div className="flex flex-col gap-3 justify-end">
-            <Toggle checked={subtitles && !split} disabled={split} onChange={setSubtitles}>
-              {split ? v('Mẫu Tách đôi dùng chữ lớn thay phụ đề', 'Split uses large text instead of subtitles') : v('Hiện phụ đề', 'Show subtitles')}
-            </Toggle>
+          <div>
+            <label htmlFor="ma-motion" className={label}>{v('Chuyển động shot', 'Shot motion')}</label>
+            <select id="ma-motion" value={motion} onChange={(e) => setMotion(e.target.value as MinimalMotion)} className={field}>
+              {MOTION_GROUPS.map((g) => (
+                <optgroup key={g.category} label={en ? g.categoryEn : g.category}>
+                  {g.ids.map((m) => <option key={m} value={m}>{en ? MOTION_NAME[m].en : MOTION_NAME[m].vi}</option>)}
+                </optgroup>
+              ))}
+            </select>
+            <p className="text-[11px] text-[#64748B] mt-1">{en ? MOTION_NAME[motion].hint.en : MOTION_NAME[motion].hint.vi}</p>
+            <button
+              type="button"
+              onClick={() => setLibOpen(true)}
+              className="mt-2 text-xs font-semibold text-[#FF9F1C] hover:text-[#FFB347]"
+            >
+              {v(`Xem thư viện shot mẫu (${SAMPLE_COUNT})`, `Browse sample shots (${SAMPLE_COUNT})`)}
+            </button>
           </div>
+        </div>
+        <div>
+          <Toggle checked={subtitles && !split} disabled={split} onChange={setSubtitles}>
+            {split ? v('Mẫu Tách đôi dùng chữ lớn thay phụ đề', 'Split uses large text instead of subtitles') : v('Hiện phụ đề', 'Show subtitles')}
+          </Toggle>
         </div>
 
         {/* Biểu đồ và xuất */}
@@ -467,17 +518,19 @@ export default function MinimalAdsStudio() {
               <h3 className="text-sm font-bold text-[#F8FAFC]">{v('Shot', 'Shots')}</h3>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 {[...jobShots].sort((a, b) => a.index - b.index).map((shot) => {
-                  const src = `/api/minimal-ads/shots/${job.id}/${shot.index}`;
-                  const line = jobTimeline.find((t) => t.index === shot.index)?.line ?? '';
+                  const entry = jobTimeline.find((t) => t.index === shot.index);
                   return (
-                    <div key={shot.index} className="space-y-2">
-                      <video src={src} controls playsInline preload="metadata" className="w-full aspect-[9/16] object-cover rounded-xl bg-black" />
-                      <p className="text-xs text-[#CBD5E1] line-clamp-2">{line}</p>
-                      <div className="flex items-center justify-between text-[11px] text-[#64748B]">
-                        <span>{v('Shot', 'Shot')} {shot.index} · {shot.duration.toFixed(1)}s</span>
-                        <a href={src} download={`sonnestra_shot_${job.id}_${shot.index}.mp4`} className="inline-flex items-center gap-1 text-[#34D399] hover:text-[#6EE7B7] font-semibold"><Download className="w-3 h-3" /> {v('Tải', 'Download')}</a>
-                      </div>
-                    </div>
+                    <ShotCard
+                      key={shot.index}
+                      jobId={job.id}
+                      index={shot.index}
+                      duration={shot.duration}
+                      line={entry?.line ?? ''}
+                      aspectRatio={job.options?.minimalAds?.aspectRatio ?? job.options?.aspectRatio ?? '9:16'}
+                      chart={entry?.kind === 'chart'}
+                      meta={[voiceLabelOf(job.options?.minimalAds), (job.options?.minimalAds?.template ?? 'minimal') === 'split' ? v('Tách đôi', 'Split') : v('Tối giản', 'Minimal')]}
+                      en={en}
+                    />
                   );
                 })}
               </div>
@@ -503,6 +556,17 @@ export default function MinimalAdsStudio() {
           {job.error && <p className="text-xs text-[#FCA5A5] break-words">{job.error}</p>}
         </section>
       )}
+
+      <ShotSampleLibrary
+        open={libOpen}
+        selected={motion}
+        en={en}
+        onClose={() => setLibOpen(false)}
+        onPick={(m) => {
+          setMotion(m);
+          setLibOpen(false);
+        }}
+      />
 
       <section className="space-y-3">
         <h2 className="text-sm font-bold uppercase tracking-wider text-[#94A3B8]">{v('Thư viện shot', 'Shot library')}</h2>

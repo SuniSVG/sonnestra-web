@@ -1,29 +1,29 @@
 'use client';
 
-import React, { useMemo } from 'react';
-import Link from '@/components/i18n/LocalizedLink';
+import React, { useMemo, useState } from 'react';
 import { useLocale } from '@/components/i18n/LocaleProvider';
-import { Download } from 'lucide-react';
 import type { VideoJob } from '@/lib/types';
-import { parseMinimalResult } from '@/lib/minimal-ads/contract';
-import Timeline from './Timeline';
+import { MINIMAL_ASPECTS, MINIMAL_TEMPLATES, type MinimalAspect, type MinimalTemplate } from '@/lib/minimal-ads/contract';
+import { buildShotLibrary, filterShotLibrary, type LibraryFilter } from '@/lib/minimal-ads/library';
+import ShotCard from './ShotCard';
 
-/**
- * Thư viện shot: mọi video Minimal Ads đã xong, mỗi video là một nhóm gồm timeline
- * và các cảnh (shot) xem và tải riêng được. Dữ liệu lấy từ job, không gọi thêm máy chủ.
- */
+const field =
+  'w-full bg-[#0B1220] border border-[#26324D] rounded-xl px-3 py-2 text-sm text-[#F8FAFC] placeholder:text-[#475569] focus:outline-none focus:border-[#FF9F1C]';
+
+/** Thư viện tổng: mọi shot của mọi video Minimal Ads đã xong, lọc được theo giọng, mẫu và tỉ lệ. */
 export default function ShotLibrary({ jobs }: { jobs: VideoJob[] }) {
   const en = useLocale() === 'en';
   const v = (vi: string, e: string) => (en ? e : vi);
+  const [filter, setFilter] = useState<LibraryFilter>({ query: '', voice: '', template: '', aspectRatio: '' });
 
-  const groups = useMemo(() => {
-    return jobs
-      .filter((j) => j.kind === 'minimal_ads' && j.status === 'done')
-      .map((j) => ({ job: j, result: parseMinimalResult(j.result_text) }))
-      .filter((g) => g.result && g.result.shots.length > 0);
-  }, [jobs]);
+  const all = useMemo(() => buildShotLibrary(jobs), [jobs]);
+  const voices = useMemo(() => Array.from(new Set(all.map((s) => s.voice))).sort((a, b) => a.localeCompare(b, 'vi')), [all]);
+  const shown = useMemo(() => filterShotLibrary(all, filter), [all, filter]);
+  const videoCount = new Set(shown.map((s) => s.jobId)).size;
 
-  if (groups.length === 0) {
+  const templateName: Record<MinimalTemplate, string> = { minimal: v('Tối giản', 'Minimal'), split: v('Tách đôi', 'Split') };
+
+  if (all.length === 0) {
     return (
       <p className="text-sm text-[#64748B]">
         {v('Chưa có shot nào. Khi một video hoàn thành, các cảnh sẽ hiện ở đây.', 'No shots yet. When a video finishes, its scenes appear here.')}
@@ -32,49 +32,53 @@ export default function ShotLibrary({ jobs }: { jobs: VideoJob[] }) {
   }
 
   return (
-    <div className="space-y-6">
-      {groups.map(({ job, result }) => {
-        const shots = [...(result?.shots ?? [])].sort((a, b) => a.index - b.index);
-        return (
-          <article key={job.id} className="bg-[#121B2E] border border-[#26324D] rounded-2xl p-5 space-y-4">
-            <header className="flex flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-sm font-semibold text-[#F8FAFC] truncate max-w-[60ch]">{job.prompt}</p>
-                <p className="text-xs text-[#64748B]">
-                  {new Date(job.created_at).toLocaleString(en ? 'en-US' : 'vi-VN')} · {shots.length} {v('cảnh', 'shots')}
-                </p>
-              </div>
-              <div className="flex items-center gap-3 shrink-0 text-xs font-semibold">
-                {job.output_key && (
-                  <a href={`/api/videos/${job.id}`} download={`sonnestra_minimal_ads_${job.id}.mp4`} className="inline-flex items-center gap-1.5 text-[#34D399] hover:text-[#6EE7B7]">
-                    <Download className="w-3.5 h-3.5" /> {v('Video ghép', 'Combined video')}
-                  </a>
-                )}
-                <Link href={`/jobs/${job.id}`} className="text-[#94A3B8] hover:text-[#F8FAFC]">{v('Chi tiết', 'Details')}</Link>
-              </div>
-            </header>
+    <div className="space-y-5">
+      <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+        <input
+          value={filter.query ?? ''}
+          onChange={(e) => setFilter((f) => ({ ...f, query: e.target.value }))}
+          placeholder={v('Tìm theo câu hoặc prompt', 'Search by line or prompt')}
+          className={`${field} sm:col-span-1`}
+          aria-label={v('Tìm shot', 'Search shots')}
+        />
+        <select value={filter.voice ?? ''} onChange={(e) => setFilter((f) => ({ ...f, voice: e.target.value }))} className={field} aria-label={v('Lọc theo giọng', 'Filter by voice')}>
+          <option value="">{v('Tất cả giọng', 'All voices')}</option>
+          {voices.map((name) => <option key={name} value={name}>{name}</option>)}
+        </select>
+        <select value={filter.template ?? ''} onChange={(e) => setFilter((f) => ({ ...f, template: e.target.value as MinimalTemplate | '' }))} className={field} aria-label={v('Lọc theo mẫu', 'Filter by template')}>
+          <option value="">{v('Tất cả mẫu', 'All templates')}</option>
+          {MINIMAL_TEMPLATES.map((t) => <option key={t} value={t}>{templateName[t]}</option>)}
+        </select>
+        <select value={filter.aspectRatio ?? ''} onChange={(e) => setFilter((f) => ({ ...f, aspectRatio: e.target.value as MinimalAspect | '' }))} className={field} aria-label={v('Lọc theo tỉ lệ', 'Filter by aspect ratio')}>
+          <option value="">{v('Mọi tỉ lệ', 'All ratios')}</option>
+          {MINIMAL_ASPECTS.map((a) => <option key={a} value={a}>{a}</option>)}
+        </select>
+      </div>
 
-            {result && <Timeline timeline={result.timeline} en={en} />}
+      <p className="text-xs text-[#64748B]">
+        {v(`${shown.length} shot từ ${videoCount} video`, `${shown.length} shots from ${videoCount} videos`)}
+      </p>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              {shots.map((shot) => {
-                const src = `/api/minimal-ads/shots/${job.id}/${shot.index}`;
-                const line = result?.timeline.find((t) => t.index === shot.index)?.line ?? '';
-                return (
-                  <div key={shot.index} className="space-y-2">
-                    <video src={src} controls playsInline preload="metadata" className="w-full aspect-[9/16] object-cover rounded-xl bg-black" />
-                    <p className="text-xs text-[#CBD5E1] line-clamp-2">{line}</p>
-                    <div className="flex items-center justify-between text-[11px] text-[#64748B]">
-                      <span>{v('Shot', 'Shot')} {shot.index} · {shot.duration.toFixed(1)}s{result?.timeline.find((t) => t.index === shot.index)?.kind === 'chart' ? ` · ${v('biểu đồ', 'chart')}` : ''}</span>
-                      <a href={src} download={`sonnestra_shot_${job.id}_${shot.index}.mp4`} className="text-[#34D399] hover:text-[#6EE7B7] font-semibold">{v('Tải', 'Download')}</a>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </article>
-        );
-      })}
+      {shown.length === 0 ? (
+        <p className="text-sm text-[#64748B]">{v('Không có shot khớp bộ lọc.', 'No shots match these filters.')}</p>
+      ) : (
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+          {shown.map((s) => (
+            <ShotCard
+              key={s.key}
+              jobId={s.jobId}
+              index={s.index}
+              duration={s.duration}
+              line={s.line}
+              aspectRatio={s.aspectRatio}
+              chart={s.kind === 'chart'}
+              meta={[s.voice, templateName[s.template], new Date(s.createdAt).toLocaleDateString(en ? 'en-US' : 'vi-VN')]}
+              detailHref={`/jobs/${s.jobId}`}
+              en={en}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 }

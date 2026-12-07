@@ -12,8 +12,8 @@ function Throws($sb) { try { & $sb | Out-Null; return $null } catch { return $_.
 # chuẩn hóa địa chỉ và khóa
 T 'BaseUrl thêm http cho 127.0.0.1' ((ConvertTo-SnkBaseUrl '127.0.0.1:4010') -eq 'http://127.0.0.1:4010')
 T 'BaseUrl gọt /api/v1 và dấu /' ((ConvertTo-SnkBaseUrl 'http://127.0.0.1:4010/api/v1/') -eq 'http://127.0.0.1:4010')
-T 'BaseUrl domain thiếu https thành https' ((ConvertTo-SnkBaseUrl 'sonnestra.vn') -eq 'https://sonnestra.vn')
-T 'BaseUrl từ chối http ngoài localhost' ($null -ne (Throws { ConvertTo-SnkBaseUrl 'http://sonnestra.vn' }))
+T 'BaseUrl domain thiếu https thành https' ((ConvertTo-SnkBaseUrl 'sonnestra.io.vn') -eq 'https://sonnestra.io.vn')
+T 'BaseUrl từ chối http ngoài localhost' ($null -ne (Throws { ConvertTo-SnkBaseUrl 'http://sonnestra.io.vn' }))
 T 'khóa: gọt nháy, BOM, khoảng trắng' ((ConvertTo-SnkKey ([string][char]0xFEFF + '  "' + $key + '"  ')) -eq $key)
 
 # kết nối tốt, khóa đọc từ tệp có BOM và dấu nháy (hay gặp trên PowerShell)

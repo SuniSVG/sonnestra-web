@@ -2,7 +2,9 @@ import { CREDIT_PACKS } from '@/config/pricing';
 import { VIDEO_DURATIONS } from '../../config/pricing';
 const CREDIT_PACK_IDS = CREDIT_PACKS.map((p) => p.id);
 import { z } from 'zod';
+import { VIENEU_VOICE_IDS } from '../vieneu/voice-ids';
 import { lookGraphSchema } from '@/lib/lookbook-graph';
+import { MINIMAL_MOTIONS } from '@/lib/minimal-ads/contract';
 
 export const createOrderSchema = z.object({
   // Lấy danh sách gói từ config để checkout và server luôn khớp nhau
@@ -63,9 +65,14 @@ export const minimalAdsSchema = z.object({
     .min(1, 'Cần ít nhất 1 ảnh sản phẩm')
     .max(6, 'Tối đa 6 ảnh sản phẩm'),
   aspectRatio: z.enum(['16:9', '9:16', '1:1']).default('9:16'),
+  voice: z
+    .string()
+    .refine((v) => VIENEU_VOICE_IDS.includes(v), 'Giọng đọc không có trong danh sách')
+    .optional(),
   gender: z.enum(['nu', 'nam']).optional(),
   subtitles: z.boolean().default(true),
   template: z.enum(['minimal', 'split']).default('minimal'),
+  motion: z.enum(MINIMAL_MOTIONS).default('auto'),
   logo: z.string().regex(REFERENCE_PATH_RE, 'Đường dẫn logo không hợp lệ').optional(),
   data: z.string().max(20000, 'Bảng dữ liệu tối đa 20KB').optional(),
   charts: z.enum(['auto', 'off']).default('auto'),
@@ -124,3 +131,34 @@ export const adminOrderConfirmSchema = z.object({
   reason: z.string().min(5, 'Lý do xác nhận thủ công phải có ít nhất 5 ký tự'),
 });
 
+/**
+ * Mã nạp credit (redeem). Schema tạm để build chạy: các route đổi và quản lý mã
+ * cần được đối chiếu lại với các trường thực tế của chúng.
+ */
+export const redeemCodeSchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .min(4, 'Mã không hợp lệ')
+    .max(64, 'Mã không hợp lệ')
+    .transform((s) => s.toUpperCase()),
+});
+
+export const createRedeemCodesSchema = z.object({
+  count: z.number().int().min(1, 'Tạo ít nhất 1 mã').max(500, 'Tối đa 500 mã mỗi lần'),
+  credits: z.number().int().min(1, 'Số credit phải lớn hơn 0').max(100000, 'Số credit quá lớn'),
+  prefix: z
+    .string()
+    .trim()
+    .max(12)
+    .regex(/^[A-Za-z0-9-]*$/, 'Tiền tố chỉ gồm chữ, số và dấu gạch ngang')
+    .optional(),
+  maxUses: z.number().int().min(1).max(10000).default(1),
+  expiresAt: z.string().datetime({ message: 'Ngày hết hạn không hợp lệ' }).optional(),
+});
+
+export const updateRedeemCodeSchema = z.object({
+  id: z.string().min(1, 'ID mã là bắt buộc'),
+  active: z.boolean().optional(),
+  expiresAt: z.string().datetime({ message: 'Ngày hết hạn không hợp lệ' }).nullable().optional(),
+});

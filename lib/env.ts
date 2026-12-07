@@ -17,11 +17,13 @@ const envSchema = z.object({
   N8N_WEBHOOK_SECRET: z.string().min(32).optional(),
 
   RESEND_API_KEY: z.string().optional(),
-  RESEND_FROM_EMAIL: z.string().email().default('noreply@sonnestra.vn'),
+  RESEND_FROM_EMAIL: z.string().email().default('noreply@sonnestra.io.vn'),
 
   // Media server trên VPS (nginx secure_link). Phải khớp với STORAGE_SECRET bên VPS.
   MEDIA_BASE_URL: z.string().url().optional(),
   STORAGE_SECRET: z.string().min(32).optional(),
+  // Địa chỉ công khai của dịch vụ ingest trên VPS (ví dụ https://media.ten-mien.com/ingest). Dùng cho upload phim của admin.
+  INGEST_PUBLIC_URL: z.string().url().optional(),
 
   ADMIN_EMAILS: z.string().default(''),
 });

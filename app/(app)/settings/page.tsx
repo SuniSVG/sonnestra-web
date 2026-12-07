@@ -288,7 +288,7 @@ function SettingsContent() {
                 desc={t('settings.dataRequestDesc')}
                 action={
                   <a
-                    href={`mailto:hotro@sonnestra.vn?subject=${encodeURIComponent(t('settings.dataRequestSubject'))}&body=${encodeURIComponent(
+                    href={`mailto:hotro@sonnestra.io.vn?subject=${encodeURIComponent(t('settings.dataRequestSubject'))}&body=${encodeURIComponent(
                       `${t('settings.accountLabel')}: ${user?.email ?? ''}\n${t('settings.dataRequestBody')}\n`
                     )}`}
                     className="btn-secondary btn-sm"

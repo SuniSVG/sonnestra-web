@@ -5,6 +5,7 @@ import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import { useLocale } from '@/components/i18n/LocaleProvider';
 import UnmatchedPaymentsPanel from '@/components/admin/UnmatchedPaymentsPanel';
+import FilmUploadPanel from '@/components/admin/FilmUploadPanel';
 import { formatVnd } from '@/config/pricing';
 import type { Order, AuditLogEntry, VideoJob } from '@/lib/types';
 import {
@@ -42,7 +43,7 @@ export default function AdminPage() {
   const en = useLocale() === 'en';
   const v = (vi: string, e: string) => (en ? e : vi);
   const loc = en ? 'en-US' : 'vi-VN';
-  const [activeTab, setActiveTab] = useState<'orders' | 'payments' | 'credits' | 'keys' | 'audit'>('orders');
+  const [activeTab, setActiveTab] = useState<'orders' | 'payments' | 'credits' | 'keys' | 'audit' | 'films'>('orders');
 
   const [orders, setOrders] = useState<Order[]>([]);
   const [keys, setKeys] = useState<MaskedProviderKey[]>([]);
@@ -233,10 +234,24 @@ export default function AdminPage() {
           >
             {v('Cụm Khóa Provider GPU', 'GPU provider keys')} ({keys.length})
           </button>
+
+          <button
+            onClick={() => setActiveTab('films')}
+            className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
+              activeTab === 'films'
+                ? 'bg-[#FF9F1C] text-[#0B1220] shadow-md'
+                : 'text-[#94A3B8] hover:text-[#F8FAFC] bg-[#121B2E]'
+            }`}
+          >
+            {v('Tải file phim', 'Film uploads')}
+          </button>
         </div>
 
         {/* TAB: GIAO DỊCH CHƯA KHỚP */}
         {activeTab === 'payments' && <UnmatchedPaymentsPanel />}
+
+        {/* TAB: TẢI FILE PHIM LÊN VPS */}
+        {activeTab === 'films' && <FilmUploadPanel />}
 
         {/* TAB 1: ORDERS MANAGEMENT */}
         {activeTab === 'orders' && (

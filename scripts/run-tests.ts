@@ -8,6 +8,7 @@ import { runFreeImageTests } from '../tests/free-image.test.ts';
 import { runLookbookGraphTests } from '../tests/lookbook-graph.test.ts';
 import { runLookbookProgressTests } from '../tests/lookbook-progress.test.ts';
 import { runN8nSignatureTests } from '../tests/n8n-signature.test.ts';
+import { runFilmUploadTicketTests } from '../tests/film-upload-ticket.test.ts';
 import { runVideoDurationTests } from '../tests/video-duration.test.ts';
 import { runVieneuTests } from '../tests/vieneu.test.ts';
 import { runVieneuWorkerTests } from '../tests/vieneu-worker.test.ts';
@@ -19,6 +20,7 @@ import { runApiJobsTests } from '../tests/api-v1-jobs.test.ts';
 import { runApiReferenceTests } from '../tests/api-v1-reference.test.ts';
 import { runStorageTests } from '../tests/storage.test.ts';
 import { runMinimalAdsTests } from '../tests/minimal-ads.test.ts';
+import { runPublicVideosTests } from '../tests/public-videos.test.ts';
 
 async function main() {
   console.log('========================================');
@@ -40,6 +42,7 @@ async function main() {
     runLookbookGraphTests();
     runLookbookProgressTests();
     runN8nSignatureTests();
+    runFilmUploadTicketTests();
     runVideoDurationTests();
     await runVieneuTests();
     await runVieneuWorkerTests();
@@ -51,6 +54,7 @@ async function main() {
     runApiReferenceTests();
     runStorageTests();
     runMinimalAdsTests();
+    runPublicVideosTests();
 
     console.log('========================================');
     console.log('✅ ALL TEST SUITES PASSED SUCCESSFULLY');

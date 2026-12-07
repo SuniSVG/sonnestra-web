@@ -292,7 +292,7 @@ export default function LoginPage() {
                     autoComplete="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="creator@sonnestra.vn"
+                    placeholder="creator@sonnestra.io.vn"
                     required
                     className={inputClass}
                   />

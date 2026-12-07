@@ -46,7 +46,7 @@ function ConvertTo-SnkKey {
 }
 
 function ConvertTo-SnkBaseUrl {
-  # "sonnestra.vn", "https://sonnestra.vn/", "https://sonnestra.vn/api/v1" đều cho ra https://sonnestra.vn
+  # "sonnestra.io.vn", "https://sonnestra.io.vn/", "https://sonnestra.io.vn/api/v1" đều cho ra https://sonnestra.io.vn
   param([string]$Url)
   $raw = ($Url -replace '[\u200B-\u200D\u2060\uFEFF]', '').Trim()
   if (-not $raw) { throw 'Chưa có địa chỉ web. Truyền -BaseUrl https://ten-mien.com hoặc đặt biến môi trường SONNESTRA_URL.' }
