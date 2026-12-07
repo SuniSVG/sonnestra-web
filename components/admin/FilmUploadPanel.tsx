@@ -64,6 +64,9 @@ export default function FilmUploadPanel() {
   const [files, setFiles] = useState<FilmFile[] | null>(null);
   const [listLoading, setListLoading] = useState(false);
   const [deletingFile, setDeletingFile] = useState<string | null>(null);
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [metaSaving, setMetaSaving] = useState(false);
 
   const errorText = (code: string | undefined, fallback: string) => {
     const map: Record<string, string> = {
@@ -92,6 +95,12 @@ export default function FilmUploadPanel() {
         return;
       }
       setFiles(body.files ?? []);
+      const metaRes = await fetch(`/api/admin/films/meta?jobId=${encodeURIComponent(id)}`, { cache: 'no-store' });
+      const metaBody = await metaRes.json().catch(() => null);
+      if (metaRes.ok) {
+        setTitle(metaBody?.meta?.title ?? '');
+        setDescription(metaBody?.meta?.description ?? '');
+      }
     } catch {
       setFeedback({ type: 'error', text: v('Lỗi kết nối máy chủ.', 'Server connection error.') });
     } finally {
@@ -123,6 +132,32 @@ export default function FilmUploadPanel() {
       setFeedback({ type: 'error', text: v('Lỗi kết nối máy chủ.', 'Server connection error.') });
     } finally {
       setDeletingFile(null);
+    }
+  };
+
+  const handleSaveMeta = async () => {
+    setFeedback(null);
+    if (!UUID_RE.test(jobId)) {
+      setFeedback({ type: 'error', text: v('Mã job không hợp lệ.', 'Invalid job ID.') });
+      return;
+    }
+    setMetaSaving(true);
+    try {
+      const res = await fetch('/api/admin/films/meta', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jobId, title, description }),
+      });
+      const body = await res.json().catch(() => null);
+      if (!res.ok) {
+        setFeedback({ type: 'error', text: body?.error?.message ?? v('Không lưu được thông tin phim.', 'Could not save film details.') });
+        return;
+      }
+      setFeedback({ type: 'success', text: v('Đã lưu tên và mô tả phim.', 'Film name and description saved.') });
+    } catch {
+      setFeedback({ type: 'error', text: v('Lỗi kết nối máy chủ.', 'Server connection error.') });
+    } finally {
+      setMetaSaving(false);
     }
   };
 
@@ -186,6 +221,52 @@ export default function FilmUploadPanel() {
 
   return (
     <div className="space-y-6">
+      <div className="rounded-2xl bg-[#121B2E] border border-[#1E293B] p-5 space-y-4">
+        <div>
+          <h2 className="text-lg font-bold text-[#F8FAFC]">{v('Thông tin phim', 'Film details')}</h2>
+          <p className="text-xs text-[#94A3B8] mt-1">
+            {v('Tên và mô tả đầy đủ của phim cho job này. Lưu lại trước hoặc sau khi tải file đều được.', 'Full name and description for this job. Save before or after uploading files.')}
+          </p>
+        </div>
+
+        <label className="block">
+          <span className="text-xs text-[#94A3B8]">{v('Tên phim', 'Film name')}</span>
+          <input
+            className={inputClass}
+            value={title}
+            maxLength={200}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder={v('Ví dụ: Bộ sưu tập thu đông 2026', 'e.g. Autumn-winter 2026 collection')}
+            disabled={metaSaving}
+          />
+        </label>
+
+        <label className="block">
+          <span className="text-xs text-[#94A3B8] flex justify-between">
+            <span>{v('Mô tả', 'Description')}</span>
+            <span>{description.length}/2000</span>
+          </span>
+          <textarea
+            className={`${inputClass} min-h-[140px] resize-y`}
+            value={description}
+            maxLength={2000}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder={v('Mô tả nội dung, bối cảnh, nhân vật, thông điệp của phim…', 'Describe the content, setting, characters and message…')}
+            disabled={metaSaving}
+          />
+        </label>
+
+        <div className="flex items-center gap-3">
+          <button
+            onClick={handleSaveMeta}
+            disabled={metaSaving || !UUID_RE.test(jobId) || title.trim().length === 0}
+            className="inline-flex items-center gap-2 rounded-xl bg-[#1E293B] px-4 py-2 text-sm font-semibold text-[#F8FAFC] disabled:opacity-50"
+          >
+            {metaSaving ? v('Đang lưu…', 'Saving…') : v('Lưu tên và mô tả', 'Save name and description')}
+          </button>
+        </div>
+      </div>
+
       <div className="rounded-2xl bg-[#121B2E] border border-[#1E293B] p-5 space-y-4">
         <div>
           <h2 className="text-lg font-bold text-[#F8FAFC]">{v('Tải lên file phim', 'Upload film file')}</h2>

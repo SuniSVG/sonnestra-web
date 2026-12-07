@@ -4,7 +4,7 @@ import { useLocalizePath } from '@/components/i18n/LocalizedLink';
 import React, { useEffect, useRef, useState } from 'react';
 import Link from '@/components/i18n/LocalizedLink';
 import { useRouter } from 'next/navigation';
-import { LogIn, LogOut, User, Settings, LayoutDashboard, ChevronDown } from 'lucide-react';
+import { LogIn, LogOut, User, Settings, LayoutDashboard, ChevronDown, Shield } from 'lucide-react';
 import { createSupabaseBrowserClient } from '@/lib/supabase/browser';
 import { useSession, displayNameOf, initialsOf } from '@/hooks/use-session';
 import { useLocale } from '@/components/i18n/LocaleProvider';
@@ -116,6 +116,7 @@ export default function AuthMenu({ variant = 'desktop', onNavigate }: AuthMenuPr
           <MenuItem href="/profile" icon={User} label={en ? 'Profile' : 'Hồ sơ'} onClick={() => setOpen(false)} />
           <MenuItem href="/settings" icon={Settings} label={en ? 'Settings' : 'Cài đặt'} onClick={() => setOpen(false)} />
           <MenuItem href="/dashboard" icon={LayoutDashboard} label={en ? 'Dashboard' : 'Bảng điều khiển'} onClick={() => setOpen(false)} />
+          <MenuItem href="/admin" icon={Shield} label={en ? 'Admin' : 'Quản trị'} onClick={() => setOpen(false)} />
           <button
             role="menuitem"
             onClick={signOut}

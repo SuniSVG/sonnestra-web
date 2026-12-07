@@ -33,3 +33,16 @@ export const filmDeleteQuerySchema = z
     message: 'File không thuộc job này.',
     path: ['file'],
   });
+
+/** Tên và mô tả phim của một job. Giới hạn trùng với bảng public_videos để sau này đăng công khai không bị cắt. */
+export const filmMetaSchema = z.object({
+  jobId: z.string().uuid('Mã job không hợp lệ.'),
+  title: z
+    .string()
+    .transform((s) => s.trim())
+    .pipe(z.string().min(1, 'Nhập tên phim.').max(200, 'Tên phim tối đa 200 ký tự.')),
+  description: z
+    .string()
+    .transform((s) => s.trim())
+    .pipe(z.string().max(2000, 'Mô tả tối đa 2000 ký tự.')),
+});
