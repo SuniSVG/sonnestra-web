@@ -15,6 +15,8 @@ export const FILM_SIG_HEADER = 'x-sonnestra-signature';
 export const FILM_UPLOAD_TICKET_TTL_SECONDS = 600;
 /** Khớp với INGEST_MAX_BYTES mặc định bên VPS (300 MB). VPS vẫn là bên quyết định cuối cùng. */
 export const FILM_UPLOAD_MAX_BYTES = 300 * 1024 * 1024;
+/** Video công khai (admin): tối đa 2 GB. VPS kiểm tra lại giới hạn này. */
+export const PUBLIC_UPLOAD_MAX_BYTES = 2 * 1024 * 1024 * 1024;
 
 const TICKET_DOMAIN = 'film-upload.v1';
 const LIST_DOMAIN = 'film-list.v1';
@@ -46,4 +48,23 @@ export function signListRequest(secret: string, timestamp: number, pathname: str
 
 export function signDeleteRequest(secret: string, timestamp: number, pathname: string): string {
   return hmacHex(secret, `${DELETE_DOMAIN}.${timestamp}.DELETE ${pathname}`);
+}
+
+/* ---------- Video công khai (không thuộc job) ---------- */
+
+const PUBLIC_TICKET_DOMAIN = 'public-upload.v1';
+
+export interface PublicUploadTicketPayload {
+  v: 1;
+  kind: 'public';
+  key: string;
+  sha256: string;
+  size: number;
+  iat: number;
+  exp: number;
+}
+
+export function signPublicUploadTicket(secret: string, payload: PublicUploadTicketPayload): string {
+  const body = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+  return `${body}.${hmacHex(secret, `${PUBLIC_TICKET_DOMAIN}.${body}`)}`;
 }

@@ -6,6 +6,7 @@ import Footer from '@/components/Footer';
 import { useLocale } from '@/components/i18n/LocaleProvider';
 import UnmatchedPaymentsPanel from '@/components/admin/UnmatchedPaymentsPanel';
 import FilmUploadPanel from '@/components/admin/FilmUploadPanel';
+import PublicVideoUploadPanel from '@/components/admin/PublicVideoUploadPanel';
 import { formatVnd } from '@/config/pricing';
 import type { Order, AuditLogEntry, VideoJob } from '@/lib/types';
 import {
@@ -43,7 +44,7 @@ export default function AdminPage() {
   const en = useLocale() === 'en';
   const v = (vi: string, e: string) => (en ? e : vi);
   const loc = en ? 'en-US' : 'vi-VN';
-  const [activeTab, setActiveTab] = useState<'orders' | 'payments' | 'credits' | 'keys' | 'audit' | 'films'>('orders');
+  const [activeTab, setActiveTab] = useState<'orders' | 'payments' | 'credits' | 'keys' | 'audit' | 'films' | 'public'>('orders');
 
   const [orders, setOrders] = useState<Order[]>([]);
   const [keys, setKeys] = useState<MaskedProviderKey[]>([]);
@@ -245,6 +246,17 @@ export default function AdminPage() {
           >
             {v('Tải file phim', 'Film uploads')}
           </button>
+
+          <button
+            onClick={() => setActiveTab('public')}
+            className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
+              activeTab === 'public'
+                ? 'bg-[#FF9F1C] text-[#0B1220] shadow-md'
+                : 'text-[#94A3B8] hover:text-[#F8FAFC] bg-[#121B2E]'
+            }`}
+          >
+            {v('Đăng video công khai', 'Publish public video')}
+          </button>
         </div>
 
         {/* TAB: GIAO DỊCH CHƯA KHỚP */}
@@ -252,6 +264,9 @@ export default function AdminPage() {
 
         {/* TAB: TẢI FILE PHIM LÊN VPS */}
         {activeTab === 'films' && <FilmUploadPanel />}
+
+        {/* TAB: VIDEO CÔNG KHAI (không gắn job) */}
+        {activeTab === 'public' && <PublicVideoUploadPanel />}
 
         {/* TAB 1: ORDERS MANAGEMENT */}
         {activeTab === 'orders' && (
