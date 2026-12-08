@@ -7,6 +7,7 @@ import Footer from '@/components/Footer';
 import { useLocale } from '@/components/i18n/LocaleProvider';
 import type { VideoJob } from '@/lib/types';
 import {
+  Music,
   Download,
   AlertTriangle,
   RotateCcw,
@@ -171,7 +172,39 @@ export default function JobDetailPage({
                 </div>
               )}
 
-              {!dual && (
+              {job.status === 'failed' && (
+                <div className="rounded-2xl border border-[#7F1D1D] bg-[#1A0F12] p-4 space-y-1.5">
+                  <p className="text-sm font-bold text-[#FCA5A5]">{v('Tác vụ lỗi', 'Job failed')}</p>
+                  <p className="text-xs text-[#FECACA] break-words font-mono">{job.error || v('Không rõ nguyên nhân.', 'Unknown error.')}</p>
+                  <p className="text-[11px] text-[#94A3B8]">{v('Credit của tác vụ lỗi được hoàn lại tự động.', 'Credits for a failed job are refunded automatically.')}</p>
+                </div>
+              )}
+
+              {job.kind === 'music' && (
+                <div className="bg-[#121B2E] border border-[#26324D] rounded-2xl p-6 sm:p-8 shadow-xl space-y-5">
+                  <div className="flex items-center gap-3">
+                    <Music className="w-6 h-6 text-[#FF9F1C] shrink-0" />
+                    <div className="min-w-0">
+                      <p className="font-bold text-[#F8FAFC] truncate">{job.options.music?.title || job.prompt}</p>
+                      <p className="text-xs text-[#94A3B8]">
+                        {job.options.music?.mode === 'studio' ? 'Studio' : 'Simple'} · {job.options.music?.duration ?? '—'}s · {audioFormatLabel(job.output_key)}
+                      </p>
+                    </div>
+                  </div>
+                  {job.status === 'done' && downloadUrl ? (
+                    <audio controls src={downloadUrl} className="w-full" />
+                  ) : job.status === 'failed' ? null : (
+                    <div className="text-sm text-[#94A3B8] flex items-center gap-2">
+                      <Clock className="w-4 h-4 text-[#FF9F1C] animate-spin" />
+                      {job.status === 'running'
+                        ? v('Đang sáng tác nhạc, thường mất vài phút...', 'Composing the song, usually a few minutes...')
+                        : v('Đang chờ trong hàng đợi...', 'Waiting in the queue...')}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {!dual && job.kind !== 'music' && (
               <div className="bg-[#121B2E] border border-[#26324D] rounded-2xl p-3 sm:p-4 shadow-xl">
                 <div
                   className={`relative bg-black rounded-xl overflow-hidden mx-auto flex items-center justify-center ${
@@ -182,11 +215,7 @@ export default function JobDetailPage({
                       : 'aspect-[16/9] w-full'
                   }`}
                 >
-                  {job.status === 'done' && downloadUrl && job.kind === 'music' ? (
-                    <div className="w-full h-full flex items-center justify-center p-8">
-                      <audio controls src={downloadUrl} className="w-full max-w-xl" />
-                    </div>
-                  ) : job.status === 'done' && downloadUrl && job.kind === 'image' ? (
+                  {job.status === 'done' && downloadUrl && job.kind === 'image' ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={downloadUrl}
@@ -245,7 +274,7 @@ export default function JobDetailPage({
                 )}
 
                 <Link
-                  href={`/create?prompt=${encodeURIComponent(job.prompt)}&ratio=${job.options.aspectRatio}`}
+                  href={job.kind === 'music' ? `/music?prompt=${encodeURIComponent(job.prompt)}` : `/create?prompt=${encodeURIComponent(job.prompt)}&ratio=${job.options.aspectRatio}`}
                   className="bg-[#121B2E] hover:bg-[#1A2540] border border-[#26324D] text-[#F8FAFC] py-3 px-4 rounded-xl font-semibold text-xs transition-colors flex items-center gap-2"
                   title={v('Tạo phiên bản mới từ câu lệnh này', 'Create a new version from this prompt')}
                 >
@@ -308,7 +337,11 @@ export default function JobDetailPage({
                 </div>
               </div>
 
-              {/* Technical Specifications */}
+              {job.kind === 'music' && (
+                <MusicSpecs job={job} v={v} />
+              )}
+
+              {job.kind !== 'music' && (
               <div className="space-y-3 border-t border-[#1A2540] pt-4 text-xs">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-[#94A3B8] block">
                   {v('Thông số kết xuất', 'Render settings')}
@@ -333,6 +366,7 @@ export default function JobDetailPage({
                   </div>
                 </div>
               </div>
+)}
 
               {/* Timestamps */}
               <div className="space-y-1.5 border-t border-[#1A2540] pt-4 text-[11px] text-[#94A3B8]">
@@ -415,6 +449,68 @@ export default function JobDetailPage({
       </main>
 
       <Footer />
+    </div>
+  );
+}
+
+
+/** Nhãn định dạng file âm thanh từ đường dẫn đầu ra. */
+function audioFormatLabel(outputKey?: string | null): string {
+  if (!outputKey) return '—';
+  if (outputKey.endsWith('.wav')) return 'WAV';
+  if (outputKey.endsWith('.mp3')) return 'MP3';
+  return '—';
+}
+
+type MusicOptions = NonNullable<VideoJob['options']['music']>;
+
+/** Toàn bộ thông số của bài nhạc: cấu hình đã gửi và kết quả thực tế từ Space. */
+function MusicSpecs({ job, v }: { job: VideoJob; v: (vi: string, e: string) => string }) {
+  const mu = job.options.music as MusicOptions | undefined;
+  let result: { seed?: number | null; info?: string | null } = {};
+  try { result = job.result_text ? JSON.parse(job.result_text) : {}; } catch { result = {}; }
+  if (!mu) return null;
+
+  const rows: Array<[string, string | number | null | undefined]> = [
+    [v('Chế độ', 'Mode'), mu.mode === 'studio' ? 'Studio' : 'Simple'],
+    [v('Thời lượng yêu cầu', 'Requested duration'), `${mu.duration}s`],
+    [v('Định dạng file', 'File format'), audioFormatLabel(job.output_key)],
+    [v('Nhạc không lời', 'Instrumental'), mu.instrumental ? v('Có', 'Yes') : v('Không', 'No')],
+    [v('Seed', 'Seed'), result.seed != null ? String(result.seed) : mu.randomizeSeed ? v('Ngẫu nhiên', 'Random') : String(mu.seed ?? 0)],
+    [v('Headroom (s)', 'Headroom (s)'), mu.headroom],
+    [v('Số bước flow-matching', 'Flow-matching steps'), mu.steps],
+    [v('Guidance', 'Guidance'), mu.guidance],
+    [v('Kết quả Space', 'Space result'), result.info ?? null],
+  ];
+
+  const blocks: Array<[string, string | undefined]> = [
+    [v('Tiêu đề', 'Title'), mu.title],
+    [v('Mô tả', 'Description'), mu.description],
+    [v('Lời', 'Lyrics'), mu.lyrics],
+    [v('Thông số chung (global metadata)', 'Global metadata'), mu.globalMeta],
+    [v('Chi tiết giọng hát', 'Vocal details'), mu.vocals],
+    [v('Phối khí', 'Arrangement'), mu.arrangement],
+  ];
+
+  return (
+    <div className="space-y-4 border-t border-[#1A2540] pt-4 text-xs">
+      <span className="text-[11px] font-bold uppercase tracking-wider text-[#94A3B8] block">
+        {v('Thông số bài nhạc', 'Song settings')}
+      </span>
+      <div className="grid grid-cols-2 gap-2">
+        {rows.map(([label, value]) => (
+          <div key={label} className="bg-[#0B1220] p-2.5 rounded-lg border border-[#26324D]/60">
+            <span className="text-[#94A3B8] block text-[10px]">{label}</span>
+            <span className="font-bold text-[#F8FAFC] break-words">{value === null || value === undefined || value === '' ? '—' : value}</span>
+          </div>
+        ))}
+      </div>
+      {blocks.filter(([, text]) => text && text.trim()).map(([label, text]) => (
+        <div key={label} className="space-y-1">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-[#94A3B8] block">{label}</span>
+          <pre className="bg-[#0B1220] p-3 rounded-lg border border-[#26324D] text-[11px] text-[#F8FAFC] whitespace-pre-wrap break-words font-mono">{text}</pre>
+        </div>
+      ))}
     </div>
   );
 }

@@ -80,28 +80,28 @@ function MusicContent() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    const desc = description.trim();
     const music = mode === 'simple'
       ? {
           mode,
           ...(title.trim() ? { title: title.trim() } : {}),
-          description: description.trim(),
+          description: desc,
           ...(lyrics.trim() && !instrumental ? { lyrics: lyrics.trim() } : {}),
           instrumental,
         }
       : {
           mode,
           ...(title.trim() ? { title: title.trim() } : {}),
+          description: desc,
           ...(lyrics.trim() ? { lyrics: lyrics.trim() } : {}),
           ...(globalMeta.trim() ? { globalMeta: globalMeta.trim() } : {}),
           ...(vocals.trim() ? { vocals: vocals.trim() } : {}),
           ...(arrangement.trim() ? { arrangement: arrangement.trim() } : {}),
           instrumental: false,
         };
-    const promptText = mode === 'simple' ? description.trim() : (lyrics.trim() || globalMeta.trim());
+    const promptText = desc;
     if (promptText.length < 10) {
-      setError(mode === 'simple'
-        ? v('Mô tả bài hát phải có ít nhất 10 ký tự.', 'The song description must be at least 10 characters.')
-        : v('Chế độ studio cần lời hoặc global metadata (ít nhất 10 ký tự).', 'Studio mode needs lyrics or global metadata (at least 10 characters).'));
+      setError(v('Mô tả bài hát phải có ít nhất 10 ký tự.', 'The song description must be at least 10 characters.'));
       return;
     }
     setSubmitting(true);
@@ -175,19 +175,21 @@ function MusicContent() {
           <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={100} className={field} />
         </label>
 
+        <label className="block space-y-1.5">
+          <span className={label}>{v('Mô tả bài hát (bắt buộc)', 'Song description (required)')}</span>
+          <textarea
+            rows={4}
+            maxLength={1000}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder={v('Ví dụ: synth-pop êm, nhịp 120, không khí đêm lái xe trên phố neon', 'e.g. soft synth-pop, 120 BPM, a night drive through neon streets')}
+            className={field}
+          />
+          <span className={hint}>{v('Mô tả chung cho bài hát, dùng ở cả hai chế độ. Tối thiểu 10 ký tự.', 'General song description, used in both modes. At least 10 characters.')}</span>
+        </label>
+
         {mode === 'simple' && (
           <>
-            <label className="block space-y-1.5">
-              <span className={label}>{v('Mô tả bài hát', 'Song description')}</span>
-              <textarea
-                rows={4}
-                maxLength={1000}
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder={v('Ví dụ: synth-pop êm, nhịp 120, không khí đêm lái xe trên phố neon', 'e.g. soft synth-pop, 120 BPM, a night drive through neon streets')}
-                className={field}
-              />
-            </label>
             <label className="flex items-center justify-between gap-4 rounded-xl border border-[#26324D] bg-[#111A2E] p-3.5 cursor-pointer">
               <span>
                 <span className="block text-sm font-bold">{v('Nhạc không lời', 'Instrumental')}</span>

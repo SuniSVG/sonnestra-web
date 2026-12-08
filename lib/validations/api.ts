@@ -101,11 +101,9 @@ export const createJobSchema = z.object({
       guidance: z.number().min(0).max(10).default(1.7),
     })
     .superRefine((m, ctx) => {
-      if (m.mode === 'simple' && (m.description ?? '').trim().length < 10) {
+      // Space yêu cầu mô tả bài hát ở cả hai chế độ (thiếu sẽ báo "Describe the song you want first")
+      if ((m.description ?? '').trim().length < 10) {
         ctx.addIssue({ code: 'custom', path: ['description'], message: 'Mô tả bài hát phải có ít nhất 10 ký tự' });
-      }
-      if (m.mode === 'studio' && !(m.lyrics ?? '').trim() && (m.globalMeta ?? '').trim().length < 10) {
-        ctx.addIssue({ code: 'custom', path: ['lyrics'], message: 'Chế độ studio cần lời hoặc global metadata (ít nhất 10 ký tự)' });
       }
     })
     .optional(),
