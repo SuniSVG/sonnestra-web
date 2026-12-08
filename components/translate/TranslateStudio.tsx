@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, Check, Download, Film, Languages, Loader2, Upload, X } from 'lucide-react';
 import { useLocale } from '@/components/i18n/LocaleProvider';
 import { translateTokenCost, TRANSLATE_MAX_SECONDS, TRANSLATE_TOKENS_PER_SECOND } from '@/config/pricing';
@@ -69,6 +69,20 @@ export default function TranslateStudio() {
 
   const abortRef = useRef<AbortController | null>(null);
   const jobIdRef = useRef<string | null>(null);
+
+  // Xem trước file gốc ngay sau khi chọn (video hoặc âm thanh). Video không rời máy: chỉ tạo URL cục bộ.
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [previewError, setPreviewError] = useState(false);
+  useEffect(() => {
+    setPreviewError(false);
+    if (!file) {
+      setPreviewUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    setPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
 
   const durationError = useMemo(() => {
     if (duration === null) return null;
@@ -312,6 +326,34 @@ export default function TranslateStudio() {
               </div>
             )}
           </div>
+
+          {previewUrl && file && (
+            <div className="space-y-2">
+              <p className="text-xs font-semibold text-[#94A3B8]">{v('Xem trước', 'Preview')}</p>
+              {file.type.startsWith('audio/') ? (
+                // eslint-disable-next-line jsx-a11y/media-has-caption
+                <audio src={previewUrl} controls preload="metadata" onError={() => setPreviewError(true)} className="w-full" />
+              ) : (
+                // eslint-disable-next-line jsx-a11y/media-has-caption
+                <video
+                  src={previewUrl}
+                  controls
+                  playsInline
+                  preload="metadata"
+                  onError={() => setPreviewError(true)}
+                  className="w-full max-h-[360px] rounded-xl bg-black"
+                />
+              )}
+              {previewError && (
+                <p className="text-xs text-[#FCA5A5]">
+                  {v(
+                    'Trình duyệt không phát được file này. Bạn vẫn có thể dịch, nhưng nên thử file MP4 (H.264) để xem trước.',
+                    'Your browser cannot play this file. You can still translate it, but an MP4 (H.264) file is recommended for preview.',
+                  )}
+                </p>
+              )}
+            </div>
+          )}
 
           {durationError && <p className="text-sm text-[#FCA5A5]">{durationError}</p>}
 

@@ -8,3 +8,16 @@
 
 ## v41
 - `POST /api/v1/jobs` và `/api/jobs` nhận `imageSize: 'hd'` cho job ảnh (lưu vào `options`, VPS v23 đọc). Dùng cho flow Truyện 60s trên desktop; web UI không đổi. Bỏ trống thì giữ mặc định của VPS.
+
+## v70: sửa lỗi không tải được ảnh tham chiếu ở trang Tạo ảnh
+- `app/(app)/image/page.tsx`: trước đây hàm chọn file đọc danh sách file sau khi đã xóa giá trị ô chọn. Trên trình duyệt, việc xóa làm danh sách file rỗng, nên ảnh bị bỏ qua và không có thông báo. Giờ danh sách được chép ra mảng trước khi xóa giá trị ô chọn.
+- Không đổi API, schema, bucket hay VPS.
+
+## v71: thư viện shot mẫu hiện video thay vì ảnh
+- `components/minimal-ads/ShotSampleLibrary.tsx`: mỗi shot là một clip 4 giây (`public/shot-samples/motions/<id>.mp4`). Di chuột để xem, chạm để phát/dừng trên cảm ứng. Khung đầu làm poster.
+- Thêm 47 clip mẫu vào `public/shot-samples/motions/` (copy từ `docs/shot-library/product-standin/motions` của VPS, khớp đủ 47 id).
+- Thư mục `frames/` vẫn giữ để làm poster.
+
+## v72: font phụ đề và xem trước video ở Dịch video
+- Thêm `public/fonts/NotoSans-Regular.ttf` (Noto Sans Regular, có đủ ký tự tiếng Việt). Trước đây trình duyệt tải `/fonts/NotoSans-Regular.ttf` và nhận 404, nên không render được phụ đề.
+- `components/translate/TranslateStudio.tsx`: ngay sau khi chọn file, hiện trình phát xem trước video (hoặc âm thanh) của file gốc. File không phát được thì có thông báo gợi ý dùng MP4 (H.264).

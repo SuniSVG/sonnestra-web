@@ -1,11 +1,11 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
-import Image from 'next/image';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, X } from 'lucide-react';
 import { MINIMAL_MOTIONS, MOTION_GROUPS, MOTION_NAME, type MinimalMotion } from '@/lib/minimal-ads/contract';
 
-/** Khung mẫu nằm trong public/shot-samples/frames: <id>-start.jpg (đầu shot) và <id>-end.jpg (cuối shot). */
+/** Clip mẫu 4 giây nằm trong public/shot-samples/motions/<id>.mp4. Khung đầu (frames/<id>-start.jpg) làm poster. */
+const MOTION_BASE = '/shot-samples/motions';
 const FRAME_BASE = '/shot-samples/frames';
 
 /** Mọi shot mẫu, không tính 'auto' (auto là lựa chọn mặc định, không có khung riêng). */
@@ -25,30 +25,57 @@ interface Props {
   en: boolean;
 }
 
-/** Một shot mẫu: hai khung đầu và cuối để thấy hướng chuyển động, tên, mô tả và nút thêm. */
+/**
+ * Một shot mẫu: video chuyển động, tên, mô tả và nút thêm.
+ * Di chuột vào để xem trước (trên cảm ứng: chạm để phát/dừng). Chưa phát thì hiện khung đầu.
+ */
 function SampleCard({ id, selected, en, onPick }: { id: Exclude<MinimalMotion, 'auto'>; selected: boolean; en: boolean; onPick: (m: MinimalMotion) => void }) {
   const name = en ? MOTION_NAME[id].en : MOTION_NAME[id].vi;
   const hint = en ? MOTION_NAME[id].hint.en : MOTION_NAME[id].hint.vi;
-  const startLabel = en ? 'Start' : 'Đầu';
-  const endLabel = en ? 'End' : 'Cuối';
+  const videoRef = useRef<HTMLVideoElement>(null);
+
+  const play = () => {
+    const el = videoRef.current;
+    if (!el) return;
+    el.currentTime = 0;
+    void el.play().catch(() => {
+      /* trình duyệt chặn tự phát: bỏ qua, người dùng vẫn có thể chạm lại */
+    });
+  };
+  const stop = () => {
+    const el = videoRef.current;
+    if (!el) return;
+    el.pause();
+    el.currentTime = 0;
+  };
 
   return (
     <div className="space-y-2 min-w-0">
-      <div className="grid grid-cols-2 gap-2">
-        {(['start', 'end'] as const).map((tag) => (
-          <figure key={tag} className="min-w-0">
-            <Image
-              src={`${FRAME_BASE}/${id}-${tag}.jpg`}
-              alt={`${name} (${tag === 'start' ? startLabel : endLabel})`}
-              width={360}
-              height={640}
-              unoptimized
-              className="w-full h-auto aspect-[9/16] object-cover rounded-lg bg-black"
-            />
-            <figcaption className="mt-1 text-[10px] text-[#64748B] text-center">{tag === 'start' ? startLabel : endLabel}</figcaption>
-          </figure>
-        ))}
-      </div>
+      <button
+        type="button"
+        onMouseEnter={play}
+        onMouseLeave={stop}
+        onClick={() => {
+          const el = videoRef.current;
+          if (!el) return;
+          if (el.paused) void el.play().catch(() => {});
+          else stop();
+        }}
+        aria-label={en ? `Preview ${name}` : `Xem trước ${name}`}
+        className="relative block w-full overflow-hidden rounded-lg bg-black"
+      >
+        <video
+          ref={videoRef}
+          src={`${MOTION_BASE}/${id}.mp4`}
+          poster={`${FRAME_BASE}/${id}-start.jpg`}
+          muted
+          loop
+          playsInline
+          preload="none"
+          aria-hidden="true"
+          className="w-full h-auto aspect-[9/16] object-cover"
+        />
+      </button>
       <div className="min-w-0">
         <p className="text-sm font-semibold text-[#F8FAFC] truncate">{name}</p>
         <p className="text-[11px] text-[#64748B] line-clamp-2 min-h-[2rem]">{hint}</p>
@@ -131,8 +158,8 @@ export default function ShotSampleLibrary({ open, selected, onPick, onClose, en 
             </h2>
             <p className="text-xs text-[#94A3B8] mt-1">
               {v(
-                `${SAMPLE_COUNT} shot. Mỗi shot có khung đầu và khung cuối để thấy hướng chuyển động, rồi bấm "Thêm vào video".`,
-                `${SAMPLE_COUNT} shots. Each shot shows a start and an end frame to show its direction, then click "Add to video".`,
+                `${SAMPLE_COUNT} shot. Di chuột vào mỗi shot để xem chuyển động, rồi bấm "Thêm vào video".`,
+                `${SAMPLE_COUNT} shots. Hover over a shot to preview its motion, then click "Add to video".`,
               )}
             </p>
           </div>

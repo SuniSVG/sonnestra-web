@@ -127,9 +127,11 @@ function ImageGenerator() {
   }, []);
 
   const handleReferenceUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files || files.length === 0) return;
+    // Chép ra mảng TRƯỚC khi xóa input. Xóa value làm FileList gốc bị rỗng,
+    // nếu đọc sau thì không còn ảnh nào và người dùng không thấy gì xảy ra.
+    const files = Array.from(e.target.files ?? []);
     e.target.value = '';
+    if (files.length === 0) return;
     if (referenceFiles.length + files.length > MAX_REFERENCES) {
       setErrorMsg(
         v(
@@ -141,7 +143,7 @@ function ImageGenerator() {
     }
     const newPreviews: string[] = [];
     const newFiles: File[] = [];
-    for (const file of Array.from(files)) {
+    for (const file of files) {
       if (file.size > MAX_REFERENCE_BYTES) {
         setErrorMsg(v(`Tệp "${file.name}" vượt quá kích thước 10MB.`, `File "${file.name}" is larger than 10MB.`));
         return;
