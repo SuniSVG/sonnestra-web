@@ -30,3 +30,11 @@
 - `tests/public-video-dedupe.test.ts`: khóa khách, thứ tự lấy IP, cửa sổ 3 giờ.
 - SQL của migration 028, 030, 031 đã được chạy trên PostgreSQL 16: kiểm tra lượt đầu, lượt lặp, khách, người khác, hết 3 giờ, tiến độ chỉ tăng, race và backfill dữ liệu cũ.
 - `tests/public-video-ranking.test.ts`: chuẩn hóa tiếng Việt, tìm kiếm không dấu, thứ tự thịnh hành, cá nhân hóa, phần đã xem, tính ổn định trong ngày.
+
+## Trình xem vuốt ngang (v66)
+- Mở video là phát ngay. Nếu trình duyệt chặn phát có tiếng, video phát tắt tiếng và hiện nút "Chạm để bật tiếng".
+- Trang `/videos/[id]` là trình xem vuốt ngang kiểu TikTok. Vuốt sang phải (hoặc phím →, nút →) đến video kế tiếp trong danh sách. Vuốt sang trái (hoặc phím ←) quay lại video trước.
+- Danh sách trong trình xem lấy đúng sắp xếp và từ khóa đang chọn ở `/videos` (qua `?sort=` và `?q=`).
+- Tải trước: video đang xem, 1 video phía trước và 3 video phía sau. Khi còn 3 video chưa xem, tự tải trang kế tiếp của danh sách.
+- Video phát lặp lại khi hết. Lượt xem và tiến độ được ghi theo từng video.
+- Bình luận, thích và chia sẻ áp dụng cho video đang mở.

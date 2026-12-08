@@ -96,6 +96,8 @@ export default function PublicVideosPage() {
   }
 
   const signedIn = meta?.signedIn ?? false;
+  // Trình xem vuốt theo đúng sắp xếp và từ khóa đang chọn
+  const viewHref = (id: string) => `/videos/${id}?sort=${sort}${query ? `&q=${encodeURIComponent(query)}` : ''}`;
   const tabs: Array<{ key: SortKey; label: string; icon: React.ReactNode }> = [
     {
       key: 'for-you',
@@ -206,7 +208,7 @@ export default function PublicVideosPage() {
         {videos.length > 0 && (
           <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
             {videos.map((video) => (
-              <VideoCard key={video.id} video={video} en={en} />
+              <VideoCard key={video.id} video={video} en={en} href={viewHref(video.id)} />
             ))}
           </ul>
         )}
@@ -254,7 +256,7 @@ function useNearViewport<T extends Element>() {
   return { ref, near };
 }
 
-function VideoCard({ video, en }: { video: PublicVideo; en: boolean }) {
+function VideoCard({ video, en, href }: { video: PublicVideo; en: boolean; href: string }) {
   const v = (vi: string, e: string) => (en ? e : vi);
   const { ref: wrapRef, near } = useNearViewport<HTMLLIElement>();
   const vidRef = useRef<HTMLVideoElement>(null);
@@ -282,7 +284,7 @@ function VideoCard({ video, en }: { video: PublicVideo; en: boolean }) {
   return (
     <li ref={wrapRef}>
       <Link
-        href={`/videos/${video.id}`}
+        href={href}
         onMouseEnter={startPreview}
         onMouseLeave={stopPreview}
         onFocus={startPreview}

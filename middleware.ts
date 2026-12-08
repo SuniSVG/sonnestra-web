@@ -14,6 +14,7 @@ const PROTECTED_PREFIXES = [
   '/create',
   '/script',
   '/minimal-ads',
+  '/translate',
   '/checkout',
   '/profile',
   '/settings',

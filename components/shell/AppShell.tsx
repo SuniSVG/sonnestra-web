@@ -4,27 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from '@/components/i18n/LocalizedLink';
 import { usePathname } from 'next/navigation';
 import { stripLocalePrefix } from '@/components/i18n/LocalizedLink';
-import {
-  Home,
-  Video,
-  Image as ImageIcon,
-  Mic,
-  FileText,
-  Wand2,
-  Gift,
-  LayoutGrid,
-  Megaphone,
-  Clapperboard,
-  Tag,
-  Sparkles,
-  User,
-  Settings,
-  LifeBuoy,
-  PlayCircle,
-  Menu,
-  X,
-  type LucideIcon,
-} from 'lucide-react';
+import { Home, Video, Image as ImageIcon, Mic, FileText, Wand2, Gift, LayoutGrid, Megaphone, Clapperboard, Tag, Sparkles, User, Settings, LifeBuoy, PlayCircle, Menu, X, type LucideIcon, Languages } from 'lucide-react';
 import { BRAND } from '@/config/brand';
 import { useSession } from '@/hooks/use-session';
 import AuthMenu from '@/components/AuthMenu';
@@ -60,6 +40,7 @@ const GROUPS: NavGroup[] = [
       { href: '/voice', labelKey: 'nav.voice', icon: Mic },
       { href: '/script', labelKey: 'nav.script', icon: FileText },
       { href: '/minimal-ads', labelKey: 'nav.minimalAds', icon: Clapperboard },
+      { href: '/translate', labelKey: 'nav.translate', icon: Languages },
       { href: '/create/free', labelKey: 'nav.freeTrial', icon: Gift },
     ],
   },

@@ -304,3 +304,26 @@ export function scriptProviderLabel(): string {
 export function imageProviderLabel(): string {
   return 'flux-3-klein';
 }
+
+/* ───────────── Dịch video (LocalSub) ───────────── */
+
+/** 0.05 token mỗi giây video. Số giây được làm tròn lên thành giây nguyên trước khi tính. */
+export const TRANSLATE_TOKENS_PER_SECOND = 0.05;
+/** Video dài nhất được dịch trong một tác vụ (giây). Trên mức này phải chia nhỏ video. */
+export const TRANSLATE_MAX_SECONDS = 60 * 60;
+
+/**
+ * Số token của một tác vụ dịch video: ceil(ceil(giây) × 0.05), tối thiểu 1 token.
+ * Tính bằng số nguyên (×5 / 100) để tránh sai số dấu phẩy động.
+ * Ví dụ: 20 giây = 1 token, 21 giây = 2 token, 60 giây = 3 token, 600 giây = 30 token.
+ */
+export function translateTokenCost(durationSeconds: number): number {
+  if (!Number.isFinite(durationSeconds) || durationSeconds <= 0) {
+    throw new Error('INVALID_DURATION');
+  }
+  if (durationSeconds > TRANSLATE_MAX_SECONDS) {
+    throw new Error('DURATION_TOO_LONG');
+  }
+  const seconds = Math.ceil(durationSeconds);
+  return Math.max(1, Math.ceil((seconds * 5) / 100));
+}

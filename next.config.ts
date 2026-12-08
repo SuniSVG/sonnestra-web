@@ -60,7 +60,7 @@ const nextConfig: NextConfig = {
           {
             // Chạy ở chế độ báo cáo trước. Khi không còn cảnh báo trong console, đổi key thành Content-Security-Policy
             key: 'Content-Security-Policy-Report-Only',
-            value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://www.googletagmanager.com https://cdn.jsdelivr.net; connect-src 'self' https://chodev.pro https://*.hf.space https://huggingface.co https://*.hf.co https://cdn.jsdelivr.net wss://*.hf.space https://*.supabase.co wss://*.supabase.co https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; img-src 'self' data: blob: https:; media-src 'self' blob: https:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; frame-src https://chodev.pro; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'",
+            value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https://www.googletagmanager.com https://cdn.jsdelivr.net; worker-src 'self' blob:; connect-src 'self' https://chodev.pro https://*.hf.space https://huggingface.co https://*.hf.co https://cdn.jsdelivr.net wss://*.hf.space https://*.supabase.co wss://*.supabase.co https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; img-src 'self' data: blob: https:; media-src 'self' blob: https:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; frame-src https://chodev.pro; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'",
           },
           {
             key: 'Referrer-Policy',
