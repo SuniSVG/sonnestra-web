@@ -1,12 +1,13 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from '@/components/i18n/LocalizedLink';
 import { useParams } from 'next/navigation';
-import { ArrowLeft, Heart, Link as LinkIcon, Check, Loader2, AlertCircle, Send } from 'lucide-react';
+import { ArrowLeft, Heart, Link as LinkIcon, Check, Loader2, AlertCircle, Send, Eye, Play } from 'lucide-react';
 import { useLocale } from '@/components/i18n/LocaleProvider';
 import {
   COMMENT_MAX_LENGTH,
+  formatCount,
   formatDuration,
   readApiError,
   type PublicVideo,
@@ -33,6 +34,10 @@ export default function PublicVideoDetailPage() {
   const [draft, setDraft] = useState('');
   const [posting, setPosting] = useState(false);
 
+  const videoRef = useRef<HTMLVideoElement>(null);
+  // Tiến độ đã gửi: không gửi lùi và không gửi trùng
+  const reportedRef = useRef(-1);
+
   const loadDetail = useCallback(async () => {
     const res = await fetch(`/api/public-videos/${id}`, { cache: 'no-store' });
     if (!res.ok) throw new Error(await readApiError(res, v('Không tải được video', 'Could not load the video')));
@@ -46,13 +51,50 @@ export default function PublicVideoDetailPage() {
     loadDetail().catch((err: unknown) => setLoadError(err instanceof Error ? err.message : 'Lỗi'));
   }, [loadDetail]);
 
+  // Ghi lượt xem. Chỉ gửi khi tiến độ tăng, nên tua lại hoặc xem lại không làm đếm dồn.
+  const reportView = useCallback(
+    (fraction: number) => {
+      const p = Math.min(1, Math.max(0, fraction));
+      if (reportedRef.current >= 1 || p <= reportedRef.current) return;
+      reportedRef.current = p;
+      fetch(`/api/public-videos/${id}/view`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ progress: p }),
+        keepalive: true,
+      }).catch(() => {});
+    },
+    [id]
+  );
+
+  function currentFraction(): number {
+    const el = videoRef.current;
+    if (!el || !Number.isFinite(el.duration) || el.duration <= 0) return 0;
+    return el.currentTime / el.duration;
+  }
+
+  // Khi rời trang, gửi tiến độ hiện tại (nếu đã xem một đoạn)
+  useEffect(() => {
+    return () => {
+      const el = videoRef.current;
+      if (el && el.currentTime > 0) {
+        const p = el.duration > 0 ? el.currentTime / el.duration : 0;
+        reportView(p);
+      }
+    };
+  }, [reportView]);
+
+  // Chuyển sang video khác mà không rời trang: đặt lại tiến độ đã gửi cho video mới
+  useEffect(() => {
+    reportedRef.current = -1;
+  }, [id]);
+
   const loginHref = `/auth/login?next=${encodeURIComponent(`/videos/${id}`)}`;
 
   async function toggleLike() {
     if (!data || likeBusy) return;
     const { video } = data;
     const nextLiked = !video.liked;
-    // Cập nhật ngay cho cảm giác nhanh, lỗi thì trả về số cũ
     setData({
       ...data,
       video: { ...video, liked: nextLiked, likeCount: Math.max(0, video.likeCount + (nextLiked ? 1 : -1)) },
@@ -75,9 +117,8 @@ export default function PublicVideoDetailPage() {
   }
 
   async function copyLink() {
-    const url = window.location.href;
     try {
-      await navigator.clipboard.writeText(url);
+      await navigator.clipboard.writeText(window.location.href);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -146,7 +187,21 @@ export default function PublicVideoDetailPage() {
         <div className="overflow-hidden rounded-2xl border border-[#26324D] bg-black">
           {video.url ? (
             // eslint-disable-next-line jsx-a11y/media-has-caption
-            <video key={video.url} src={video.url} controls playsInline preload="metadata" className="w-full aspect-video bg-black" />
+            <video
+              ref={videoRef}
+              key={video.url}
+              src={video.url}
+              controls
+              playsInline
+              preload="metadata"
+              onPlay={() => reportView(0)}
+              onPause={() => {
+                // Tạm dừng: gửi tiến độ hiện tại. Nếu vừa kết thúc, onEnded sẽ gửi 1.
+                if (videoRef.current && !videoRef.current.ended) reportView(currentFraction());
+              }}
+              onEnded={() => reportView(1)}
+              className="w-full aspect-video bg-black"
+            />
           ) : (
             <div className="aspect-video flex items-center justify-center text-sm text-[#94A3B8]">
               {v('Video chưa sẵn sàng để xem.', 'This video is not ready to play.')}
@@ -155,9 +210,13 @@ export default function PublicVideoDetailPage() {
         </div>
 
         <h1 className="mt-5 text-[22px] sm:text-[26px] font-bold leading-snug">{video.title}</h1>
-        <p className="mt-1 text-xs text-[#94A3B8]">
-          {dateFmt.format(new Date(video.createdAt))}
-          {duration && ` · ${duration}`}
+        <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#94A3B8]">
+          <span>{dateFmt.format(new Date(video.createdAt))}</span>
+          {duration && <span>· {duration}</span>}
+          <span className="inline-flex items-center gap-1" aria-label={v('Lượt xem', 'Views')}>
+            <Eye className="w-3.5 h-3.5" />
+            {v(`${video.viewCount.toLocaleString('vi-VN')} lượt xem`, `${video.viewCount.toLocaleString('en-US')} views`)}
+          </span>
         </p>
 
         <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -174,7 +233,7 @@ export default function PublicVideoDetailPage() {
               }`}
             >
               <Heart className={`w-4 h-4 ${video.liked ? 'fill-[#F43F5E] text-[#F43F5E]' : ''}`} />
-              {video.liked ? v('Đã thích', 'Liked') : v('Thích', 'Like')} · {video.likeCount}
+              {video.liked ? v('Đã thích', 'Liked') : v('Thích', 'Like')} · {formatCount(video.likeCount, en)}
             </button>
           ) : (
             <Link
@@ -182,7 +241,7 @@ export default function PublicVideoDetailPage() {
               className="inline-flex items-center gap-2 rounded-full border border-[#26324D] px-4 py-2 text-sm font-medium text-[#CBD5E1] hover:bg-white/[0.05]"
             >
               <Heart className="w-4 h-4" />
-              {v('Đăng nhập để thích', 'Sign in to like')} · {video.likeCount}
+              {v('Đăng nhập để thích', 'Sign in to like')} · {formatCount(video.likeCount, en)}
             </Link>
           )}
 
@@ -207,9 +266,11 @@ export default function PublicVideoDetailPage() {
           <p className="mt-6 whitespace-pre-line text-[15px] leading-relaxed text-[#CBD5E1]">{video.description}</p>
         )}
 
+        <RelatedVideos currentId={video.id} en={en} />
+
         <section className="mt-10" aria-labelledby="comments-heading">
           <h2 id="comments-heading" className="text-lg font-semibold">
-            {v('Bình luận', 'Comments')} <span className="text-[#94A3B8] font-normal">({video.commentCount})</span>
+            {v('Bình luận', 'Comments')} <span className="text-[#94A3B8] font-normal">({formatCount(video.commentCount, en)})</span>
           </h2>
 
           {signedIn ? (
@@ -260,5 +321,51 @@ export default function PublicVideoDetailPage() {
         </section>
       </div>
     </div>
+  );
+}
+
+/** Gợi ý video tiếp theo, theo cùng bộ xếp hạng "Dành cho bạn" của trang danh sách. */
+function RelatedVideos({ currentId, en }: { currentId: string; en: boolean }) {
+  const v = (vi: string, e: string) => (en ? e : vi);
+  const [items, setItems] = useState<PublicVideo[]>([]);
+
+  useEffect(() => {
+    const ctrl = new AbortController();
+    fetch('/api/public-videos?sort=for-you', { cache: 'no-store', signal: ctrl.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json: { videos: PublicVideo[] } | null) => {
+        if (json) setItems(json.videos.filter((x) => x.id !== currentId).slice(0, 6));
+      })
+      .catch(() => {});
+    return () => ctrl.abort();
+  }, [currentId]);
+
+  if (items.length === 0) return null;
+
+  return (
+    <section className="mt-12" aria-labelledby="related-heading">
+      <h2 id="related-heading" className="text-lg font-semibold">{v('Tiếp theo cho bạn', 'Up next for you')}</h2>
+      <ul className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+        {items.map((x) => (
+          <li key={x.id}>
+            <Link
+              href={`/videos/${x.id}`}
+              className="flex gap-3 rounded-xl border border-[#26324D] bg-[#121B2E] p-2.5 hover:border-[#34D399]/40 transition-colors"
+            >
+              <span className="relative flex h-16 w-28 shrink-0 items-center justify-center rounded-lg bg-[#0B1220]">
+                <Play className="w-4 h-4 text-[#F8FAFC]" />
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate text-sm font-medium text-[#F8FAFC]">{x.title}</span>
+                <span className="mt-1 flex items-center gap-1 text-xs text-[#94A3B8]">
+                  <Eye className="w-3 h-3" />
+                  {formatCount(x.viewCount, en)}
+                </span>
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

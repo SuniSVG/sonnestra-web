@@ -8,7 +8,14 @@ import { z } from 'zod';
 export const PUBLIC_VIDEO_MEDIA_PATH = '/public/';
 export const COMMENT_MAX_LENGTH = 1000;
 export const COMMENTS_PAGE_LIMIT = 100;
-export const VIDEO_LIST_LIMIT = 48;
+export const SEARCH_MAX_LENGTH = 100;
+/** Số video mỗi trang. Trang sau tải bằng nút "Xem thêm". */
+export const VIDEO_LIST_LIMIT = 24;
+/** Số video tối đa đưa vào bộ xếp hạng mỗi lần. */
+export const RANK_POOL_LIMIT = 500;
+
+export const SORT_KEYS = ['for-you', 'new', 'views', 'likes'] as const;
+export type SortKey = (typeof SORT_KEYS)[number];
 
 export const uuidSchema = z.string().uuid();
 
@@ -24,6 +31,18 @@ export const commentBodySchema = z.object({
     ),
 });
 
+/** Tham số danh sách: sắp xếp, từ khóa tìm kiếm, vị trí trang. */
+export const listQuerySchema = z.object({
+  sort: z.enum(SORT_KEYS).default('for-you'),
+  q: z.string().trim().max(SEARCH_MAX_LENGTH).default(''),
+  offset: z.coerce.number().int().min(0).max(5000).default(0),
+});
+
+/** Báo tiến độ xem, từ 0 (vừa bấm xem) đến 1 (xem hết). */
+export const viewBodySchema = z.object({
+  progress: z.coerce.number().min(0).max(1),
+});
+
 /** Dòng video như lưu trong bảng public_videos. */
 export interface PublicVideoRow {
   id: string;
@@ -33,6 +52,7 @@ export interface PublicVideoRow {
   duration_seconds: number | null;
   like_count: number;
   comment_count: number;
+  view_count: number;
   created_at: string;
 }
 
@@ -43,6 +63,7 @@ export interface PublicVideo {
   description: string;
   url: string | null;
   durationSeconds: number | null;
+  viewCount: number;
   likeCount: number;
   commentCount: number;
   createdAt: string;
@@ -74,6 +95,7 @@ export function toPublicVideo(row: PublicVideoRow, liked: boolean, mediaBase: st
     description: row.description,
     url: buildPublicVideoUrl(row.storage_key, mediaBase),
     durationSeconds: row.duration_seconds,
+    viewCount: row.view_count ?? 0,
     likeCount: row.like_count,
     commentCount: row.comment_count,
     createdAt: row.created_at,
@@ -96,6 +118,12 @@ export function formatDuration(seconds: number | null): string {
   const s = total % 60;
   const ss = String(s).padStart(2, '0');
   return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
+}
+
+/** Số đếm gọn: dưới 1000 hiện đủ, từ 1000 trở lên rút gọn (1,2 N / 1.2K). */
+export function formatCount(n: number, en: boolean): string {
+  if (!Number.isFinite(n) || n < 1000) return String(Math.max(0, Math.floor(n || 0)));
+  return new Intl.NumberFormat(en ? 'en-US' : 'vi-VN', { notation: 'compact', maximumFractionDigits: 1 }).format(n);
 }
 
 /** Lấy thông điệp lỗi từ phản hồi API có dạng { error: { message } }. */

@@ -2,30 +2,145 @@ import { getSupabaseAdmin } from '../supabase/server';
 import { env } from '../env';
 import {
   COMMENTS_PAGE_LIMIT,
+  RANK_POOL_LIMIT,
   VIDEO_LIST_LIMIT,
   commentAuthorName,
   toPublicVideo,
   type PublicVideo,
   type PublicVideoComment,
   type PublicVideoRow,
+  type SortKey,
 } from './contract';
+import { hasSignals, rankVideos, type RankableVideo, type UserSignals } from './ranking';
 
-const VIDEO_COLUMNS = 'id, title, description, storage_key, duration_seconds, like_count, comment_count, created_at';
+const VIDEO_COLUMNS =
+  'id, title, description, storage_key, duration_seconds, like_count, comment_count, view_count, created_at';
 
-/** Danh sách video đã đăng, mới nhất trước. liked lấy từ userId nếu có đăng nhập. */
-export async function listPublicVideos(userId: string | null): Promise<PublicVideo[]> {
-  const admin = getSupabaseAdmin();
-  const { data, error } = await admin
+/** Cùng một từ khóa lặp lại trong khoảng này thì không ghi thêm vào lịch sử tìm kiếm. */
+const SEARCH_DEDUPE_MS = 2 * 60 * 1000;
+
+const SIGNAL_LIMITS = { likes: 500, comments: 200, views: 300, searches: 50 } as const;
+
+export interface ListResult {
+  videos: PublicVideo[];
+  nextOffset: number | null;
+  signedIn: boolean;
+  personalized: boolean;
+}
+
+function toRankable(row: PublicVideoRow): RankableVideo {
+  return {
+    id: row.id,
+    title: row.title,
+    description: row.description,
+    viewCount: row.view_count ?? 0,
+    likeCount: row.like_count,
+    commentCount: row.comment_count,
+    createdAt: row.created_at,
+  };
+}
+
+/**
+ * Danh sách video đã đăng, đã xếp hạng theo sort hoặc theo từ khóa tìm kiếm.
+ * Có userId thì dùng tín hiệu của người đó để cá nhân hóa; không thì dùng thứ hạng thịnh hành.
+ */
+export async function listPublicVideos(opts: {
+  userId: string | null;
+  sort: SortKey;
+  q: string;
+  offset: number;
+}): Promise<ListResult> {
+  const { data, error } = await getSupabaseAdmin()
     .from('public_videos')
     .select(VIDEO_COLUMNS)
     .eq('published', true)
     .order('created_at', { ascending: false })
-    .limit(VIDEO_LIST_LIMIT);
+    .limit(RANK_POOL_LIMIT);
   if (error) throw new Error(`Không tải được danh sách video: ${error.message}`);
 
   const rows = (data ?? []) as PublicVideoRow[];
-  const likedIds = await likedVideoIds(userId, rows.map((r) => r.id));
-  return rows.map((r) => toPublicVideo(r, likedIds.has(r.id), env.MEDIA_BASE_URL));
+  const signals = opts.userId ? await loadUserSignals(opts.userId) : null;
+  const personal = hasSignals(signals);
+
+  const ranked = rankVideos({
+    videos: rows.map(toRankable),
+    sort: opts.sort,
+    query: opts.q,
+    signals: personal ? signals : null,
+    userId: opts.userId,
+    now: Date.now(),
+  });
+
+  const page = ranked.slice(opts.offset, opts.offset + VIDEO_LIST_LIMIT);
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const likedIds = await likedVideoIds(opts.userId, page.map((v) => v.id));
+  const videos = page
+    .map((v) => byId.get(v.id))
+    .filter((r): r is PublicVideoRow => !!r)
+    .map((r) => toPublicVideo(r, likedIds.has(r.id), env.MEDIA_BASE_URL));
+
+  const next = opts.offset + VIDEO_LIST_LIMIT;
+  return {
+    videos,
+    nextOffset: next < ranked.length ? next : null,
+    signedIn: !!opts.userId,
+    personalized: personal && (opts.sort === 'for-you' || opts.q.length > 0),
+  };
+}
+
+/**
+ * Tín hiệu của một người. Lỗi khi đọc tín hiệu không làm hỏng cả trang:
+ * khi đó trả về null và danh sách dùng thứ hạng thịnh hành.
+ */
+async function loadUserSignals(userId: string): Promise<UserSignals | null> {
+  try {
+    const admin = getSupabaseAdmin();
+    const [likes, comments, views, searches] = await Promise.all([
+      admin
+        .from('public_video_likes')
+        .select('video_id')
+        .eq('user_id', userId)
+        .order('created_at', { ascending: false })
+        .limit(SIGNAL_LIMITS.likes),
+      admin
+        .from('public_video_comments')
+        .select('video_id')
+        .eq('user_id', userId)
+        .eq('hidden', false)
+        .limit(SIGNAL_LIMITS.comments),
+      admin
+        .from('public_video_views')
+        .select('video_id, progress, created_at')
+        .eq('user_id', userId)
+        .order('created_at', { ascending: false })
+        .limit(SIGNAL_LIMITS.views),
+      admin
+        .from('public_video_searches')
+        .select('query, created_at')
+        .eq('user_id', userId)
+        .order('created_at', { ascending: false })
+        .limit(SIGNAL_LIMITS.searches),
+    ]);
+    for (const r of [likes, comments, views, searches]) {
+      if (r.error) throw new Error(r.error.message);
+    }
+    return {
+      likedVideoIds: ((likes.data ?? []) as Array<{ video_id: string }>).map((r) => r.video_id),
+      commentedVideoIds: ((comments.data ?? []) as Array<{ video_id: string }>).map((r) => r.video_id),
+      views: ((views.data ?? []) as Array<{ video_id: string; progress: number; created_at: string }>).map((r) => ({
+        videoId: r.video_id,
+        progress: Number(r.progress) || 0,
+        createdAt: r.created_at,
+      })),
+      searches: ((searches.data ?? []) as Array<{ query: string; created_at: string }>).map((r) => ({
+        query: r.query,
+        createdAt: r.created_at,
+      })),
+    };
+  } catch (err: unknown) {
+    console.error('[public-videos] không đọc được tín hiệu người dùng:', err instanceof Error ? err.message : err);
+    return null;
+  }
 }
 
 /** Một video đã đăng, hoặc null nếu không có / đã gỡ. */
@@ -43,7 +158,7 @@ export async function getPublicVideo(id: string, userId: string | null): Promise
   return toPublicVideo(data as PublicVideoRow, likedIds.has(id), env.MEDIA_BASE_URL);
 }
 
-/** Video còn hiển thị (đã đăng). Dùng trước khi ghi like hoặc bình luận. */
+/** Video còn hiển thị (đã đăng). Dùng trước khi ghi like, bình luận hoặc lượt xem. */
 export async function videoIsPublished(id: string): Promise<boolean> {
   const { data, error } = await getSupabaseAdmin()
     .from('public_videos')
@@ -112,6 +227,45 @@ export async function addComment(videoId: string, userId: string, body: string):
     .from('public_video_comments')
     .insert({ video_id: videoId, user_id: userId, body });
   if (error) throw new Error(`Không gửi được bình luận: ${error.message}`);
+}
+
+/**
+ * Ghi nhận xem, có khử trùng lặp 3 giờ (xem hàm record_public_video_view, migration 031).
+ * Người đã đăng nhập: khóa theo userId. Khách: khóa theo visitorKey (HMAC IP + trình duyệt).
+ * Trả về counted = true khi đây là lượt được tính. Lượt lặp chỉ nâng tiến độ xem.
+ */
+export async function recordView(
+  videoId: string,
+  identity: { userId: string | null; visitorKey: string | null },
+  progress: number
+): Promise<{ counted: boolean }> {
+  const { data, error } = await getSupabaseAdmin().rpc('record_public_video_view', {
+    p_video_id: videoId,
+    p_user_id: identity.userId,
+    p_visitor_key: identity.userId ? null : identity.visitorKey,
+    p_progress: progress,
+  });
+  if (error) throw new Error(`Không ghi được lượt xem: ${error.message}`);
+  return { counted: data === true };
+}
+
+/** Ghi từ khóa tìm kiếm của người đã đăng nhập, bỏ qua nếu vừa ghi cùng từ khóa. */
+export async function logSearch(userId: string, query: string): Promise<void> {
+  const admin = getSupabaseAdmin();
+  const since = new Date(Date.now() - SEARCH_DEDUPE_MS).toISOString();
+  const { data, error: readErr } = await admin
+    .from('public_video_searches')
+    .select('id')
+    .eq('user_id', userId)
+    .eq('query', query)
+    .gte('created_at', since)
+    .limit(1)
+    .maybeSingle();
+  if (readErr) throw new Error(`Không đọc được lịch sử tìm kiếm: ${readErr.message}`);
+  if (data) return;
+
+  const { error } = await admin.from('public_video_searches').insert({ user_id: userId, query });
+  if (error) throw new Error(`Không ghi được lịch sử tìm kiếm: ${error.message}`);
 }
 
 /** Video nào trong danh sách người này đã thích. Không có userId thì trả về tập rỗng. */

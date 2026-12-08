@@ -21,6 +21,8 @@ import { runApiReferenceTests } from '../tests/api-v1-reference.test.ts';
 import { runStorageTests } from '../tests/storage.test.ts';
 import { runMinimalAdsTests } from '../tests/minimal-ads.test.ts';
 import { runPublicVideosTests } from '../tests/public-videos.test.ts';
+import { runPublicVideoRankingTests } from '../tests/public-video-ranking.test.ts';
+import { runPublicVideoDedupeTests } from '../tests/public-video-dedupe.test.ts';
 
 async function main() {
   console.log('========================================');
@@ -55,6 +57,8 @@ async function main() {
     runStorageTests();
     runMinimalAdsTests();
     runPublicVideosTests();
+    runPublicVideoRankingTests();
+    runPublicVideoDedupeTests();
 
     console.log('========================================');
     console.log('✅ ALL TEST SUITES PASSED SUCCESSFULLY');

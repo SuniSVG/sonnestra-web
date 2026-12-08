@@ -33,11 +33,13 @@ export function runPublicVideosTests() {
     duration_seconds: 12,
     like_count: 3,
     comment_count: 1,
+    view_count: 42,
     created_at: '2026-12-01T00:00:00Z',
   };
   const shaped = toPublicVideo(row, true, 'https://media.ten-mien.com');
   if (shaped.url !== 'https://media.ten-mien.com/public/demo.webm') throw new Error('toPublicVideo sai url');
   if (shaped.liked !== true || shaped.likeCount !== 3) throw new Error('toPublicVideo sai liked/likeCount');
+  if (shaped.viewCount !== 42) throw new Error('toPublicVideo sai viewCount');
   if ('storage_key' in (shaped as unknown as Record<string, unknown>)) throw new Error('Không được lộ storage_key');
   console.log('✓ Dữ liệu trả về đúng dạng, không lộ khóa nội bộ');
 
