@@ -124,7 +124,7 @@ function SampleVideoCard({
     <div
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
-      className="bg-[#121B2E] border border-[#26324D] rounded-xl overflow-hidden group hover:border-[#FF9F1C]/50 transition-all flex flex-col hover:-translate-y-1 shadow-lg shadow-black/30"
+      className="surface card-interactive overflow-hidden group flex flex-col"
     >
       {/* Video Container */}
       <div className={`relative bg-black w-full overflow-hidden ${aspectClass}`}>
@@ -176,7 +176,7 @@ function SampleVideoCard({
       </div>
 
       {/* Card Info */}
-      <div className="p-4 flex-1 flex flex-col justify-between space-y-3 bg-[#121B2E]">
+      <div className="p-4 flex-1 flex flex-col justify-between space-y-3">
         <div>
           <span className="text-[11px] uppercase tracking-wider text-[#94A3B8] font-medium">
             {en ? sample.categoryEn : sample.category}

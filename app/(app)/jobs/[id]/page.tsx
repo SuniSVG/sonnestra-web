@@ -3,6 +3,7 @@
 import React, { useState, useEffect, use } from 'react';
 import Link from '@/components/i18n/LocalizedLink';
 import Navbar from '@/components/Navbar';
+import { jobStatusView } from '@/lib/jobs/status-view';
 import Footer from '@/components/Footer';
 import { useLocale } from '@/components/i18n/LocaleProvider';
 import type { VideoJob } from '@/lib/types';
@@ -45,6 +46,7 @@ export default function JobDetailPage({
   const [reportReason, setReportReason] = useState('');
   const [reportSubmitted, setReportSubmitted] = useState(false);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
+  const view = job ? jobStatusView(job, en) : null;
 
   useEffect(() => {
     async function fetchJob() {
@@ -172,11 +174,30 @@ export default function JobDetailPage({
                 </div>
               )}
 
-              {job.status === 'failed' && (
-                <div className="rounded-2xl border border-[#7F1D1D] bg-[#1A0F12] p-4 space-y-1.5">
-                  <p className="text-sm font-bold text-[#FCA5A5]">{v('Tác vụ lỗi', 'Job failed')}</p>
-                  <p className="text-xs text-[#FECACA] break-words font-mono">{job.error || v('Không rõ nguyên nhân.', 'Unknown error.')}</p>
-                  <p className="text-[11px] text-[#94A3B8]">{v('Credit của tác vụ lỗi được hoàn lại tự động.', 'Credits for a failed job are refunded automatically.')}</p>
+              {view && (job.status === 'failed' || job.status === 'refunded' || job.status === 'cancelled') && (
+                <div className={`rounded-2xl border p-4 space-y-2 ${job.status === 'cancelled' ? 'border-[#26324D] bg-[#121B2E]' : 'border-[#7F1D1D] bg-[#1A0F12]'}`}>
+                  <div className="flex items-center justify-between gap-3 flex-wrap">
+                    <p className={`text-sm font-bold ${job.status === 'refunded' ? 'text-[#FBBF24]' : job.status === 'cancelled' ? 'text-[#94A3B8]' : 'text-[#FCA5A5]'}`}>
+                      {view.label}
+                    </p>
+                    {view.refunded !== null && (
+                      <span className="text-xs font-bold bg-[#34D399]/15 text-[#34D399] px-2.5 py-0.5 rounded-full">
+                        {v(`+${view.refunded} credit đã hoàn`, `+${view.refunded} credits refunded`)}
+                      </span>
+                    )}
+                    {view.refundPending && (
+                      <span className="text-xs font-bold bg-[#FBBF24]/15 text-[#FBBF24] px-2.5 py-0.5 rounded-full">
+                        {v('Đang hoàn credit', 'Refund pending')}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-[#94A3B8] leading-relaxed">{view.detail}</p>
+                  {job.error && (
+                    <div className="space-y-1">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#94A3B8] block">{v('Nguyên nhân ghi nhận', 'Recorded reason')}</span>
+                      <pre className="bg-[#0B1220] p-3 rounded-lg border border-[#26324D] text-[11px] text-[#FECACA] whitespace-pre-wrap break-words font-mono">{job.error}</pre>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -193,7 +214,12 @@ export default function JobDetailPage({
                   </div>
                   {job.status === 'done' && downloadUrl ? (
                     <audio controls src={downloadUrl} className="w-full" />
-                  ) : job.status === 'failed' ? null : (
+                  ) : view && view.terminal ? (
+                    <div className="text-sm text-[#94A3B8] space-y-1">
+                      <p className="font-bold text-[#FCA5A5]">{view.label}</p>
+                      <p className="text-xs">{view.detail}</p>
+                    </div>
+                  ) : (
                     <div className="text-sm text-[#94A3B8] flex items-center gap-2">
                       <Clock className="w-4 h-4 text-[#FF9F1C] animate-spin" />
                       {job.status === 'running'
@@ -234,16 +260,16 @@ export default function JobDetailPage({
                     />
                   ) : (
                     <div className="p-8 text-center space-y-3">
-                      <Clock className="w-10 h-10 text-[#FF9F1C] animate-spin mx-auto" />
-                      <div className="text-sm font-bold text-[#F8FAFC]">
-                        {job.status === 'running'
-                          ? v('Đang tiến hành kết xuất GPU...', 'Rendering on GPU...')
-                          : job.status === 'queued'
-                          ? v('Đang xếp hàng đợi GPU...', 'Waiting in the GPU queue...')
-                          : v('Tác vụ đã hoàn tất / hoàn tiền', 'Job finished / refunded')}
-                      </div>
+                      {view?.spinning ? (
+                        <Clock className="w-10 h-10 text-[#FF9F1C] animate-spin mx-auto" />
+                      ) : (
+                        <AlertCircle className={`w-10 h-10 mx-auto ${view?.refunded !== null ? 'text-[#FBBF24]' : 'text-[#F87171]'}`} />
+                      )}
+                      <div className="text-sm font-bold text-[#F8FAFC]">{view?.label ?? ''}</div>
                       <p className="text-xs text-[#94A3B8] max-w-xs mx-auto">
-                        {v('Thời gian trung bình từ 60 đến 90 giây. Trang này sẽ tự động làm mới khi video hoàn tất.', 'Average time is 60 to 90 seconds. This page refreshes automatically when the video is ready.')}
+                        {view?.spinning
+                          ? v('Thời gian trung bình từ 60 đến 90 giây. Trang này sẽ tự động làm mới khi video hoàn tất.', 'Average time is 60 to 90 seconds. This page refreshes automatically when the video is ready.')
+                          : view?.detail}
                       </p>
                     </div>
                   )}
@@ -300,8 +326,8 @@ export default function JobDetailPage({
                   {v('Mã tác vụ:', 'Job ID:')} <span className="font-mono text-[#F8FAFC]">{job.id}</span>
                 </span>
                 <div className="flex items-center gap-2">
-                  <span className="text-xs bg-[#FF9F1C]/15 text-[#FF9F1C] px-2.5 py-0.5 rounded-full font-bold">
-                    {v('Trừ', 'Charged')} {job.credit_cost} Credits
+                  <span className={`text-xs px-2.5 py-0.5 rounded-full font-bold ${job.status === 'refunded' || job.status === 'cancelled' ? 'bg-[#34D399]/15 text-[#34D399]' : 'bg-[#FF9F1C]/15 text-[#FF9F1C]'}`}>
+                    {job.status === 'refunded' || job.status === 'cancelled' ? v('Đã hoàn', 'Refunded') : v('Trừ', 'Charged')} {job.credit_cost} Credits
                   </span>
                   <span className="text-xs bg-[#1A2540] text-[#34D399] px-2.5 py-0.5 rounded-full font-semibold">
                     {v('Cụm', 'Provider:')} {job.provider}

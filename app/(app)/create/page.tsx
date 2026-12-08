@@ -1003,7 +1003,7 @@ function CreateVideoContent() {
                     {job.status === 'refunded' && (
                       <span className="inline-flex items-center gap-1 bg-[#FBBF24]/15 text-[#FBBF24] px-2 py-0.5 rounded-full text-[11px] font-bold">
                         <RotateCcw className="w-3 h-3" />
-                        <span>{v('Đã hoàn credit', 'Credits refunded')}</span>
+                        <span>{v(`Đã hoàn ${job.credit_cost} credit`, `${job.credit_cost} credits refunded`)}</span>
                       </span>
                     )}
                   </div>

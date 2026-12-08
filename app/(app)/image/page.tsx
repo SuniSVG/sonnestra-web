@@ -511,7 +511,7 @@ function ImageGenerator() {
                   <AlertTriangle className="w-8 h-8 mx-auto text-[#FBBF24]" />
                   <p className="text-sm text-[#FCD34D]">
                     {job.status === 'refunded'
-                      ? v('Tạo ảnh lỗi, token đã được hoàn.', 'Image creation failed. Tokens have been refunded.')
+                      ? v(`Tạo ảnh lỗi. Đã hoàn ${job.credit_cost} token về số dư.`, `Image creation failed. ${job.credit_cost} tokens were returned to your balance.`)
                       : job.status === 'cancelled'
                         ? v('Đã hủy tác vụ.', 'Job cancelled.')
                         : v('Tạo ảnh lỗi.', 'Image creation failed.')}

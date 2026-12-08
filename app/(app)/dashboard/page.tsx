@@ -9,6 +9,7 @@ import Footer from '@/components/Footer';
 import { formatVnd } from '@/config/pricing';
 import { useLocale } from '@/components/i18n/LocaleProvider';
 import type { Order, VideoJob } from '@/lib/types';
+import { jobStatusView, TONE_BADGE } from '@/lib/jobs/status-view';
 import {
   Coins,
   Sparkles,
@@ -72,45 +73,22 @@ export default function DashboardPage() {
     return () => clearInterval(interval);
   }, []);
 
-  const getStatusBadge = (status: VideoJob['status']) => {
-    switch (status) {
-      case 'done':
-        return (
-          <span className="inline-flex items-center gap-1 bg-[#34D399]/15 text-[#34D399] px-2.5 py-0.5 rounded-full text-xs font-semibold">
-            <CheckCircle2 className="w-3.5 h-3.5" />
-            <span>{v('Hoàn thành', 'Completed')}</span>
-          </span>
-        );
-      case 'running':
-        return (
-          <span className="inline-flex items-center gap-1 bg-[#FF9F1C]/15 text-[#FF9F1C] px-2.5 py-0.5 rounded-full text-xs font-semibold animate-pulse">
-            <Clock className="w-3.5 h-3.5" />
-            <span>{v('Đang tạo...', 'Generating...')}</span>
-          </span>
-        );
-      case 'queued':
-        return (
-          <span className="inline-flex items-center gap-1 bg-[#94A3B8]/15 text-[#94A3B8] px-2.5 py-0.5 rounded-full text-xs font-semibold">
-            <Clock className="w-3.5 h-3.5" />
-            <span>{v('Trong hàng đợi', 'In queue')}</span>
-          </span>
-        );
-      case 'refunded':
-        return (
-          <span className="inline-flex items-center gap-1 bg-[#FBBF24]/15 text-[#FBBF24] px-2.5 py-0.5 rounded-full text-xs font-semibold">
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span>{v('Đã hoàn credit', 'Credits refunded')}</span>
-          </span>
-        );
-      case 'failed':
-      default:
-        return (
-          <span className="inline-flex items-center gap-1 bg-[#F87171]/15 text-[#F87171] px-2.5 py-0.5 rounded-full text-xs font-semibold">
-            <AlertCircle className="w-3.5 h-3.5" />
-            <span>{v('Lỗi', 'Failed')}</span>
-          </span>
-        );
-    }
+  const getStatusBadge = (job: VideoJob) => {
+    const view = jobStatusView(job, en);
+    const icon =
+      view.status === 'done' ? <CheckCircle2 className="w-3.5 h-3.5" />
+      : view.status === 'refunded' || view.status === 'cancelled' ? <RotateCcw className="w-3.5 h-3.5" />
+      : view.spinning ? <Clock className="w-3.5 h-3.5" />
+      : <AlertCircle className="w-3.5 h-3.5" />;
+    return (
+      <span
+        title={view.detail}
+        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold ${TONE_BADGE[view.tone]} ${view.status === 'running' ? 'animate-pulse' : ''}`}
+      >
+        {icon}
+        <span>{view.label}</span>
+      </span>
+    );
   };
 
   const getOrderStatusBadge = (status: Order['status']) => {
@@ -278,7 +256,7 @@ export default function DashboardPage() {
                 >
                   <div className="p-5 space-y-3">
                     <div className="flex items-center justify-between">
-                      {getStatusBadge(job.status)}
+                      {getStatusBadge(job)}
                       <span className="text-xs font-semibold text-[#FF9F1C]">
                         {job.credit_cost} credits
                       </span>

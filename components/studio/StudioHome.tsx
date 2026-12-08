@@ -98,7 +98,7 @@ export default function StudioHome() {
         <p className="text-sm text-[#94A3B8]">{v('Chọn loại nội dung, mô tả ý tưởng, rồi tiếp tục ở bước tùy chỉnh.', 'Choose a content type, describe your idea, then continue to the customisation step.')}</p>
       </header>
 
-      <section className="rounded-2xl border border-[#26324D] bg-[#111A2D] p-5 space-y-4">
+      <section className="surface p-5 space-y-4">
         <div role="tablist" className="inline-flex rounded-xl border border-[#26324D] bg-[#0A0F1A] p-1">
           {(
             [
@@ -183,7 +183,7 @@ export default function StudioHome() {
           </Link>
         </div>
         {jobs.length === 0 ? (
-          <p className="rounded-2xl border border-dashed border-[#26324D] p-6 text-center text-sm text-[#64748B]">
+          <p className="surface-inset is-dashed p-6 text-center text-sm text-[#64748B]">
             {v('Chưa có tác vụ nào. Nội dung bạn tạo sẽ hiện ở đây.', 'No jobs yet. What you create will appear here.')}
           </p>
         ) : (
@@ -192,7 +192,7 @@ export default function StudioHome() {
               <li key={j.id}>
                 <Link
                   href={`/jobs/${j.id}`}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-[#26324D] bg-[#111A2D] px-4 py-3 hover:border-[#34D399]/50"
+                  className="surface card-interactive flex items-center justify-between gap-3 px-4 py-3"
                 >
                   <span className="truncate text-sm text-[#CBD5E1]">{j.prompt}</span>
                   <span className="shrink-0 text-[11px] text-[#94A3B8]">{(en ? STATUS_LABEL_EN : STATUS_LABEL)[j.status] ?? j.status}</span>

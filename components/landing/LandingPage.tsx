@@ -109,7 +109,9 @@ export default function LandingPage() {
             className="absolute inset-0 w-full h-full object-cover object-[70%_center] md:object-right pointer-events-none select-none"
           />
           {/* Lớp tối phía trái để chữ dễ đọc, không che nhân vật */}
-          <div className="absolute inset-0 bg-[#050A1A]/70 md:bg-[#050A1A]/50 pointer-events-none" />
+          <div className="hero-scrim absolute inset-0 pointer-events-none" />
+          {/* Chân hero mờ dần vào nền trang để chuyển mượt sang section kế tiếp */}
+          <div className="fade-to-bg absolute inset-x-0 bottom-0 h-32 pointer-events-none" />
 
           {/* Glow nền phía sau khung video */}
 
@@ -164,7 +166,7 @@ export default function LandingPage() {
                 </div>
 
                 {/* Trust badges */}
-                <div className="pt-2 flex flex-wrap items-center justify-center lg:justify-start gap-x-6 gap-y-2 text-xs text-[#94A3B8]">
+                <div className="pt-2 flex flex-wrap items-center justify-center lg:justify-start gap-x-6 gap-y-2 text-sm text-[#94A3B8]">
                   <span className="flex items-center gap-1.5">
                     <CheckCircle2 className="w-4 h-4 text-[#34D399]" />
                     <span>{v('Chuyển khoản SePay kích hoạt tức thì', 'SePay bank transfer activates instantly')}</span>
@@ -316,7 +318,7 @@ export default function LandingPage() {
                 <Play className="w-3 h-3 fill-current text-[#C084FC]" />
                 {v('Chỉ 3 bước đơn giản', 'Just 3 simple steps')}
               </span>
-              <h2 className="mt-5 text-3xl sm:text-4xl font-extrabold text-[#F8FAFC]">{v('Cách tạo video với', 'How to create a video with')}</h2>
+              <h2 className="mt-5 section-title">{v('Cách tạo video với', 'How to create a video with')}</h2>
               <p className="gradient-text-hero mt-1 text-5xl sm:text-6xl font-black italic tracking-tight">SONNESTRA</p>
               <p className="text-[#94A3B8] text-sm sm:text-base mt-4">
                 {v('Từ ý tưởng đến sản phẩm video sẵn sàng đăng tải chỉ trong 3 thao tác đơn giản.', 'From idea to a video ready to publish in just 3 simple actions.')}
@@ -327,8 +329,7 @@ export default function LandingPage() {
               {steps.map((step, i) => (
                 <React.Fragment key={step.n}>
                   <article
-                    className="relative flex-1 min-w-0 rounded-3xl border border-[#8B5CF6]/25 bg-[#141B3D]/80 backdrop-blur p-6 sm:p-7 flex flex-col"
-                    style={{ boxShadow: `0 20px 60px -30px ${step.glow}` }}
+                    className="surface relative flex-1 min-w-0 p-6 sm:p-7 flex flex-col"
                   >
                     <div className="flex items-center gap-3">
                       <span
@@ -367,7 +368,7 @@ export default function LandingPage() {
               ))}
             </div>
 
-            <div className="mt-12 rounded-2xl border border-[#8B5CF6]/25 bg-[#0B1020]/70 backdrop-blur px-4 sm:px-6 py-5 grid grid-cols-2 lg:grid-cols-4 gap-y-5">
+            <div className="surface mt-12 px-4 sm:px-6 py-5 grid grid-cols-2 lg:grid-cols-4 gap-y-5">
               {perks.map((perk, i) => (
                 <div
                   key={perk.title}
@@ -399,10 +400,10 @@ export default function LandingPage() {
               <span className="text-xs uppercase tracking-widest text-[#C4B5FD] font-bold bg-[#8B5CF6]/10 px-3 py-1 rounded-full border border-[#8B5CF6]/30">
                 {v('Ứng dụng thực tế', 'Real-world use')}
               </span>
-              <h2 className="text-3xl sm:text-4xl font-extrabold text-[#F8FAFC] mt-4">
+              <h2 className="section-title mt-4">
                 {v('Tối ưu cho nhà bán lẻ và người sáng tạo nội dung', 'Built for retailers and content creators')}
               </h2>
-              <p className="text-[#94A3B8] text-sm sm:text-base mt-3">
+              <p className="section-lead mt-3">
                 {v('Tạo nội dung video hấp dẫn để gia tăng chuyển đổi và lượng tương tác mà không tốn chi phí thuê ekip quay phim.', 'Create engaging video content to lift conversions and engagement without the cost of a film crew.')}
               </p>
             </div>
@@ -436,7 +437,7 @@ export default function LandingPage() {
               ].map((c) => {
                 const Icon = c.icon;
                 return (
-                  <div key={c.title} className="glass-card p-6">
+                  <div key={c.title} className="surface p-6">
                     <div
                       className="icon-glow w-12 h-12 mb-5"
                       style={{ color: c.color, ['--glow' as string]: `${c.color}88` }}
@@ -444,7 +445,7 @@ export default function LandingPage() {
                       <Icon className="w-6 h-6" />
                     </div>
                     <h3 className="text-base font-bold text-[#F8FAFC] mb-2">{c.title}</h3>
-                    <p className="text-xs leading-relaxed text-[#94A3B8]">{c.desc}</p>
+                    <p className="text-sm leading-relaxed text-[#94A3B8]">{c.desc}</p>
                   </div>
                 );
               })}
@@ -461,10 +462,10 @@ export default function LandingPage() {
               <span className="text-xs uppercase tracking-widest text-[#C4B5FD] font-bold bg-[#8B5CF6]/10 px-3 py-1 rounded-full border border-[#8B5CF6]/30">
                 {v('Gói nạp Credit', 'Credit packs')}
               </span>
-              <h2 className="text-3xl sm:text-4xl font-extrabold text-[#F8FAFC] mt-4">
+              <h2 className="section-title mt-4">
                 {v('Bảng giá minh bạch, nạp một lần dùng khi cần', 'Transparent pricing: pay once, use when you need')}
               </h2>
-              <p className="text-[#94A3B8] text-sm sm:text-base mt-3">
+              <p className="section-lead mt-3">
                 {v('Không đăng ký định kỳ, không trừ tiền tự động hàng tháng. Credit của bạn không có hạn sử dụng.', 'No recurring subscription and no automatic monthly charges. Your credits never expire.')}
               </p>
             </div>
@@ -473,10 +474,8 @@ export default function LandingPage() {
               {CREDIT_PACKS.filter((p) => p.kind === 'credits').map((pack) => (
                 <div
                   key={pack.id}
-                  className={`relative flex flex-col justify-between rounded-2xl p-6 transition-all duration-300 ${
-                    pack.popular
-                      ? 'bg-[#1E1B4B]/80 border border-[#8B5CF6]/60 shadow-2xl md:-translate-y-3'
-                      : 'glass-card'
+                  className={`surface relative flex flex-col justify-between p-6 ${
+                    pack.popular ? 'surface-featured md:-translate-y-3' : ''
                   }`}
                 >
                   {pack.popular && (
@@ -487,7 +486,7 @@ export default function LandingPage() {
 
                   <div>
                     <h3 className="text-xl font-bold text-[#F8FAFC]">{packName(pack, en)}</h3>
-                    <p className="text-xs text-[#94A3B8] mt-1 min-h-[32px]">{packDescription(pack, en)}</p>
+                    <p className="text-sm text-[#94A3B8] mt-1 min-h-[40px]">{packDescription(pack, en)}</p>
 
                     <div className="mt-4 mb-6">
                       <div className="text-3xl font-extrabold text-[#F8FAFC]">{formatVnd(pack.priceVnd)}</div>
@@ -499,7 +498,7 @@ export default function LandingPage() {
                       </div>
                     </div>
 
-                    <ul className="space-y-2.5 text-xs text-[#94A3B8] border-t border-white/5 pt-4 mb-6">
+                    <ul className="space-y-2.5 text-sm text-[#94A3B8] border-t border-white/5 pt-4 mb-6">
                       {packFeatures(pack, en).map((f, i) => (
                         <li key={i} className="flex items-start gap-2">
                           <CheckCircle2 className="w-4 h-4 text-[#34D399] shrink-0 mt-0.5" />

@@ -289,7 +289,7 @@ function VideoCard({ video, en, href }: { video: PublicVideo; en: boolean; href:
         onMouseLeave={stopPreview}
         onFocus={startPreview}
         onBlur={stopPreview}
-        className="group block overflow-hidden rounded-2xl border border-[#26324D] bg-[#121B2E] hover:border-[#34D399]/40 transition-colors"
+        className="group block overflow-hidden surface card-interactive"
       >
         <div className="relative aspect-video bg-[#0B1220] overflow-hidden">
           {near && video.url && (
