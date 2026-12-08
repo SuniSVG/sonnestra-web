@@ -14,6 +14,8 @@ import {
   minimalAdsCreditCost,
   minimalAdsProviderLabel,
   promptCreditCost,
+  musicCreditCost,
+  musicProviderLabel,
 } from '@/config/pricing';
 import { debitAndCreateJob, getUserCreditBalance } from '@/lib/db';
 import type { VideoJob } from '@/lib/types';
@@ -50,7 +52,7 @@ export async function createJobForUser(userId: string, body: unknown): Promise<C
     return fail(400, 'INVALID_INPUT', issue);
   }
 
-  const { kind, prompt, duration, aspectRatio, resolution, style, pipeline, referenceImages, service, voiceover, imageService, imageSize, keyframeService, upsample, scriptOptions, lookbook, actionMode, minimalAds } = parseResult.data;
+  const { kind, prompt, duration, aspectRatio, resolution, style, pipeline, referenceImages, service, voiceover, imageService, imageSize, keyframeService, upsample, scriptOptions, lookbook, actionMode, minimalAds, music } = parseResult.data;
 
 
   if (lookbook && kind !== 'image') {
@@ -59,6 +61,14 @@ export async function createJobForUser(userId: string, body: unknown): Promise<C
 
   if (kind === 'script' && (referenceImages.length > 0 || voiceover)) {
     return fail(400, 'INVALID_INPUT', 'Kịch bản chỉ nhận văn bản.');
+  }
+
+  // Tạo nhạc: nội dung nằm trong music. Không nhận ảnh tham chiếu hay giọng đọc.
+  if (kind === 'music') {
+    if (!music) return fail(400, 'INVALID_INPUT', 'Thiếu nội dung bài nhạc.');
+    if (referenceImages.length > 0 || voiceover) {
+      return fail(400, 'INVALID_INPUT', 'Âm nhạc không nhận ảnh hay giọng đọc.');
+    }
   }
 
   // Minimal Ads: ảnh và câu đọc nằm trong minimalAds. Không dùng referenceImages hay voiceover riêng.
@@ -117,6 +127,8 @@ export async function createJobForUser(userId: string, body: unknown): Promise<C
       ? minimalAdsCreditCost()
     : kind === 'script'
       ? scriptCreditCost()
+        : kind === 'music'
+          ? musicCreditCost(music?.duration ?? 60)
         : kind === 'image'
           ? imageCreditCostFor(imageService)
           : videoCreditCost(service, duration, resolution);
@@ -146,6 +158,8 @@ export async function createJobForUser(userId: string, body: unknown): Promise<C
           ? { duration: '5s', aspectRatio: minimalAds?.aspectRatio ?? aspectRatio, resolution: '720p', style, pipeline: 'text_to_video', referenceImages: [], ...(minimalAds ? { minimalAds } : {}) }
         : kind === 'script'
           ? { duration: '5s', aspectRatio, resolution: '720p', style, pipeline: 'text_to_video', referenceImages: [], scriptOptions: scriptOptions ?? { parts: 3, aspect: aspectRatio, lang: 'vi', secondsPerPart: 10 } }
+            : kind === 'music'
+              ? { duration: '5s', aspectRatio: '16:9', resolution: '720p', style, pipeline: 'text_to_video', referenceImages: [], music }
             : kind === 'image'
               ? { duration: '5s', aspectRatio, resolution: '720p', style, pipeline: 'text_to_video', referenceImages, imageService, upsample: upsampleOn, ...(imageSize ? { imageSize } : {}) }
               : {
@@ -170,6 +184,8 @@ export async function createJobForUser(userId: string, body: unknown): Promise<C
           ? minimalAdsProviderLabel()
         : kind === 'script'
           ? scriptProviderLabel()
+            : kind === 'music'
+              ? musicProviderLabel()
             : kind === 'image'
               ? (imageService === 'qwen' ? 'qwen-image-2.1' : imageService === 'minimax' ? 'minimax-h3-image' : imageProviderLabel())
               : providerLabel(service),

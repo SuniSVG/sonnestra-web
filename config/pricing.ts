@@ -327,3 +327,18 @@ export function translateTokenCost(durationSeconds: number): number {
   const seconds = Math.ceil(durationSeconds);
   return Math.max(1, Math.ceil((seconds * 5) / 100));
 }
+
+/* ───────────── Tạo nhạc (MiniMax-Music3) ───────────── */
+
+export const MUSIC_MIN_SECONDS = 5;
+export const MUSIC_MAX_SECONDS = 300;
+/** Mỗi 30 giây (làm tròn lên) tốn 1 token, tối thiểu 1. GIÁ TẠM, chưa được chủ sở hữu duyệt. */
+export const MUSIC_TOKENS_PER_30S = 1;
+export function musicCreditCost(seconds: number): number {
+  const s = Math.min(MUSIC_MAX_SECONDS, Math.max(MUSIC_MIN_SECONDS, Math.round(Number(seconds) || 60)));
+  return Math.max(1, Math.ceil(s / 30) * MUSIC_TOKENS_PER_30S);
+}
+/** Nhãn provider cho job nhạc. */
+export function musicProviderLabel(): string {
+  return 'minimax-music-3';
+}

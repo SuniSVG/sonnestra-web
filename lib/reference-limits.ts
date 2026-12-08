@@ -9,7 +9,7 @@
 export const REFERENCE_MAX_PER_UPLOAD = 9;
 
 export function maxReferenceImages(input: {
-  kind?: 'video' | 'image' | 'script' | 'minimal_ads';
+  kind?: 'video' | 'image' | 'script' | 'minimal_ads' | 'music';
   service?: 'pika' | 'wan' | 'ltx';
   imageService?: 'flux' | 'qwen' | 'minimax';
   /** Chỉ áp dụng cho video: model dựng khung đầu. FLUX nhận tối đa 3 ảnh. */

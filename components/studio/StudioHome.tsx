@@ -4,14 +4,25 @@ import { useLocalizePath } from '@/components/i18n/LocalizedLink';
 import React, { useEffect, useState } from 'react';
 import Link from '@/components/i18n/LocalizedLink';
 import { useRouter } from 'next/navigation';
-import { Video, Image as ImageIcon, ArrowRight, Sparkles } from 'lucide-react';
+import { Video, Image as ImageIcon, Music, ArrowRight, Sparkles } from 'lucide-react';
 import type { VideoJob } from '@/lib/types';
 import { useLocale } from '@/components/i18n/LocaleProvider';
 
-type Kind = 'video' | 'image';
+type Kind = 'video' | 'image' | 'music';
 
 const MIN_PROMPT = 10;
 const MAX_PROMPT = 1000;
+
+const MUSIC_SUGGESTIONS: Array<{ vi: string; en: string }> = [
+  {
+    vi: 'Synth-pop êm, nhịp 120, không khí đêm lái xe trên phố neon, giọng nữ ấm',
+    en: 'Soft synth-pop, 120 BPM, a night drive through neon streets, warm female vocal',
+  },
+  {
+    vi: 'Piano tối giản và tiếng mưa, không lời, cảm xúc yên bình buổi sáng',
+    en: 'Minimal piano and rain, instrumental, calm morning mood',
+  },
+];
 
 const SUGGESTIONS: Array<{ vi: string; en: string }> = [
   {
@@ -75,7 +86,7 @@ export default function StudioHome() {
 
   const go = () => {
     if (!ok) return;
-    const target = kind === 'image' ? '/image' : '/create';
+    const target = kind === 'image' ? '/image' : kind === 'music' ? '/music' : '/create';
     router.push(lp(`${target}?prompt=${encodeURIComponent(trimmed)}`));
   };
 
@@ -93,6 +104,7 @@ export default function StudioHome() {
             [
               { value: 'video', label: 'Video', icon: Video },
               { value: 'image', label: en ? 'Image' : 'Ảnh', icon: ImageIcon },
+              { value: 'music', label: en ? 'Music' : 'Nhạc', icon: Music },
             ] as const
           ).map((t) => {
             const Icon = t.icon;
@@ -122,13 +134,15 @@ export default function StudioHome() {
           placeholder={
             kind === 'video'
               ? v('Mô tả cảnh bạn muốn quay: chủ thể, chuyển động, ánh sáng, không khí…', 'Describe the scene you want: subject, motion, lighting, mood…')
-              : v('Mô tả ảnh bạn muốn tạo: chủ thể, ánh sáng, nền, phong cách…', 'Describe the image you want: subject, lighting, background, style…')
+              : kind === 'music'
+                ? v('Mô tả bài hát: thể loại, nhịp, cảm xúc, nhạc cụ, giọng hát…', 'Describe the song: genre, tempo, mood, instruments, vocals…')
+                : v('Mô tả ảnh bạn muốn tạo: chủ thể, ánh sáng, nền, phong cách…', 'Describe the image you want: subject, lighting, background, style…')
           }
           className="w-full resize-none rounded-xl border border-[#26324D] bg-[#0A0F1A] p-3 text-sm leading-relaxed placeholder:text-[#475569] focus:border-[#34D399] focus:outline-none focus:ring-2 focus:ring-[#34D399]/20"
         />
 
         <div className="flex flex-wrap gap-2">
-          {SUGGESTIONS.map((item) => {
+          {(kind === 'music' ? MUSIC_SUGGESTIONS : SUGGESTIONS).map((item) => {
             const s = en ? item.en : item.vi;
             return (
               <button
@@ -153,7 +167,9 @@ export default function StudioHome() {
             <Sparkles className="w-3.5 h-3.5" />
             {kind === 'video'
               ? v('Tiếp tục tạo video', 'Continue to create video')
-              : v('Tiếp tục tạo ảnh', 'Continue to create image')}
+              : kind === 'music'
+                ? v('Tiếp tục tạo nhạc', 'Continue to create music')
+                : v('Tiếp tục tạo ảnh', 'Continue to create image')}
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>

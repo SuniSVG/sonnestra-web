@@ -80,8 +80,35 @@ export const minimalAdsSchema = z.object({
 });
 
 export const createJobSchema = z.object({
-  kind: z.enum(['video', 'image', 'script', 'minimal_ads']).default('video'),
+  kind: z.enum(['video', 'image', 'script', 'minimal_ads', 'music']).default('video'),
   minimalAds: minimalAdsSchema.optional(),
+  /** Tạo nhạc (MiniMax-Music3). Simple: mô tả. Studio: lời, global metadata, giọng hát, arrangement. */
+  music: z
+    .object({
+      mode: z.enum(['simple', 'studio']).default('simple'),
+      title: z.string().max(100).optional(),
+      description: z.string().max(1000).optional(),
+      lyrics: z.string().max(3000).optional(),
+      instrumental: z.boolean().default(false),
+      globalMeta: z.string().max(3000).optional(),
+      vocals: z.string().max(3000).optional(),
+      arrangement: z.string().max(3000).optional(),
+      duration: z.number().int().min(5).max(300),
+      seed: z.number().int().min(0).max(2147483647).optional(),
+      randomizeSeed: z.boolean().default(true),
+      headroom: z.number().min(0).max(10).default(0),
+      steps: z.number().int().min(1).max(100).default(30),
+      guidance: z.number().min(0).max(10).default(1.7),
+    })
+    .superRefine((m, ctx) => {
+      if (m.mode === 'simple' && (m.description ?? '').trim().length < 10) {
+        ctx.addIssue({ code: 'custom', path: ['description'], message: 'Mô tả bài hát phải có ít nhất 10 ký tự' });
+      }
+      if (m.mode === 'studio' && !(m.lyrics ?? '').trim() && (m.globalMeta ?? '').trim().length < 10) {
+        ctx.addIssue({ code: 'custom', path: ['lyrics'], message: 'Chế độ studio cần lời hoặc global metadata (ít nhất 10 ký tự)' });
+      }
+    })
+    .optional(),
   imageService: z.enum(['flux', 'qwen', 'minimax']).default('flux'),
   /** 'hd': FLUX vẽ ~1 megapixel (ảnh trung gian của flow desktop). Bỏ trống = mặc định của VPS (thường 4K). */
   imageSize: z.enum(['hd']).optional(),

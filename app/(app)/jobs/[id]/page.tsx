@@ -182,7 +182,11 @@ export default function JobDetailPage({
                       : 'aspect-[16/9] w-full'
                   }`}
                 >
-                  {job.status === 'done' && downloadUrl && job.kind === 'image' ? (
+                  {job.status === 'done' && downloadUrl && job.kind === 'music' ? (
+                    <div className="w-full h-full flex items-center justify-center p-8">
+                      <audio controls src={downloadUrl} className="w-full max-w-xl" />
+                    </div>
+                  ) : job.status === 'done' && downloadUrl && job.kind === 'image' ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={downloadUrl}
@@ -230,13 +234,13 @@ export default function JobDetailPage({
                 {job.status === 'done' && downloadUrl && !dual && (
                   <a
                     href={downloadUrl}
-                    download={job.kind === 'image' ? `sonnestra_anh_${job.id}.png` : `sonnestra_video_${job.id}.mp4`}
+                    download={job.kind === 'image' ? `sonnestra_anh_${job.id}.png` : job.kind === 'music' ? `sonnestra_nhac_${job.id}.${(downloadUrl ?? '').split('?')[0].endsWith('.wav') ? 'wav' : 'mp3'}` : `sonnestra_video_${job.id}.mp4`}
                     target="_blank"
                     rel="noreferrer"
                     className="flex-1 bg-[#FF9F1C] hover:bg-[#FFB347] text-[#0B1220] py-3 px-4 rounded-xl font-bold text-xs sm:text-sm transition-all shadow-md flex items-center justify-center gap-2"
                   >
                     <Download className="w-4 h-4" />
-                    <span>{job.kind === 'image' ? v('Tải ảnh về máy (PNG)', 'Download image (PNG)') : v('Tải video về máy (MP4)', 'Download video (MP4)')}</span>
+                    <span>{job.kind === 'image' ? v('Tải ảnh về máy (PNG)', 'Download image (PNG)') : job.kind === 'music' ? v('Tải nhạc về máy', 'Download music') : v('Tải video về máy (MP4)', 'Download video (MP4)')}</span>
                   </a>
                 )}
 

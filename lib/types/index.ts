@@ -63,6 +63,23 @@ export interface JobOptions {
   keyframeService?: 'flux' | 'minimax';
   /** Nâng cấp prompt bằng Gemini (1 token). Chỉ true khi đã trừ token. */
   upsample?: boolean;
+  /** Tuỳ chọn tạo nhạc (MiniMax-Music3). */
+  music?: {
+    mode: 'simple' | 'studio';
+    title?: string;
+    description?: string;
+    lyrics?: string;
+    instrumental: boolean;
+    globalMeta?: string;
+    vocals?: string;
+    arrangement?: string;
+    duration: number;
+    seed?: number;
+    randomizeSeed: boolean;
+    headroom: number;
+    steps: number;
+    guidance: number;
+  };
   /** 'hd': ảnh FLUX ~1 megapixel thay vì 4K (ảnh trung gian). */
   imageSize?: 'hd';
   voiceover?: { text: string; voice?: string; gender?: 'nu' | 'nam'; speed?: number };
@@ -77,7 +94,7 @@ export interface VideoJob {
   user_id: string;
   status: JobStatus;
   /** 'video' (job cũ) hoặc 'image'. */
-  kind?: 'video' | 'image' | 'script' | 'minimal_ads';
+  kind?: 'video' | 'image' | 'script' | 'minimal_ads' | 'music';
   result_text?: string | null;
   prompt: string;
   options: JobOptions;
