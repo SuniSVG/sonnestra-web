@@ -85,6 +85,10 @@ export const createJobSchema = z.object({
   imageService: z.enum(['flux', 'qwen', 'minimax']).default('flux'),
   /** 'hd': FLUX vẽ ~1 megapixel (ảnh trung gian của flow desktop). Bỏ trống = mặc định của VPS (thường 4K). */
   imageSize: z.enum(['hd']).optional(),
+  /** Model dựng khung đầu cho video có ảnh tham chiếu. Bỏ trống = MiniMax (mặc định của VPS). */
+  keyframeService: z.enum(['flux', 'minimax']).optional(),
+  /** Nâng cấp prompt bằng Gemini (mặc định bật, 1 token). false = gửi prompt gốc. */
+  upsample: z.boolean().optional(),
   scriptOptions: z
     .object({
       parts: z.number().int().min(1).max(8).default(3),
@@ -96,7 +100,7 @@ export const createJobSchema = z.object({
   prompt: z
     .string()
     .min(10, 'Ý tưởng mô tả video phải có ít nhất 10 ký tự')
-    .max(1000, 'Ý tưởng mô tả không được vượt quá 1000 ký tự'),
+    .max(2000, 'Ý tưởng mô tả không được vượt quá 2000 ký tự'),
   duration: z.enum(VIDEO_DURATIONS).default('5s'),
   aspectRatio: z.enum(['16:9', '9:16', '1:1']).default('9:16'),
   resolution: z.enum(['720p', '1080p']).default('720p'),

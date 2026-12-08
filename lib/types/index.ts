@@ -59,6 +59,10 @@ export interface JobOptions {
   service?: 'pika' | 'wan' | 'ltx';
   scriptOptions?: { parts: number; aspect: '9:16' | '16:9' | '1:1'; lang: 'vi' | 'en'; secondsPerPart: number };
   imageService?: 'flux' | 'qwen' | 'minimax';
+  /** Model dựng khung đầu cho video có ảnh tham chiếu. */
+  keyframeService?: 'flux' | 'minimax';
+  /** Nâng cấp prompt bằng Gemini (1 token). Chỉ true khi đã trừ token. */
+  upsample?: boolean;
   /** 'hd': ảnh FLUX ~1 megapixel thay vì 4K (ảnh trung gian). */
   imageSize?: 'hd';
   voiceover?: { text: string; voice?: string; gender?: 'nu' | 'nam'; speed?: number };

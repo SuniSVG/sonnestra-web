@@ -12,6 +12,8 @@ export function maxReferenceImages(input: {
   kind?: 'video' | 'image' | 'script' | 'minimal_ads';
   service?: 'pika' | 'wan' | 'ltx';
   imageService?: 'flux' | 'qwen' | 'minimax';
+  /** Chỉ áp dụng cho video: model dựng khung đầu. FLUX nhận tối đa 3 ảnh. */
+  keyframeService?: 'flux' | 'minimax';
 }): number {
   if (input.kind === 'script' || input.kind === 'minimal_ads') return 0;
   if (input.kind === 'image') {
@@ -19,5 +21,6 @@ export function maxReferenceImages(input: {
     if (input.imageService === 'minimax') return 8;
     return 3;
   }
+  if (input.keyframeService === 'flux') return 3;
   return (input.service ?? 'pika') === 'pika' ? 9 : 8;
 }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getJobById } from '@/lib/db';
 import { requireServerUser } from '@/lib/supabase/server';
+import { queueInfoFor } from '@/lib/jobs/queue-info';
 
 export async function GET(
   req: NextRequest,
@@ -40,11 +41,15 @@ export async function GET(
       if (job.fast_output_key) fastDownloadUrl = `/api/videos/${job.id}?variant=fast`;
     }
 
+    // Vị trí chờ, chỉ có khi job đang queued (để giao diện báo còn bao nhiêu job phía trước)
+    const queue = await queueInfoFor(job);
+
     return NextResponse.json({
       success: true,
       job,
       downloadUrl,
       fastDownloadUrl,
+      queue,
     });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Lỗi khi lấy thông tin tác vụ';

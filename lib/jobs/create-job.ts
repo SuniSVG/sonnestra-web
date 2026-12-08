@@ -13,6 +13,7 @@ import {
   videoCreditCost,
   minimalAdsCreditCost,
   minimalAdsProviderLabel,
+  promptCreditCost,
 } from '@/config/pricing';
 import { debitAndCreateJob, getUserCreditBalance } from '@/lib/db';
 import type { VideoJob } from '@/lib/types';
@@ -49,7 +50,7 @@ export async function createJobForUser(userId: string, body: unknown): Promise<C
     return fail(400, 'INVALID_INPUT', issue);
   }
 
-  const { kind, prompt, duration, aspectRatio, resolution, style, pipeline, referenceImages, service, voiceover, imageService, imageSize, scriptOptions, lookbook, actionMode, minimalAds } = parseResult.data;
+  const { kind, prompt, duration, aspectRatio, resolution, style, pipeline, referenceImages, service, voiceover, imageService, imageSize, keyframeService, upsample, scriptOptions, lookbook, actionMode, minimalAds } = parseResult.data;
 
 
   if (lookbook && kind !== 'image') {
@@ -86,7 +87,7 @@ export async function createJobForUser(userId: string, body: unknown): Promise<C
   }
 
   // Số ảnh tham chiếu theo dịch vụ (Pika 9, Wan/LTX 8, FLUX ảnh 3, MiniMax ảnh 8)
-  const maxRefs = maxReferenceImages({ kind, service, imageService });
+  const maxRefs = maxReferenceImages({ kind, service, imageService, keyframeService });
   if (referenceImages.length > maxRefs) {
     return fail(400, 'INVALID_INPUT', `Lựa chọn này nhận tối đa ${maxRefs} ảnh tham chiếu.`);
   }
@@ -110,7 +111,7 @@ export async function createJobForUser(userId: string, body: unknown): Promise<C
   // Lookbook: ảnh (1 token mỗi ảnh) + video của node Tạo video (theo bảng giá video)
   // Video không trừ lúc tạo lookbook: phí dựng phim được trừ khi người dùng bấm "Dựng phim" (/api/lookbooks/[id]/film).
   const lookbookCost = lookbookGraph ? LOOKBOOK_RUN_FEE + lookbookGraphCreditCost(lookbookGenerations) : 0;
-  const creditCost = lookbook
+  const baseCreditCost = lookbook
     ? lookbookCost
     : kind === 'minimal_ads'
       ? minimalAdsCreditCost()
@@ -119,6 +120,10 @@ export async function createJobForUser(userId: string, body: unknown): Promise<C
         : kind === 'image'
           ? imageCreditCostFor(imageService)
           : videoCreditCost(service, duration, resolution);
+  // Nâng cấp prompt bằng Gemini: mặc định bật, thêm 1 token cho video và ảnh. Tắt thì không tốn.
+  // Chỉ bật khi client gửi upsample: true tường minh (trang tạo video mặc định bật). Không gửi = không trừ.
+  const upsampleOn = !lookbook && (kind === 'video' || kind === 'image') && upsample === true;
+  const creditCost = baseCreditCost + (upsampleOn ? promptCreditCost() : 0);
 
   try {
     // 3. Kiểm tra số dư credit trước khi thực hiện
@@ -142,7 +147,7 @@ export async function createJobForUser(userId: string, body: unknown): Promise<C
         : kind === 'script'
           ? { duration: '5s', aspectRatio, resolution: '720p', style, pipeline: 'text_to_video', referenceImages: [], scriptOptions: scriptOptions ?? { parts: 3, aspect: aspectRatio, lang: 'vi', secondsPerPart: 10 } }
             : kind === 'image'
-              ? { duration: '5s', aspectRatio, resolution: '720p', style, pipeline: 'text_to_video', referenceImages, imageService, ...(imageSize ? { imageSize } : {}) }
+              ? { duration: '5s', aspectRatio, resolution: '720p', style, pipeline: 'text_to_video', referenceImages, imageService, upsample: upsampleOn, ...(imageSize ? { imageSize } : {}) }
               : {
                   duration,
                   aspectRatio,
@@ -151,6 +156,9 @@ export async function createJobForUser(userId: string, body: unknown): Promise<C
                   pipeline,
                   referenceImages,
                   service,
+                  // Model khung đầu khi có ảnh tham chiếu (worker mặc định MiniMax nếu không có)
+                  ...(keyframeService && referenceImages.length > 0 ? { keyframeService } : {}),
+                  upsample: upsampleOn,
                   ...(voiceover ? { voiceover } : {}),
                   // Chế độ hành động: worker sẽ tạo thêm bản x1.25. Không tính thêm credit.
                   ...(actionMode ? { actionMode: true } : {}),

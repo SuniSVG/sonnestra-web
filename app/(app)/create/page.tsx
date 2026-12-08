@@ -6,12 +6,13 @@ import Link from '@/components/i18n/LocalizedLink';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import AuthGate from '@/components/AuthGate';
-import { hasFixedResolution, imageCreditCostFor, videoCreditCost, VIDEO_DURATIONS, videoChunksOf, type VideoDuration, type VideoService } from '@/config/pricing';
+import { hasFixedResolution, imageCreditCostFor, promptCreditCost, videoCreditCost, VIDEO_DURATIONS, videoChunksOf, type VideoDuration, type VideoService } from '@/config/pricing';
 import { SONNESTRA_PRESETS, SonnestraPreset, PipelineMode } from '@/config/presets';
 import type { VideoJob } from '@/lib/types';
 import { createSupabaseStorageClient } from '@/lib/supabase/browser';
 import { emitCredits } from '@/lib/credits-events';
 import { maxReferenceImages } from '@/lib/reference-limits';
+import PikaPromptBuilder, { isPikaStructured, plainFromPikaPrompt, PIKA_MAX_PROMPT } from '@/components/studio/PikaPromptBuilder';
 import { useLocale } from '@/components/i18n/LocaleProvider';
 import {
   Sparkles,
@@ -57,6 +58,10 @@ function CreateVideoContent() {
   const [kind, setKind] = useState<'video' | 'image'>('video');
   // Mô hình ảnh: FLUX là mặc định. Qwen chỉ khi người dùng chọn.
   const [imageService, setImageService] = useState<'flux' | 'qwen' | 'minimax'>('flux');
+  // Model dựng khung đầu cho video có ảnh tham chiếu (FLUX hoặc MiniMax)
+  const [keyframeService, setKeyframeService] = useState<'flux' | 'minimax'>('minimax');
+  // Nâng cấp prompt bằng Gemini: mặc định bật, tốn 1 token. Tắt thì gửi prompt gốc.
+  const [upsample, setUpsample] = useState(true);
   const isImage = kind === 'image';
   const [voiceGender, setVoiceGender] = useState<'' | 'nu' | 'nam'>('');
   // Chế độ hành động: xuất thêm bản video tăng tốc x1.25 (chỉ với video)
@@ -70,7 +75,8 @@ function CreateVideoContent() {
   const [successToast, setSuccessToast] = useState<string | null>(null);
 
   // Giá tính theo dịch vụ đang chọn (Pika được tính như 720p vì luôn xuất 768p)
-  const creditCost = isImage ? imageCreditCostFor(imageService) : videoCreditCost(service, duration, resolution);
+  const baseCreditCost = isImage ? imageCreditCostFor(imageService) : videoCreditCost(service, duration, resolution);
+  const creditCost = baseCreditCost + (upsample ? promptCreditCost() : 0);
   const imageTag = v('(ảnh)', '(image)');
   const serviceName = isImage
     ? (imageService === 'qwen' ? `Qwen-Image 2.1 ${imageTag}` : imageService === 'minimax' ? `MiniMax H3 Image ${imageTag}` : `FLUX 3 Klein ${imageTag}`)
@@ -78,7 +84,7 @@ function CreateVideoContent() {
   const fixedRes = hasFixedResolution(service);
   const hasEnoughCredits = balance >= creditCost;
   // Số ảnh tham chiếu tối đa theo dịch vụ (Pika 9, Wan/LTX 8, FLUX ảnh 3, MiniMax ảnh 8)
-  const maxRefs = maxReferenceImages({ kind, service, imageService });
+  const maxRefs = maxReferenceImages({ kind, service, imageService, keyframeService: isImage ? undefined : keyframeService });
 
   // Đổi sang dịch vụ có giới hạn thấp hơn thì bỏ bớt ảnh cuối, giữ các ảnh đầu tiên
   useEffect(() => {
@@ -178,6 +184,12 @@ function CreateVideoContent() {
     setImageService(next);
     if (next === 'qwen') clearReferences();
   };
+
+  // Chuyển từ Pika sang Wan/LTX: bỏ khung định dạng Pika, chỉ giữ mô tả cảnh
+  useEffect(() => {
+    if (service !== 'pika' && isPikaStructured(prompt)) setPrompt(plainFromPikaPrompt(prompt));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [service]);
 
   const handleApplyPreset = (preset: SonnestraPreset) => {
     setPipeline(preset.pipeline);
@@ -301,12 +313,13 @@ function CreateVideoContent() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           prompt: prompt.trim(),
+          upsample,
           duration,
           aspectRatio,
           resolution,
           style: 'cinematic',
           kind,
-          ...(isImage ? { imageService } : {}),
+          ...(isImage ? { imageService } : { keyframeService }),
           pipeline,
           service,
           referenceImages: referencePaths,
@@ -586,7 +599,10 @@ function CreateVideoContent() {
 
             )}
 
-            {/* Prompt Textarea */}
+            {/* Prompt: Pika dùng trình soạn Builder/Write; các dịch vụ khác dùng ô văn bản */}
+            {!isImage && service === 'pika' ? (
+              <PikaPromptBuilder value={prompt} onChange={setPrompt} en={en} />
+            ) : (
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <label
@@ -616,6 +632,29 @@ function CreateVideoContent() {
                 className="w-full bg-[#0B1220] border border-[#26324D] rounded-xl p-3.5 text-sm text-[#F8FAFC] placeholder-[#64748B] focus:border-[#FF9F1C] focus:ring-1 focus:ring-[#FF9F1C] outline-none transition-colors leading-relaxed"
               />
             </div>
+            )}
+
+            {/* Nâng cấp prompt bằng Gemini (tùy chọn, 1 token) */}
+            <label className="flex items-start justify-between gap-4 rounded-xl border border-[#26324D] bg-[#0B1220] p-3.5 cursor-pointer">
+              <span className="space-y-1">
+                <span className="block text-xs font-bold text-[#F8FAFC]">
+                  {v('Nâng cấp prompt bằng Gemini', 'Upgrade prompt with Gemini')} <span className="text-[#FF9F1C]">({promptCreditCost()} token)</span>
+                </span>
+                <span className="block text-[11px] text-[#64748B] leading-relaxed">
+                  {upsample
+                    ? v('Gemini viết lại mô tả chi tiết hơn trước khi tạo. Nếu toàn bộ khóa Gemini hết quota, hệ thống dùng prompt gốc và hoàn 1 token.',
+                        'Gemini rewrites the description in more detail before generating. If all Gemini keys run out of quota, the original prompt is used and 1 token is refunded.')
+                    : v('Đang tắt: prompt gốc được gửi trực tiếp cho model, không tốn token.',
+                        'Off: the original prompt is sent directly to the model, no token used.')}
+                </span>
+              </span>
+              <input
+                type="checkbox"
+                checked={upsample}
+                onChange={(e) => setUpsample(e.target.checked)}
+                className="mt-0.5 h-4 w-4 accent-[#FF9F1C] shrink-0"
+              />
+            </label>
 
             {/* Reference Images Upload (Required if Image-to-Video) */}
             {(!isImage || imageService !== 'qwen') && (
@@ -639,14 +678,34 @@ function CreateVideoContent() {
                     )
                   : pipeline === 'image_to_video'
                     ? v(
-                        'Ảnh đầu tiên được dùng làm khung hình đầu của video.',
-                        'The first image is used as the first frame of the video.'
+                        '1 ảnh: ảnh đó là khung hình đầu. Nhiều ảnh: các ảnh được ghép thành khung hình đầu bằng model bên dưới, rồi video chuyển động từ khung đó.',
+                        'One image: it becomes the first frame. Several images: they are combined into the first frame by the model below, then the video animates from it.'
                       )
                     : v(
                         'FLUX dùng các ảnh này để dựng khung hình đầu theo mô tả, rồi video chuyển động từ khung đó. JPG, PNG hoặc WebP.',
                         'FLUX uses these images to build the first frame from your description, then the video animates from it. JPG, PNG or WebP.'
                       )}
               </p>
+
+              {!isImage && (
+                <div className="space-y-1.5 pt-1">
+                  <span className="text-[11px] text-[#94A3B8]">
+                    {v('Model dựng khung hình đầu khi có ảnh tham chiếu', 'First-frame model when reference images are used')}
+                  </span>
+                  <div className="grid grid-cols-2 gap-2 bg-[#0B1220] p-1.5 rounded-xl border border-[#26324D]">
+                    {(['minimax', 'flux'] as const).map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => setKeyframeService(m)}
+                        className={`py-2 rounded-lg text-xs font-bold transition-all ${keyframeService === m ? 'bg-[#FF9F1C] text-[#0B1220]' : 'text-[#94A3B8] hover:text-[#F8FAFC]'}`}
+                      >
+                        {m === 'minimax' ? v('MiniMax H3 (tối đa 8 ảnh)', 'MiniMax H3 (up to 8 images)') : v('FLUX 3 Klein (tối đa 3 ảnh)', 'FLUX 3 Klein (up to 3 images)')}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               <div className="grid grid-cols-3 gap-3">
                 {referenceImages.map((imgUrl, idx) => (

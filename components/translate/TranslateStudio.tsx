@@ -17,10 +17,13 @@ type Stage = 'idle' | 'debiting' | 'extracting' | 'transcribing' | 'translating'
 
 const TRANSLATORS = [
   { id: 'transformers-opus', label: 'Offline · Opus-MT (trong trình duyệt)', labelEn: 'Offline · Opus-MT (in browser)' },
+  { id: 'transformers-nllb', label: 'Offline · NLLB-200 (chính xác hơn, ~600 MB)', labelEn: 'Offline · NLLB-200 (more accurate, ~600 MB)' },
   { id: 'mymemory', label: 'Online · MyMemory (giới hạn lượt)', labelEn: 'Online · MyMemory (rate-limited)' },
 ] as const;
 
-const MODEL_ID: WhisperModelId = 'Xenova/whisper-base';
+/** Model nhận dạng cho studio: Base (mặc định, nhẹ), Small và Medium (chính xác hơn, cần WebGPU). */
+const SPEECH_MODEL_IDS: WhisperModelId[] = ['Xenova/whisper-base', 'Xenova/whisper-small', 'Xenova/whisper-medium'];
+const DEFAULT_MODEL_ID: WhisperModelId = 'Xenova/whisper-base';
 
 /** Đọc thời lượng video từ metadata, không giải mã toàn bộ. */
 function readDuration(file: File): Promise<number> {
@@ -59,6 +62,11 @@ export default function TranslateStudio() {
   const [sourceLang, setSourceLang] = useState('en');
   const [targetLang, setTargetLang] = useState('vi');
   const [translatorId, setTranslatorId] = useState<(typeof TRANSLATORS)[number]['id']>('transformers-opus');
+  const [speechModelId, setSpeechModelId] = useState<WhisperModelId>(DEFAULT_MODEL_ID);
+  const [hasWebGPU, setHasWebGPU] = useState(true);
+  useEffect(() => {
+    setHasWebGPU(typeof navigator !== 'undefined' && 'gpu' in navigator);
+  }, []);
   const [stage, setStage] = useState<Stage>('idle');
   const [message, setMessage] = useState('');
   const [progress, setProgress] = useState(0);
@@ -175,7 +183,7 @@ export default function TranslateStudio() {
         {
           pcm: ext.pcm,
           duration: ext.duration,
-          modelId: MODEL_ID,
+          modelId: speechModelId,
           whisperLanguage: langMeta.whisperLang,
           devicePreference: 'auto',
           accuracyMode: 'balanced',
@@ -357,7 +365,7 @@ export default function TranslateStudio() {
 
           {durationError && <p className="text-sm text-[#FCA5A5]">{durationError}</p>}
 
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <label className="block text-sm">
               <span className="mb-1 block text-[#94A3B8]">{v('Ngôn ngữ gốc', 'Source language')}</span>
               <select value={sourceLang} onChange={(e) => setSourceLang(e.target.value)} disabled={busy} className="w-full rounded-lg border border-[#26324D] bg-[#0B1220] px-3 py-2">
@@ -382,11 +390,37 @@ export default function TranslateStudio() {
                 ))}
               </select>
             </label>
+            <label className="block text-sm">
+              <span className="mb-1 block text-[#94A3B8]">{v('Model nhận dạng', 'Speech model')}</span>
+              <select value={speechModelId} onChange={(e) => setSpeechModelId(e.target.value as WhisperModelId)} disabled={busy} className="w-full rounded-lg border border-[#26324D] bg-[#0B1220] px-3 py-2">
+                {SPEECH_MODEL_IDS.map((id) => {
+                  const m = WHISPER_MODELS.find((x) => x.id === id);
+                  return (
+                    <option key={id} value={id}>{m ? `${m.label.replace(' (Đa ngôn ngữ)', '')} · ${m.sizeLabel}` : id}</option>
+                  );
+                })}
+              </select>
+            </label>
           </div>
+          {(() => {
+            const m = WHISPER_MODELS.find((x) => x.id === speechModelId);
+            if (!m) return null;
+            const needsGpu = m.recommendWebGPU && !hasWebGPU;
+            return (
+              <div className="space-y-1 text-xs">
+                <p className="text-[#64748B]">{m.note}</p>
+                {needsGpu && (
+                  <p className="text-[#FCD34D]">
+                    {v(
+                      'Trình duyệt này không có WebGPU, model này sẽ chạy chậm hơn nhiều. Nên dùng Chrome hoặc Edge mới, hoặc chọn Base.',
+                      'This browser has no WebGPU, so this model will run much slower. Use a recent Chrome or Edge, or choose Base.',
+                    )}
+                  </p>
+                )}
+              </div>
+            );
+          })()}
           {sameLang && <p className="text-sm text-[#FCA5A5]">{v('Ngôn ngữ nguồn và đích phải khác nhau.', 'Source and target languages must differ.')}</p>}
-          <p className="text-xs text-[#64748B]">
-            {v('Model nhận dạng', 'Speech model')}: {WHISPER_MODELS.find((m) => m.id === MODEL_ID)?.label ?? MODEL_ID}
-          </p>
 
           <div className="flex flex-wrap items-center gap-3">
             <button

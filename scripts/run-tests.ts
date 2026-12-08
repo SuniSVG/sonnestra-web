@@ -20,6 +20,7 @@ import { runApiJobsTests } from '../tests/api-v1-jobs.test.ts';
 import { runApiReferenceTests } from '../tests/api-v1-reference.test.ts';
 import { runStorageTests } from '../tests/storage.test.ts';
 import { runMinimalAdsTests } from '../tests/minimal-ads.test.ts';
+import { runMinimalAdsQueueTests } from '../tests/minimal-ads-queue.test.ts';
 import { runPublicVideosTests } from '../tests/public-videos.test.ts';
 import { runPublicVideoRankingTests } from '../tests/public-video-ranking.test.ts';
 import { runPublicVideoDedupeTests } from '../tests/public-video-dedupe.test.ts';
@@ -39,6 +40,7 @@ async function main() {
       console.log('\n⏭  Bỏ qua test DB (credit, webhook): cần Supabase thật. Chạy với RUN_DB_TESTS=1 để bật.');
     }
     runPricingTests();
+    runMinimalAdsQueueTests();
     runProfileTests();
     runFreeVideoTests();
     runFreeImageTests();

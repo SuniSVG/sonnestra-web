@@ -109,6 +109,8 @@ export default function MinimalAdsStudio() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [job, setJob] = useState<VideoJob | null>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  /** Số video đứng trước trong hàng chờ, chỉ có khi job đang queued. */
+  const [queueAhead, setQueueAhead] = useState<number | null>(null);
   const imagesRef = useRef<PickedImage[]>([]);
   const logoRef = useRef<PickedImage | null>(null);
 
@@ -219,6 +221,7 @@ export default function MinimalAdsStudio() {
         const data = await res.json();
         if (!res.ok) throw new Error(data.error?.message || v('Không tải được tác vụ', 'Could not load the job'));
         setJob(data.job);
+        setQueueAhead(typeof data.queue?.ahead === 'number' ? data.queue.ahead : null);
         if (TERMINAL.includes(data.job.status) && pollRef.current) {
           clearInterval(pollRef.current);
           loadJobs();
@@ -277,6 +280,7 @@ export default function MinimalAdsStudio() {
         return;
       }
       setJob({ id: data.job.id, status: 'queued' } as VideoJob);
+      setQueueAhead(null);
       images.forEach((img) => URL.revokeObjectURL(img.url));
       setImages([]);
       poll(data.job.id);
@@ -510,6 +514,13 @@ export default function MinimalAdsStudio() {
             <span className="text-sm text-[#94A3B8] inline-flex items-center gap-2">
               {job.status === 'done' ? <CheckCircle2 className="w-4 h-4 text-[#34D399]" /> : job.status === 'failed' || job.status === 'refunded' ? <AlertCircle className="w-4 h-4 text-[#FCA5A5]" /> : <Loader2 className="w-4 h-4 animate-spin" />}
               {statusText[job.status] ?? job.status}
+              {job.status === 'queued' && queueAhead !== null && (
+                <span className="text-[#64748B]">
+                  · {queueAhead === 0
+                    ? v('đến lượt ngay', 'up next')
+                    : v(`còn ${queueAhead} video phía trước`, `${queueAhead} video${queueAhead > 1 ? 's' : ''} ahead`)}
+                </span>
+              )}
             </span>
           </div>
 

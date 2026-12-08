@@ -6,6 +6,7 @@ import Link from '@/components/i18n/LocalizedLink';
 import { useRouter } from 'next/navigation';
 import AuthGate from '@/components/AuthGate';
 import ApiKeysSection from '@/components/settings/ApiKeysSection';
+import DangerZone from '@/components/settings/DangerZone';
 import SaveBar, {
   InlineNotice,
   useSaveShortcut,
@@ -320,6 +321,10 @@ function SettingsContent() {
             </SettingsList>
           </SettingsRow>
         </div>
+      </div>
+
+      <div className="mt-8">
+        <DangerZone />
       </div>
 
       <SaveBar dirty={dirty} saving={saving} onSave={() => void save()} onDiscard={discard} />
