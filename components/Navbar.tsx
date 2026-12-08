@@ -181,7 +181,7 @@ export default function Navbar({ currentCredits }: NavbarProps = {}) {
 
         {/* Chưa đăng nhập: huy hiệu Chợ Dev nằm giữa menu và nút đăng nhập */}
         {!loading && !user && (
-          <div className="hidden 2xl:flex flex-1 justify-center min-w-0">
+          <div className="hidden 2xl:flex flex-1 justify-center min-w-0 overflow-hidden">
             <ChodevBadge />
           </div>
         )}
