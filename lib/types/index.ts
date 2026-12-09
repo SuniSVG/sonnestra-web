@@ -119,7 +119,11 @@ export interface ProviderKey {
   max_concurrent: number;
   in_flight: number;
   cooldown_until?: string | null;
+  cooldown_reason?: string | null;
   last_error?: string | null;
+  ok_count?: number | null;
+  quota_hits?: number | null;
+  last_used_at?: string | null;
   updated_at: string;
 }
 

@@ -54,7 +54,8 @@ export default async function PricingPage() {
   const creditPacks = CREDIT_PACKS.filter((p) => p.kind === 'credits');
   const monthlyPlans = CREDIT_PACKS.filter((p) => p.kind === 'plan');
 
-  // Dữ liệu có cấu trúc cho từng gói: giá VND, mô tả và địa chỉ đúng ngôn ngữ
+  // Dữ liệu có cấu trúc cho từng gói: giá VND, mô tả và địa chỉ đúng ngôn ngữ.
+  // Dùng Offer thay cho Product vì chưa có đánh giá thật (aggregateRating/review); không tự bịa đánh giá.
   const pricingUrl = localizedUrls('/pricing')[en ? 'en' : 'vi'];
   const pricingJsonLd = {
     '@context': 'https://schema.org',
@@ -64,16 +65,13 @@ export default async function PricingPage() {
       '@type': 'ListItem',
       position: i + 1,
       item: {
-        '@type': 'Product',
+        '@type': 'Offer',
         name: packName(pack, en),
         description: packDescription(pack, en),
-        offers: {
-          '@type': 'Offer',
-          price: String(pack.priceVnd),
-          priceCurrency: 'VND',
-          availability: 'https://schema.org/InStock',
-          url: pricingUrl,
-        },
+        price: String(pack.priceVnd),
+        priceCurrency: 'VND',
+        availability: 'https://schema.org/InStock',
+        url: pricingUrl,
       },
     })),
   };

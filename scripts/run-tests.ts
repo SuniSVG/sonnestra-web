@@ -29,6 +29,7 @@ import { runChatSettingsTests } from '../tests/chat-settings.test.ts';
 import { runLocalsubQwenTests } from '../tests/localsub-qwen.test.ts';
 import { runVideoTranslateJobTests } from '../tests/video-translate-job.test.ts';
 import { runLocalsubTitleTests } from '../tests/localsub-title.test.ts';
+import { runKeyHealthTests } from '../tests/key-health.test.ts';
 
 async function main() {
   console.log('========================================');
@@ -39,6 +40,7 @@ async function main() {
     runValidationTests();
     await runLocalsubQwenTests();
     await runLocalsubTitleTests();
+    runKeyHealthTests();
     runVideoTranslateJobTests();
     if (process.env.RUN_DB_TESTS === '1') {
       await runCreditDebitTests();

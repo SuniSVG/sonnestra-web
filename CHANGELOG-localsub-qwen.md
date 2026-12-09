@@ -25,3 +25,22 @@
 - `supabase/migrations/036_video_translate_kind.sql`: thêm kind vào ràng buộc và hàm, giữ nguyên thân hàm từ 035.
 - `supabase/tests/036_video_translate_kind_test.sql`: tạo job, kind lạ bị từ chối, kind cũ vẫn chạy, CHECK chặn ghi trực tiếp.
 - Đã kiểm chứng trên PostgreSQL 16 với database mới: áp dụng toàn bộ migration, rồi chạy các test 014, 015, 036 đều qua.
+
+## Bảng sức khỏe cụm khóa GPU (v102)
+- Trang admin, tab "Cụm Khóa Provider GPU": thêm thẻ tổng hợp theo nhà cung cấp. Mỗi thẻ có số khóa đang hết quota (còn nghỉ), số khóa sẵn sàng, đang chạy, nghỉ do lỗi, đã tắt, tổng lần hết quota và tổng lần thành công.
+- Thêm bảng chi tiết từng khóa: khóa đã che, trạng thái, số lần thành công, số lần hết quota, đang chạy/tối đa, lần dùng cuối, thời điểm hết nghỉ, lý do và lỗi gần nhất.
+- `lib/admin/key-health.ts` (module thuần): tính trạng thái và tổng hợp. Trạng thái `exhausted` chỉ áp dụng khi lý do nghỉ là `quota` và còn hiệu lực.
+- `/api/admin/data` trả thêm `health` và các trường mới của từng khóa. Không trả `key_encrypted` hay khóa dạng rõ.
+- `getProviderKeys()` đọc thêm `ok_count`, `quota_hits`, `last_used_at`, `cooldown_reason`.
+- Kiểm thử: `tests/key-health.test.ts`, đăng ký trong `scripts/run-tests.ts`.
+- Lưu ý: giá trị hiển thị được che từ `key_encrypted` (bản mã hóa), nên các ký tự hiện ra là bản mã, không phải 4 ký tự đầu/cuối của khóa gốc.
+- VPS đi kèm (v77): `hf-pool.ts` ghi `quota_hits`, `cooldown_reason`, `last_error` khi khóa HF lỗi. Không đặt `cooldown_until` theo từng token.
+
+## Dữ liệu có cấu trúc trang bảng giá (v103)
+- Trang `/pricing`: mỗi gói trong `ItemList` đổi từ `Product` sang `Offer` (giữ tên, mô tả, giá VND, tình trạng còn hàng và URL). Lý do: Search Console báo thiếu `aggregateRating` và `review`, và hiện chưa có đánh giá thật để điền.
+- Không thêm đánh giá giả. Nếu sau này có đánh giá thật, có thể thêm lại `Product` kèm `aggregateRating`.
+
+## Chặn /admin cho người không phải admin (v104)
+- Lỗi: trang /admin vẫn mở được với tài khoản không có quyền admin (chỉ API bị chặn).
+- `app/admin/layout.tsx` (server component) kiểm tra quyền bằng `isPageAdmin()` trong `lib/supabase/server.ts`. Không phải admin, hoặc chưa đăng nhập, thì gọi `notFound()` và trả 404.
+- Quyền đọc từ bảng `profiles` (hoặc email admin trong cấu hình), cùng nguồn với `requireServerAdmin`.

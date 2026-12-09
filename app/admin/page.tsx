@@ -27,17 +27,56 @@ import {
   RotateCcw,
 } from 'lucide-react';
 
+type KeyStatusValue = 'disabled' | 'exhausted' | 'resting' | 'busy' | 'ready';
+
 interface MaskedProviderKey {
   id: string;
   provider: string;
   label: string;
   maskedKey: string;
+  status: KeyStatusValue;
+  reason: string | null;
   enabled: boolean;
   maxConcurrent: number;
   inFlight: number;
+  okCount: number;
+  quotaHits: number;
+  lastUsedAt: string | null;
   cooldownUntil: string | null;
   lastError: string | null;
-  updatedAt: string;
+}
+
+interface ProviderHealthSummary {
+  provider: string;
+  total: number;
+  ready: number;
+  busy: number;
+  resting: number;
+  exhausted: number;
+  disabled: number;
+  quotaHitsTotal: number;
+  okCountTotal: number;
+  keysWithError: number;
+}
+
+const KEY_STATUS_STYLE: Record<KeyStatusValue, string> = {
+  ready: 'bg-[#34D399]/15 text-[#34D399]',
+  busy: 'bg-[#60A5FA]/15 text-[#60A5FA]',
+  resting: 'bg-[#FBBF24]/15 text-[#FBBF24]',
+  exhausted: 'bg-[#F87171]/15 text-[#F87171]',
+  disabled: 'bg-[#94A3B8]/15 text-[#94A3B8]',
+};
+
+const KEY_STATUS_LABEL: Record<KeyStatusValue, (en: boolean) => string> = {
+  ready: (en) => (en ? 'Ready' : 'Sẵn sàng'),
+  busy: (en) => (en ? 'Busy' : 'Đang chạy'),
+  resting: (en) => (en ? 'Resting (error)' : 'Nghỉ do lỗi'),
+  exhausted: (en) => (en ? 'Quota exhausted' : 'Hết quota'),
+  disabled: (en) => (en ? 'Disabled' : 'Đã tắt'),
+};
+
+function fmtDateTime(iso: string | null, loc: string): string {
+  return iso ? new Date(iso).toLocaleString(loc) : '—';
 }
 
 export default function AdminPage() {
@@ -48,6 +87,7 @@ export default function AdminPage() {
 
   const [orders, setOrders] = useState<Order[]>([]);
   const [keys, setKeys] = useState<MaskedProviderKey[]>([]);
+  const [keyHealth, setKeyHealth] = useState<ProviderHealthSummary[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -74,6 +114,7 @@ export default function AdminPage() {
         const data = await res.json();
         if (Array.isArray(data.orders)) setOrders(data.orders);
         if (Array.isArray(data.keys)) setKeys(data.keys);
+        if (Array.isArray(data.health)) setKeyHealth(data.health);
         if (Array.isArray(data.auditLogs)) setAuditLogs(data.auditLogs);
       }
     } catch (err) {
@@ -514,61 +555,109 @@ export default function AdminPage() {
               </p>
             </div>
 
+            {/* Tổng hợp theo nhà cung cấp */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {keys.map((k) => (
-                <div
-                  key={k.id}
-                  className="bg-[#121B2E] border border-[#26324D] rounded-2xl p-6 space-y-4 shadow-xl flex flex-col justify-between"
-                >
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm font-bold text-[#F8FAFC]">{k.provider}</span>
-                      <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                          k.enabled
-                            ? 'bg-[#34D399]/15 text-[#34D399]'
-                            : 'bg-[#F87171]/15 text-[#F87171]'
-                        }`}
-                      >
-                        {k.enabled ? v('Đang hoạt động', 'Active') : v('Tạm dừng / Cooldown', 'Paused / cooldown')}
-                      </span>
-                    </div>
-
-                    <div className="text-xs text-[#94A3B8] font-medium">{k.label}</div>
-
-                    <div className="bg-[#0B1220] p-3 rounded-xl border border-[#26324D]">
-                      <div className="flex items-center justify-between text-[11px] text-[#94A3B8] mb-1">
-                        <span>{v('Giá trị khóa API:', 'API key value:')}</span>
-                        <Lock className="w-3 h-3 text-[#FF9F1C]" />
-                      </div>
-                      <span className="font-mono text-xs text-[#FF9F1C] font-semibold">
-                        {k.maskedKey}
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2 text-xs">
-                      <div className="bg-[#0B1220] p-2.5 rounded-lg border border-[#26324D]">
-                        <span className="text-[10px] text-[#94A3B8] block">{v('Đang chạy (In-flight)', 'Running (in-flight)')}</span>
-                        <span className="font-bold text-[#F8FAFC]">{k.inFlight} {v('tác vụ', 'jobs')}</span>
-                      </div>
-                      <div className="bg-[#0B1220] p-2.5 rounded-lg border border-[#26324D]">
-                        <span className="text-[10px] text-[#94A3B8] block">{v('Đồng thời tối đa', 'Max concurrent')}</span>
-                        <span className="font-bold text-[#F8FAFC]">{k.maxConcurrent} {v('slots', 'slots')}</span>
-                      </div>
-                    </div>
-
-                    {k.lastError && (
-                      <div className="bg-[#F87171]/10 border border-[#F87171]/30 p-2.5 rounded-lg text-[11px] text-[#F87171]">
-                        <strong>{v('Cảnh báo lỗi:', 'Error warning:')}</strong> {k.lastError}
-                      </div>
-                    )}
+              {keyHealth.length === 0 && (
+                <div className="md:col-span-3 text-xs text-[#94A3B8] bg-[#121B2E] border border-[#26324D] rounded-2xl p-6">
+                  {v('Chưa có khóa nào trong cụm.', 'No keys in the pool yet.')}
+                </div>
+              )}
+              {keyHealth.map((h) => (
+                <div key={h.provider} className="bg-[#121B2E] border border-[#26324D] rounded-2xl p-6 space-y-4 shadow-xl">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-bold text-[#F8FAFC]">{h.provider}</span>
+                    <span className="text-[10px] text-[#94A3B8]">
+                      {v('Tổng', 'Total')}: {h.total} {v('khóa', 'keys')}
+                    </span>
                   </div>
 
-                  <div className="pt-3 border-t border-[#1A2540] text-[10px] text-[#94A3B8]">
-                    {v('Cập nhật lần cuối:', 'Last updated:')} {new Date(k.updatedAt).toLocaleTimeString(loc)}
+                  <div className={`rounded-xl border p-3 ${h.exhausted > 0 ? 'bg-[#F87171]/10 border-[#F87171]/30' : 'bg-[#0B1220] border-[#26324D]'}`}>
+                    <span className="text-[10px] text-[#94A3B8] block">{v('Khóa đã hết quota (đang nghỉ)', 'Keys out of quota (resting now)')}</span>
+                    <span className={`text-2xl font-bold ${h.exhausted > 0 ? 'text-[#F87171]' : 'text-[#F8FAFC]'}`}>{h.exhausted}</span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 text-xs">
+                    <div className="bg-[#0B1220] p-2.5 rounded-lg border border-[#26324D]">
+                      <span className="text-[10px] text-[#94A3B8] block">{v('Sẵn sàng', 'Ready')}</span>
+                      <span className="font-bold text-[#34D399]">{h.ready}</span>
+                    </div>
+                    <div className="bg-[#0B1220] p-2.5 rounded-lg border border-[#26324D]">
+                      <span className="text-[10px] text-[#94A3B8] block">{v('Đang chạy', 'Busy')}</span>
+                      <span className="font-bold text-[#60A5FA]">{h.busy}</span>
+                    </div>
+                    <div className="bg-[#0B1220] p-2.5 rounded-lg border border-[#26324D]">
+                      <span className="text-[10px] text-[#94A3B8] block">{v('Nghỉ do lỗi', 'Resting (error)')}</span>
+                      <span className="font-bold text-[#FBBF24]">{h.resting}</span>
+                    </div>
+                    <div className="bg-[#0B1220] p-2.5 rounded-lg border border-[#26324D]">
+                      <span className="text-[10px] text-[#94A3B8] block">{v('Đã tắt', 'Disabled')}</span>
+                      <span className="font-bold text-[#94A3B8]">{h.disabled}</span>
+                    </div>
+                    <div className="bg-[#0B1220] p-2.5 rounded-lg border border-[#26324D]">
+                      <span className="text-[10px] text-[#94A3B8] block">{v('Tổng lần hết quota', 'Total quota hits')}</span>
+                      <span className="font-bold text-[#F8FAFC]">{h.quotaHitsTotal}</span>
+                    </div>
+                    <div className="bg-[#0B1220] p-2.5 rounded-lg border border-[#26324D]">
+                      <span className="text-[10px] text-[#94A3B8] block">{v('Tổng lần thành công', 'Total successes')}</span>
+                      <span className="font-bold text-[#F8FAFC]">{h.okCountTotal}</span>
+                    </div>
                   </div>
                 </div>
               ))}
+            </div>
+
+            {/* Bảng chi tiết từng khóa (chỉ hiển thị giá trị đã che) */}
+            <div className="bg-[#121B2E] border border-[#26324D] rounded-2xl shadow-xl overflow-hidden">
+              <div className="p-4 border-b border-[#26324D] text-xs font-bold text-[#F8FAFC]">
+                {v('Chi tiết từng khóa', 'Key details')}
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs text-left">
+                  <thead className="bg-[#0B1220] text-[#94A3B8] text-[10px] uppercase">
+                    <tr>
+                      <th className="px-3 py-2">{v('Nhà cung cấp', 'Provider')}</th>
+                      <th className="px-3 py-2">{v('Nhãn', 'Label')}</th>
+                      <th className="px-3 py-2">{v('Khóa (đã che)', 'Key (masked)')}</th>
+                      <th className="px-3 py-2">{v('Trạng thái', 'Status')}</th>
+                      <th className="px-3 py-2 text-right">{v('Thành công', 'OK')}</th>
+                      <th className="px-3 py-2 text-right">{v('Hết quota', 'Quota hits')}</th>
+                      <th className="px-3 py-2 text-right">{v('Đang chạy / Tối đa', 'In-flight / Max')}</th>
+                      <th className="px-3 py-2">{v('Dùng lần cuối', 'Last used')}</th>
+                      <th className="px-3 py-2">{v('Nghỉ đến', 'Rest until')}</th>
+                      <th className="px-3 py-2">{v('Lý do', 'Reason')}</th>
+                      <th className="px-3 py-2">{v('Lỗi gần nhất', 'Last error')}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#1A2540] text-[#F8FAFC]">
+                    {keys.length === 0 && (
+                      <tr>
+                        <td colSpan={11} className="px-3 py-6 text-center text-[#94A3B8]">
+                          {v('Không có dữ liệu.', 'No data.')}
+                        </td>
+                      </tr>
+                    )}
+                    {keys.map((k) => (
+                      <tr key={k.id} className="align-top">
+                        <td className="px-3 py-2 font-semibold">{k.provider}</td>
+                        <td className="px-3 py-2 text-[#94A3B8]">{k.label}</td>
+                        <td className="px-3 py-2 font-mono text-[#FF9F1C]">{k.maskedKey}</td>
+                        <td className="px-3 py-2">
+                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${KEY_STATUS_STYLE[k.status]}`}>
+                            {KEY_STATUS_LABEL[k.status](en)}
+                          </span>
+                        </td>
+                        <td className="px-3 py-2 text-right">{k.okCount}</td>
+                        <td className={`px-3 py-2 text-right ${k.quotaHits > 0 ? 'text-[#F87171] font-bold' : ''}`}>{k.quotaHits}</td>
+                        <td className="px-3 py-2 text-right">{k.inFlight} / {k.maxConcurrent}</td>
+                        <td className="px-3 py-2 text-[#94A3B8] whitespace-nowrap">{fmtDateTime(k.lastUsedAt, loc)}</td>
+                        <td className="px-3 py-2 text-[#94A3B8] whitespace-nowrap">{fmtDateTime(k.cooldownUntil, loc)}</td>
+                        <td className="px-3 py-2 text-[#94A3B8]">{k.reason ?? '—'}</td>
+                        <td className="px-3 py-2 text-[#F87171] max-w-xs break-words">{k.lastError ?? '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
         )}

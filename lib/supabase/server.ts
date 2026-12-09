@@ -148,3 +148,27 @@ export async function requireServerAdmin(
 
   return { user };
 }
+
+/**
+ * Kiểm tra quyền admin cho trang (server component), đọc session từ cookie.
+ * Không phải admin hoặc chưa đăng nhập thì trả false. Dùng để trả 404 cho /admin.
+ */
+export async function isPageAdmin(): Promise<boolean> {
+  const jar = await cookies();
+  const supabase = createServerClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {
+    cookieOptions: { name: SUPABASE_AUTH_COOKIE },
+    cookies: {
+      getAll: () => jar.getAll(),
+      setAll: () => {},
+    },
+  });
+  const { data, error } = await supabase.auth.getUser();
+  if (error || !data.user) return false;
+
+  const { data: profile } = await getSupabaseAdmin()
+    .from('profiles')
+    .select('role')
+    .eq('id', data.user.id)
+    .single();
+  return profile?.role === 'admin' || isAdminEmail(data.user.email);
+}

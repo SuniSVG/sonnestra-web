@@ -604,7 +604,9 @@ export async function getProviderKeys(): Promise<ProviderKey[]> {
   const supabase = getSupabaseAdmin();
   const { data } = await supabase
     .from('provider_keys')
-    .select('id, provider, label, key_encrypted, enabled, max_concurrent, in_flight, cooldown_until, last_error, updated_at');
+    .select(
+      'id, provider, label, key_encrypted, enabled, max_concurrent, in_flight, cooldown_until, cooldown_reason, last_error, ok_count, quota_hits, last_used_at, updated_at'
+    );
 
   return (data as ProviderKey[]) || [];
 }
