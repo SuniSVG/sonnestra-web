@@ -15,6 +15,7 @@ import SaveBar, {
 } from '@/components/settings/SaveBar';
 import SettingsRow, { SettingsItem, SettingsList } from '@/components/settings/SettingsRow';
 import { useT } from '@/components/i18n/LocaleProvider';
+import { ARTES_PREF_EVENT, readArtesPref, writeArtesPref } from '@/lib/artes/prefs';
 import { useSession } from '@/hooks/use-session';
 import { createSupabaseBrowserClient } from '@/lib/supabase/browser';
 import { resolveSettings, type UserSettings } from '@/lib/validations/profile';
@@ -42,6 +43,7 @@ const SECTIONS: Array<{ id: string; labelKey: MessageKey }> = [
   { id: 'api', labelKey: 'apikeys.title' },
   { id: 'bao-mat', labelKey: 'settings.securityTitle' },
   { id: 'du-lieu', labelKey: 'settings.privacyTitle' },
+  { id: 'artes', labelKey: 'settings.navArtes' },
 ];
 
 function pickVideoDefaults(s: Required<UserSettings>): VideoDefaults {
@@ -146,6 +148,15 @@ function SettingsContent() {
     setDraft((d) => (d ? { ...d, ...patch } : d));
     setNotice(null);
   };
+
+  // Artes: tùy chọn lưu trên trình duyệt, mặc định tắt.
+  const [artesOn, setArtesOn] = useState(false);
+  useEffect(() => {
+    setArtesOn(readArtesPref());
+    const onChange = (e: Event) => setArtesOn((e as CustomEvent<boolean>).detail === true);
+    window.addEventListener(ARTES_PREF_EVENT, onChange);
+    return () => window.removeEventListener(ARTES_PREF_EVENT, onChange);
+  }, []);
 
   const signOutEverywhere = async () => {
     if (!window.confirm(t('settings.signOutConfirm'))) return;
@@ -275,6 +286,37 @@ function SettingsContent() {
                 action={
                   <button type="button" onClick={signOutEverywhere} className="btn-danger btn-sm">
                     {t('settings.signOutAllBtn')}
+                  </button>
+                }
+              />
+            </SettingsList>
+          </SettingsRow>
+
+          {/* Trợ lý Artes */}
+          <SettingsRow id="artes" title={t('settings.artesTitle')} desc={t('settings.artesDesc')}>
+            <SettingsList>
+              <SettingsItem
+                label={t('settings.artesLabel')}
+                desc={t('settings.artesItemDesc')}
+                action={
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={artesOn}
+                    onClick={() => {
+                      const next = !artesOn;
+                      setArtesOn(next);
+                      writeArtesPref(next);
+                    }}
+                    className={`relative inline-flex h-6 w-11 items-center rounded-full border transition-colors ${
+                      artesOn ? 'bg-[#FF9F1C] border-[#FF9F1C]' : 'bg-[#0B1220] border-[#26324D]'
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                        artesOn ? 'translate-x-6' : 'translate-x-1'
+                      }`}
+                    />
                   </button>
                 }
               />

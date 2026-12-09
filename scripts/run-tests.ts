@@ -32,6 +32,7 @@ import { runLocalsubTitleTests } from '../tests/localsub-title.test.ts';
 import { runKeyHealthTests } from '../tests/key-health.test.ts';
 import { runTranslateQueueTests } from '../tests/translate-queue.test.ts';
 import { runArtesTests } from '../tests/artes.test.ts';
+import { runArtesPrefsTests } from '../tests/artes-prefs.test.ts';
 
 async function main() {
   console.log('========================================');
@@ -77,6 +78,7 @@ async function main() {
     runTranslationPricingTests();
     runChatSettingsTests();
     await runArtesTests();
+    await runArtesPrefsTests();
 
     console.log('========================================');
     console.log('✅ ALL TEST SUITES PASSED SUCCESSFULLY');
