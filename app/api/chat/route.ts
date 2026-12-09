@@ -6,14 +6,19 @@ import { loadChatSettings } from '@/lib/chat/settings-db';
 import { effectiveSystemPrompt } from '@/lib/chat/settings-core';
 
 /**
- * Chat với Qwen3.5-Omni qua Hugging Face Space (endpoint /chat_predict, chỉ dùng văn bản).
+ * Chat với MiniCPM5-15B-A2.5B qua Hugging Face Space (openbmb/MiniCPM5-15B-A2.5B-Demo, endpoint /predict).
  * Space không trả về số token nên token là ƯỚC TÍNH. Chỉ dẫn hệ thống lấy từ Supabase theo người dùng.
  * Route này yêu cầu đăng nhập vì mỗi lượt gọi tốn tài nguyên của Space.
+ *
+ * Tên Space và endpoint đọc từ biến môi trường CHAT_SPACE và CHAT_ENDPOINT để đổi được mà không sửa code.
+ * Tên tham số gửi lên nằm trong buildMinicpmPayload: hãy đối chiếu với /gradio_api/info của Space nếu khác.
  */
-const SPACE = (process.env.CHAT_SPACE || 'Qwen/Qwen3.5-Omni-Offline-Demo').trim();
+const SPACE = (process.env.CHAT_SPACE || 'openbmb/MiniCPM5-15B-A2.5B-Demo').trim();
+const ENDPOINT = (process.env.CHAT_ENDPOINT || '/predict').trim();
 const SPACE_TOKEN = process.env.CHAT_SPACE_HF_TOKEN || '';
-/** Tham số lấy mẫu khuyến nghị của Qwen cho văn bản. */
-const TOP_K = 20;
+/** Số lần thử khi kết nối Space bị đứt giữa chừng (lỗi như "Connection errored out"). */
+const CONNECT_ATTEMPTS = 3;
+const TRANSIENT_RE = /connection errored out|errored out|terminated|fetch failed|ECONNRESET|socket hang up|other side closed|UND_ERR/i;
 
 const MAX_MESSAGE_CHARS = 8_000;
 const MAX_HISTORY_TURNS = 20;
@@ -67,7 +72,7 @@ function parseBody(raw: unknown): ChatBody | string {
   };
 }
 
-/** Tách phần <think>…</think> nếu model trả về (Qwen không tách sẵn). */
+/** Tách phần <think>…</think> nếu model trả về (Space không tách sẵn). */
 function splitThink(text: string): { reasoning: string; content: string } {
   const trimmed = text.trimStart();
   if (!trimmed.startsWith('<think>')) return { reasoning: '', content: text };
@@ -82,7 +87,40 @@ function round(n: number, digits: number) {
   return Math.round(n * f) / f;
 }
 
-function qwenResponse(body: ChatBody, req: NextRequest, system: string): Response {
+/** Gói tham số gửi lên endpoint /predict của MiniCPM. Đây là chỗ duy nhất cần sửa nếu Space đổi tên tham số. */
+function buildMinicpmPayload(body: ChatBody, system: string) {
+  const historyMessages = body.history.flatMap(([u, a]) => [
+    { role: 'user', content: u },
+    { role: 'assistant', content: a },
+  ]);
+  return {
+    message: body.message,
+    history: historyMessages,
+    system_prompt: system,
+    temperature: body.temperature,
+    top_p: body.top_p,
+  };
+}
+
+/** Gọi Space và thử lại khi kết nối bị đứt tạm thời. */
+async function predictWithRetry(body: ChatBody, system: string, signal: AbortSignal): Promise<string> {
+  let lastErr: unknown = null;
+  for (let attempt = 1; attempt <= CONNECT_ATTEMPTS; attempt++) {
+    try {
+      const client = await Client.connect(SPACE, SPACE_TOKEN ? { token: SPACE_TOKEN as `hf_${string}` } : {});
+      const result: any = await client.predict(ENDPOINT, buildMinicpmPayload(body, system));
+      return typeof result?.data?.[0] === 'string' ? result.data[0] : '';
+    } catch (err: any) {
+      if (signal.aborted || err?.name === 'AbortError') throw err;
+      lastErr = err;
+      if (!TRANSIENT_RE.test(String(err?.message ?? err)) || attempt === CONNECT_ATTEMPTS) throw err;
+      await new Promise((r) => setTimeout(r, 2000 * attempt));
+    }
+  }
+  throw lastErr;
+}
+
+function minicpmResponse(body: ChatBody, req: NextRequest, system: string): Response {
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
@@ -93,23 +131,7 @@ function qwenResponse(body: ChatBody, req: NextRequest, system: string): Respons
         [system, ...body.history.flatMap(([u, a]) => [u, a]), body.message].join('\n'),
       );
       try {
-        const client = await Client.connect(SPACE, SPACE_TOKEN ? { token: SPACE_TOKEN as `hf_${string}` } : {});
-        const historyMessages = body.history.flatMap(([u, a]) => [
-          { role: 'user', content: u },
-          { role: 'assistant', content: a },
-        ]);
-        const result: any = await client.predict('/chat_predict', {
-          text: body.message,
-          audio: null,
-          image: null,
-          video: null,
-          history: historyMessages,
-          system_prompt: system,
-          temperature: body.temperature,
-          top_p: body.top_p,
-          top_k: TOP_K,
-        });
-        const raw = typeof result?.data?.[0] === 'string' ? result.data[0] : '';
+        const raw = await predictWithRetry(body, system, req.signal);
         const { reasoning, content } = splitThink(raw);
         if (!content.trim() && !reasoning.trim()) {
           throw new Error('Space trả về nội dung rỗng.');
@@ -138,8 +160,8 @@ function qwenResponse(body: ChatBody, req: NextRequest, system: string): Respons
         controller.enqueue(encoder.encode('data: [DONE]\n\n'));
       } catch (err) {
         if (!req.signal.aborted) {
-          console.error('[api/chat] qwen space failed', err instanceof Error ? err.name : err);
-          send({ error: 'Không lấy được câu trả lời từ Qwen3.5-Omni. Space có thể đang khởi động lại, hãy thử lại sau ít phút.' });
+          console.error('[api/chat] minicpm space failed', err instanceof Error ? err.name : err);
+          send({ error: 'Không lấy được câu trả lời từ model chat. Space có thể đang khởi động lại, hãy thử lại sau ít phút.' });
           controller.enqueue(encoder.encode('data: [DONE]\n\n'));
         }
       } finally {
@@ -175,5 +197,5 @@ export async function POST(req: NextRequest) {
   if (typeof parsed === 'string') return errorResponse(400, 'BAD_REQUEST', parsed);
 
   const settings = await loadChatSettings(auth.user.id);
-  return qwenResponse(parsed, req, effectiveSystemPrompt(settings.system_prompt));
+  return minicpmResponse(parsed, req, effectiveSystemPrompt(settings.system_prompt));
 }

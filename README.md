@@ -153,10 +153,12 @@ Bucket `reference-images` riêng tư, tối đa 10MB, chỉ PNG/JPEG/WebP. Ngư�
 
 ## Tab Chat (`/chat`)
 Mặc định tab Chat gọi endpoint `/predict` của Hugging Face Space
-`Qwen/Qwen3.5-Omni-Offline-Demo` qua `@gradio/client` (endpoint `/chat_predict`, chỉ văn bản). Không cần khóa API.
+`openbmb/MiniCPM5-15B-A2.5B-Demo` qua `@gradio/client`. Không cần khóa API.
+Tên tham số gửi lên nằm trong `buildMinicpmPayload` (`app/api/chat/route.ts`); nếu Space đổi API, kiểm tra `/gradio_api/info` của Space.
 
 Biến môi trường (chỉ đặt trên server, KHÔNG đặt tiền tố `NEXT_PUBLIC_`):
-- `CHAT_SPACE`: id Space (mặc định `Qwen/Qwen3.5-Omni-Offline-Demo`).
+- `CHAT_SPACE`: id Space (mặc định `openbmb/MiniCPM5-15B-A2.5B-Demo`).
+- `CHAT_ENDPOINT`: tên endpoint (mặc định `/predict`).
 - Chỉ dẫn hệ thống và tham số chat lưu theo từng người dùng trong bảng `chat_settings` (migration `035_chat_settings.sql`).
 - `CHAT_SPACE_HF_TOKEN`: token `hf_...` nếu Space là riêng tư (tùy chọn).
 
