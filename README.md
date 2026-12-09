@@ -151,20 +151,6 @@ Bucket `reference-images` riêng tư, tối đa 10MB, chỉ PNG/JPEG/WebP. Ngư�
 - Không cần đổi gì trên VPS. Chi tiết endpoint, cách tạo khóa và mã lỗi: `docs/API-V1.md`.
 - Test: `tests/api-v1-keys.test.ts`.
 
-## Tab Chat (`/chat`)
-Mặc định tab Chat gọi endpoint `/predict` của Hugging Face Space
-`openbmb/MiniCPM5-15B-A2.5B-Demo` qua `@gradio/client`. Không cần khóa API.
-Tên tham số gửi lên nằm trong `buildMinicpmPayload` (`app/api/chat/route.ts`); nếu Space đổi API, kiểm tra `/gradio_api/info` của Space.
-
-Biến môi trường (chỉ đặt trên server, KHÔNG đặt tiền tố `NEXT_PUBLIC_`):
-- `CHAT_SPACE`: id Space (mặc định `openbmb/MiniCPM5-15B-A2.5B-Demo`).
-- `CHAT_ENDPOINT`: tên endpoint (mặc định `/predict`).
-- Chỉ dẫn hệ thống và tham số chat lưu theo từng người dùng trong bảng `chat_settings` (migration `035_chat_settings.sql`).
-- `CHAT_SPACE_HF_TOKEN`: token `hf_...` nếu Space là riêng tư (tùy chọn).
-
-
-Lưu ý:
-- Space không trả số token, nên tab tự ước tính bằng bộ đếm viết trong dự án (`lib/chat/tokenCounter.ts`): chữ Latin/Việt khoảng 4 ký tự mỗi token, mỗi ký tự CJK là 1 token, mỗi dấu câu là 1 token. Số này là ước tính để theo dõi mức sử dụng, không phải số token chính xác của model. Tab tách riêng phần prompt, phần suy nghĩ và phần trả lời.
-- Tab Chat chỉ dùng được khi đã đăng nhập (API trả 401 và trang chuyển sang màn hình đăng nhập).
-- Space ngủ khi không ai dùng. Lần gọi đầu có thể chậm hoặc lỗi cho đến khi Space khởi động xong.
-- Lượt chat hiện chưa trừ token của người dùng và chưa có giới hạn số lượt. Cần quyết định cách tính phí trước khi mở cho người dùng thật.
+## Đã gỡ bỏ
+- Tab Chat (`/chat`) và trợ lý Artes: đã xóa khỏi code và menu. Bảng `chat_settings` (migration 035) vẫn còn trong DB, chưa xóa.
+- Upsampling prompt: đã xóa khỏi trang tạo video, nhạc và luồng tạo job. Không còn trừ 1 token cho bước này.

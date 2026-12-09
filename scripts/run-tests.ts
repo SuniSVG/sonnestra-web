@@ -25,14 +25,11 @@ import { runPublicVideosTests } from '../tests/public-videos.test.ts';
 import { runPublicVideoRankingTests } from '../tests/public-video-ranking.test.ts';
 import { runPublicVideoDedupeTests } from '../tests/public-video-dedupe.test.ts';
 import { runTranslationPricingTests } from '../tests/translation-pricing.test.ts';
-import { runChatSettingsTests } from '../tests/chat-settings.test.ts';
 import { runLocalsubQwenTests } from '../tests/localsub-qwen.test.ts';
 import { runVideoTranslateJobTests } from '../tests/video-translate-job.test.ts';
 import { runLocalsubTitleTests } from '../tests/localsub-title.test.ts';
 import { runKeyHealthTests } from '../tests/key-health.test.ts';
 import { runTranslateQueueTests } from '../tests/translate-queue.test.ts';
-import { runArtesTests } from '../tests/artes.test.ts';
-import { runArtesPrefsTests } from '../tests/artes-prefs.test.ts';
 
 async function main() {
   console.log('========================================');
@@ -76,9 +73,6 @@ async function main() {
     runPublicVideoRankingTests();
     runPublicVideoDedupeTests();
     runTranslationPricingTests();
-    runChatSettingsTests();
-    await runArtesTests();
-    await runArtesPrefsTests();
 
     console.log('========================================');
     console.log('✅ ALL TEST SUITES PASSED SUCCESSFULLY');

@@ -128,7 +128,6 @@ function MusicContent() {
           pipeline: 'text_to_video',
           service: 'pika',
           referenceImages: [],
-          upsample: false,
         }),
       });
       const data = await res.json().catch(() => null);

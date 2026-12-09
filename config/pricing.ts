@@ -297,14 +297,6 @@ export function minimalAdsProviderLabel(): string {
   return 'vieneu-ffmpeg';
 }
 
-/**
- * Giá một lượt nâng cấp prompt bằng Qwen3.5-Omni (job kind 'prompt'). GIÁ TẠM, chưa được chủ sở hữu duyệt.
- */
-export const PROMPT_CREDIT_COST = 1;
-export function promptCreditCost(): number {
-  return PROMPT_CREDIT_COST;
-}
-
 /** Nhãn cho job kịch bản (Qwen3.5-Omni). */
 export function scriptProviderLabel(): string {
   return 'qwen3.5-omni';

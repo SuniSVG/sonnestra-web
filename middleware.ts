@@ -21,7 +21,6 @@ const PROTECTED_PREFIXES = [
   '/dashboard',
   '/jobs',
   '/image',
-  '/chat',
 ];
 
 /**
@@ -150,6 +149,5 @@ export const config = {
     '/settings/:path*',
     '/dashboard/:path*',
     '/jobs/:path*',
-    '/chat/:path*',
   ],
 };

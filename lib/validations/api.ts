@@ -126,8 +126,6 @@ export const createJobSchema = z.object({
   imageSize: z.enum(['hd']).optional(),
   /** Model dựng khung đầu cho video có ảnh tham chiếu. Bỏ trống = MiniMax (mặc định của VPS). */
   keyframeService: z.enum(['flux', 'minimax']).optional(),
-  /** Nâng cấp prompt bằng Qwen3.5-Omni (mặc định bật, 1 token). false = gửi prompt gốc. */
-  upsample: z.boolean().optional(),
   scriptOptions: z
     .object({
       parts: z.number().int().min(1).max(8).default(3),

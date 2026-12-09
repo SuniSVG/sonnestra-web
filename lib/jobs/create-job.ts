@@ -13,7 +13,6 @@ import {
   videoCreditCost,
   minimalAdsCreditCost,
   minimalAdsProviderLabel,
-  promptCreditCost,
   musicCreditCost,
   musicProviderLabel,
   videoTranslateCreditCost,
@@ -59,7 +58,7 @@ export async function createJobForUser(userId: string, body: unknown, ctx: Creat
     return fail(400, 'INVALID_INPUT', issue);
   }
 
-  const { kind, prompt, duration, aspectRatio, resolution, style, pipeline, referenceImages, service, voiceover, imageService, imageSize, keyframeService, upsample, scriptOptions, lookbook, actionMode, minimalAds, music, translate } = parseResult.data;
+  const { kind, prompt, duration, aspectRatio, resolution, style, pipeline, referenceImages, service, voiceover, imageService, imageSize, keyframeService, scriptOptions, lookbook, actionMode, minimalAds, music, translate } = parseResult.data;
 
   // Mô tả video phải có ít nhất 10 ký tự, trừ job dịch phụ đề video (không dùng mô tả).
   if (kind !== 'video_translate' && prompt.length < 10) {
@@ -155,10 +154,7 @@ export async function createJobForUser(userId: string, body: unknown, ctx: Creat
         : kind === 'image'
           ? imageCreditCostFor(imageService)
           : videoCreditCost(service, duration, resolution);
-  // Nâng cấp prompt bằng Qwen3.5-Omni: mặc định bật, thêm 1 token cho video và ảnh. Tắt thì không tốn.
-  // Chỉ bật khi client gửi upsample: true tường minh (trang tạo video mặc định bật). Không gửi = không trừ.
-  const upsampleOn = !lookbook && (kind === 'video' || kind === 'image') && upsample === true;
-  const creditCost = baseCreditCost + (upsampleOn ? promptCreditCost() : 0);
+  const creditCost = baseCreditCost;
 
   try {
     // 3. Kiểm tra số dư credit trước khi thực hiện
@@ -186,7 +182,7 @@ export async function createJobForUser(userId: string, body: unknown, ctx: Creat
             : kind === 'music'
               ? { duration: '5s', aspectRatio: '16:9', resolution: '720p', style, pipeline: 'text_to_video', referenceImages: [], music }
             : kind === 'image'
-              ? { duration: '5s', aspectRatio, resolution: '720p', style, pipeline: 'text_to_video', referenceImages, imageService, upsample: upsampleOn, ...(imageSize ? { imageSize } : {}) }
+              ? { duration: '5s', aspectRatio, resolution: '720p', style, pipeline: 'text_to_video', referenceImages, imageService, ...(imageSize ? { imageSize } : {}) }
               : {
                   duration,
                   aspectRatio,
@@ -197,7 +193,6 @@ export async function createJobForUser(userId: string, body: unknown, ctx: Creat
                   service,
                   // Model khung đầu khi có ảnh tham chiếu (worker mặc định MiniMax nếu không có)
                   ...(keyframeService && referenceImages.length > 0 ? { keyframeService } : {}),
-                  upsample: upsampleOn,
                   ...(voiceover ? { voiceover } : {}),
                   // Chế độ hành động: worker sẽ tạo thêm bản x1.25. Không tính thêm credit.
                   ...(actionMode ? { actionMode: true } : {}),

@@ -62,7 +62,6 @@ export interface JobOptions {
   /** Model dựng khung đầu cho video có ảnh tham chiếu. */
   keyframeService?: 'flux' | 'minimax';
   /** Nâng cấp prompt bằng Qwen3.5-Omni (1 token). Chỉ true khi đã trừ token. */
-  upsample?: boolean;
   /** Tuỳ chọn tạo nhạc (MiniMax-Music3). */
   music?: {
     mode: 'simple' | 'studio';

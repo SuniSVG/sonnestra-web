@@ -6,7 +6,7 @@ import Link from '@/components/i18n/LocalizedLink';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import AuthGate from '@/components/AuthGate';
-import { hasFixedResolution, imageCreditCostFor, promptCreditCost, videoCreditCost, VIDEO_DURATIONS, videoChunksOf, type VideoDuration, type VideoService } from '@/config/pricing';
+import { hasFixedResolution, imageCreditCostFor, videoCreditCost, VIDEO_DURATIONS, videoChunksOf, type VideoDuration, type VideoService } from '@/config/pricing';
 import { SONNESTRA_PRESETS, SonnestraPreset, PipelineMode } from '@/config/presets';
 import type { VideoJob } from '@/lib/types';
 import { createSupabaseStorageClient } from '@/lib/supabase/browser';
@@ -60,8 +60,6 @@ function CreateVideoContent() {
   const [imageService, setImageService] = useState<'flux' | 'qwen' | 'minimax'>('flux');
   // Model dựng khung đầu cho video có ảnh tham chiếu (FLUX hoặc MiniMax)
   const [keyframeService, setKeyframeService] = useState<'flux' | 'minimax'>('minimax');
-  // Nâng cấp prompt bằng Qwen3.5-Omni: mặc định bật, tốn 1 token. Tắt thì gửi prompt gốc.
-  const [upsample, setUpsample] = useState(true);
   const isImage = kind === 'image';
   const [voiceGender, setVoiceGender] = useState<'' | 'nu' | 'nam'>('');
   // Chế độ hành động: xuất thêm bản video tăng tốc x1.25 (chỉ với video)
@@ -76,7 +74,7 @@ function CreateVideoContent() {
 
   // Giá tính theo dịch vụ đang chọn (Pika được tính như 720p vì luôn xuất 768p)
   const baseCreditCost = isImage ? imageCreditCostFor(imageService) : videoCreditCost(service, duration, resolution);
-  const creditCost = baseCreditCost + (upsample ? promptCreditCost() : 0);
+  const creditCost = baseCreditCost;
   const imageTag = v('(ảnh)', '(image)');
   const serviceName = isImage
     ? (imageService === 'qwen' ? `Qwen-Image 2.1 ${imageTag}` : imageService === 'minimax' ? `MiniMax H3 Image ${imageTag}` : `FLUX 3 Klein ${imageTag}`)
@@ -313,7 +311,6 @@ function CreateVideoContent() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           prompt: prompt.trim(),
-          upsample,
           duration,
           aspectRatio,
           resolution,
@@ -633,28 +630,6 @@ function CreateVideoContent() {
               />
             </div>
             )}
-
-            {/* Nâng cấp prompt bằng Qwen3.5-Omni (tùy chọn, 1 token) */}
-            <label className="flex items-start justify-between gap-4 rounded-xl border border-[#26324D] bg-[#0B1220] p-3.5 cursor-pointer">
-              <span className="space-y-1">
-                <span className="block text-xs font-bold text-[#F8FAFC]">
-                  {v('Nâng cấp prompt bằng Qwen3.5-Omni', 'Upgrade prompt with Qwen3.5-Omni')} <span className="text-[#FF9F1C]">({promptCreditCost()} token)</span>
-                </span>
-                <span className="block text-[11px] text-[#64748B] leading-relaxed">
-                  {upsample
-                    ? v('Qwen3.5-Omni viết lại mô tả chi tiết hơn trước khi tạo. Nếu dịch vụ này không khả dụng (đang khởi động hoặc quá tải), hệ thống dùng prompt gốc và hoàn 1 token.',
-                        'Qwen3.5-Omni rewrites the description in more detail before generating. If the service is unavailable (starting up or overloaded), the original prompt is used and 1 token is refunded.')
-                    : v('Đang tắt: prompt gốc được gửi trực tiếp cho model, không tốn token.',
-                        'Off: the original prompt is sent directly to the model, no token used.')}
-                </span>
-              </span>
-              <input
-                type="checkbox"
-                checked={upsample}
-                onChange={(e) => setUpsample(e.target.checked)}
-                className="mt-0.5 h-4 w-4 accent-[#FF9F1C] shrink-0"
-              />
-            </label>
 
             {/* Reference Images Upload (Required if Image-to-Video) */}
             {(!isImage || imageService !== 'qwen') && (

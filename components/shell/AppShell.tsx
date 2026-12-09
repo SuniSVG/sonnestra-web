@@ -7,14 +7,11 @@ import { stripLocalePrefix } from '@/components/i18n/LocalizedLink';
 import {
   Home, Video, Image as ImageIcon, Mic, FileText, Gift, LayoutGrid, Megaphone, Clapperboard, Tag, Sparkles,
   User, Settings, PlayCircle, Menu, X, ChevronsLeft, ChevronsRight, ChevronDown, type LucideIcon, Languages, Music,
-  MessageSquare,
 } from 'lucide-react';
 import { BRAND } from '@/config/brand';
 import { useSession } from '@/hooks/use-session';
 import AuthMenu from '@/components/AuthMenu';
 import ChodevBadge from '@/components/ChodevBadge';
-import ArtesWidget from '@/components/artes/ArtesWidget';
-import { ARTES_PREF_EVENT, readArtesPref } from '@/lib/artes/prefs';
 import TokenMeter from '@/components/tokens/TokenMeter';
 import { InShellContext } from '@/components/shell/InShell';
 import { LocaleSwitch, useT } from '@/components/i18n/LocaleProvider';
@@ -75,11 +72,6 @@ const GROUPS: NavGroup[] = [
       { href: '/profile', labelKey: 'nav.profile', icon: User },
       { href: '/settings', labelKey: 'nav.settings', icon: Settings },
     ],
-  },
-  {
-    /* Tab Chat nằm ở cuối menu, không có nhãn nhóm */
-    defaultOpen: true,
-    items: [{ href: '/chat', labelKey: 'nav.chat', icon: MessageSquare }],
   },
 ];
 
@@ -257,19 +249,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const { user, loading } = useSession();
   const t = useT();
   const [drawerOpen, setDrawerOpen] = useState(false);
-  // Artes tắt mặc định. Đọc tùy chọn đã lưu sau khi mount (tránh lệch khi render phía server).
-  const [artesOn, setArtesOn] = useState(false);
-  useEffect(() => {
-    setArtesOn(readArtesPref());
-    const onChange = (e: Event) => setArtesOn((e as CustomEvent<boolean>).detail === true);
-    const onStorage = () => setArtesOn(readArtesPref());
-    window.addEventListener(ARTES_PREF_EVENT, onChange);
-    window.addEventListener('storage', onStorage);
-    return () => {
-      window.removeEventListener(ARTES_PREF_EVENT, onChange);
-      window.removeEventListener('storage', onStorage);
-    };
-  }, []);
   const [tokens, setTokens] = useState<TokenBreakdown | null>(null);
   const [nav, setNav] = useNavState();
 
@@ -402,7 +381,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           <main className="min-w-0">{children}</main>
         </div>
       </div>
-      {user && artesOn && <ArtesWidget />}
     </InShellContext.Provider>
   );
 }
