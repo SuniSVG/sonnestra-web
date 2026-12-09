@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { Client } from '@gradio/client';
 import { requireServerUser } from '@/lib/supabase/server';
+import { estimateTokens } from '@/lib/chat/tokenCounter';
+import { loadChatSettings } from '@/lib/chat/settings-db';
+import { effectiveSystemPrompt } from '@/lib/chat/settings-core';
 
 /**
  * Chat với mô hình MiniCPM qua API tương thích OpenAI của ModelBest.
@@ -16,7 +19,6 @@ import { requireServerUser } from '@/lib/supabase/server';
 const BACKEND = (process.env.CHAT_BACKEND || 'space').toLowerCase() === 'modelbest' ? 'modelbest' : 'space';
 const SPACE_URL = (process.env.CHAT_SPACE_URL || 'https://openbmb-minicpm5-15b-a2-5b-demo.hf.space').replace(/\/+$/, '');
 const SPACE_TOKEN = process.env.CHAT_SPACE_HF_TOKEN || '';
-const SPACE_MODEL_NAME = process.env.CHAT_SPACE_MODEL_NAME || 'MiniCPM5-15B-A2.5B';
 
 const BASE_URL = (process.env.MODELBEST_BASE_URL || 'https://api.modelbest.cn/v1').replace(/\/+$/, '');
 const API_KEY = process.env.MODELBEST_API_KEY || '';
@@ -50,14 +52,9 @@ function errorResponse(status: number, code: string, message: string) {
 export async function GET(req: NextRequest) {
   const auth = await requireServerUser(req);
   if ('response' in auth) return auth.response;
-  if (BACKEND === 'space') {
-    return NextResponse.json(
-      { backend: 'space', models: [SPACE_MODEL_NAME], default_model: SPACE_MODEL_NAME, configured: true },
-      { headers: { 'Cache-Control': 'no-store' } }
-    );
-  }
+  // Không trả về tên model hay nhà cung cấp: giao diện không được phép hiển thị chúng.
   return NextResponse.json(
-    { backend: 'modelbest', models: MODELS, default_model: DEFAULT_MODEL, configured: Boolean(API_KEY) },
+    { ready: BACKEND === 'space' || Boolean(API_KEY) },
     { headers: { 'Cache-Control': 'no-store' } }
   );
 }
@@ -102,8 +99,8 @@ function parseBody(raw: unknown): ChatBody | string {
   };
 }
 
-function buildMessages(body: ChatBody) {
-  const msgs: { role: string; content: string }[] = [{ role: 'system', content: 'You are a helpful assistant.' }];
+function buildMessages(body: ChatBody, system: string) {
+  const msgs: { role: string; content: string }[] = [{ role: 'system', content: system }];
   for (const [user, assistant] of body.history) {
     if (user) msgs.push({ role: 'user', content: user });
     if (assistant) msgs.push({ role: 'assistant', content: assistant });
@@ -125,7 +122,7 @@ function splitCumulative(text: string): { reasoning: string; content: string } {
   return { reasoning: rest.slice(0, close), content: rest.slice(close + '</think>'.length) };
 }
 
-function spaceResponse(body: ChatBody, req: NextRequest): Response {
+function spaceResponse(body: ChatBody, req: NextRequest, system: string): Response {
   const started = Date.now();
   const encoder = new TextEncoder();
 
@@ -136,13 +133,18 @@ function spaceResponse(body: ChatBody, req: NextRequest): Response {
       let firstTokenAt: number | null = null;
       let prevReasoning = '';
       let prevContent = '';
+      // Prompt gồm system + lịch sử + tin nhắn mới. Đây là ước lượng gần đúng, không tính các token đặc biệt của chat template.
+      const promptText = [system, ...body.history.flatMap(([u, a]) => [u, a]), body.message].join('\n');
+      const promptTokens = estimateTokens(promptText);
       try {
         const client = await Client.connect(SPACE_URL, {
           ...(SPACE_TOKEN ? { token: SPACE_TOKEN as `hf_${string}` } : {}),
         });
+        // Endpoint của Space không có vai trò system: chỉ dẫn được đưa vào như lượt đầu của lịch sử.
+        const history: [string, string][] = [[system, 'Understood.'], ...body.history];
         job = client.submit('/predict', {
           message: body.message,
-          history: body.history,
+          history,
           thinking_mode: body.thinking,
           temperature: body.temperature,
           top_p: body.top_p,
@@ -171,17 +173,23 @@ function spaceResponse(body: ChatBody, req: NextRequest): Response {
           }
         }
 
-        // Space không trả số token, nên chỉ gửi thời gian đo được. Không ước lượng số token.
+        // Space không báo số token, nên tự ước tính bằng bộ đếm trong dự án: phần suy nghĩ và phần trả lời riêng.
         const totalS = (Date.now() - started) / 1000;
+        const reasoningTokens = estimateTokens(prevReasoning);
+        const answerTokens = estimateTokens(prevContent);
+        const outputTokens = reasoningTokens + answerTokens;
+        const totalTokens = promptTokens + outputTokens;
         send({
           usage: {
-            model: body.model,
-            prompt_tokens: null,
-            completion_tokens: null,
-            total_tokens: null,
+            measured: 'estimate',
+            prompt_tokens: promptTokens,
+            completion_tokens: outputTokens,
+            reasoning_tokens: reasoningTokens,
+            answer_tokens: answerTokens,
+            total_tokens: totalTokens,
             ttft_s: firstTokenAt === null ? null : round((firstTokenAt - started) / 1000, 3),
             total_s: round(totalS, 3),
-            tok_per_s: null,
+            tok_per_s: totalS > 0 ? round(outputTokens / totalS, 2) : null,
           },
         });
         controller.enqueue(encoder.encode('data: [DONE]\n\n'));
@@ -217,7 +225,8 @@ export async function POST(req: NextRequest) {
   if (BACKEND === 'space') {
     const spaceBody = await readBody(req);
     if (typeof spaceBody === 'string') return errorResponse(400, 'BAD_REQUEST', spaceBody);
-    return spaceResponse(spaceBody, req);
+    const settings = await loadChatSettings(auth.user.id);
+    return spaceResponse(spaceBody, req, effectiveSystemPrompt(settings.system_prompt));
   }
 
   if (!API_KEY) {
@@ -232,6 +241,8 @@ export async function POST(req: NextRequest) {
   }
   if (typeof parsed === 'string') return errorResponse(400, 'BAD_REQUEST', parsed);
   const body = parsed;
+  const settings = await loadChatSettings(auth.user.id);
+  const system = effectiveSystemPrompt(settings.system_prompt);
 
   const started = Date.now();
   let upstream: Response;
@@ -245,7 +256,7 @@ export async function POST(req: NextRequest) {
       },
       body: JSON.stringify({
         model: body.model,
-        messages: buildMessages(body),
+        messages: buildMessages(body, system),
         stream: true,
         stream_options: { include_usage: true },
         temperature: body.temperature,
@@ -322,7 +333,7 @@ export async function POST(req: NextRequest) {
         if (usage) {
           send({
             usage: {
-              model: body.model,
+              measured: 'api',
               ...usage,
               ttft_s: firstTokenAt === null ? null : round((firstTokenAt - started) / 1000, 3),
               total_s: round(totalS, 3),

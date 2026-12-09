@@ -157,9 +157,9 @@ Mặc định tab Chat gọi endpoint `/predict` của Hugging Face Space
 
 Biến môi trường (chỉ đặt trên server, KHÔNG đặt tiền tố `NEXT_PUBLIC_`):
 - `CHAT_BACKEND`: `space` (mặc định) hoặc `modelbest`.
+- Chỉ dẫn hệ thống và tham số chat lưu theo từng người dùng trong bảng `chat_settings` (migration `035_chat_settings.sql`).
 - `CHAT_SPACE_URL`: địa chỉ Space (mặc định `https://openbmb-minicpm5-15b-a2-5b-demo.hf.space`).
 - `CHAT_SPACE_HF_TOKEN`: token `hf_...` nếu Space là riêng tư (tùy chọn).
-- `CHAT_SPACE_MODEL_NAME`: tên hiển thị của model trong tab (mặc định `MiniCPM5-15B-A2.5B`).
 
 Chế độ `modelbest` (gọi trực tiếp API ModelBest) cần:
 - `MODELBEST_API_KEY`: bắt buộc. Thiếu thì tab báo "chưa cấu hình".
@@ -167,6 +167,7 @@ Chế độ `modelbest` (gọi trực tiếp API ModelBest) cần:
 - `MODELBEST_BASE_URL`, `MODELBEST_MAX_TOKENS`, `MODELBEST_TIMEOUT_MS` (tùy chọn).
 
 Lưu ý:
-- Space không trả số token, nên tab chỉ hiện thời gian (TTFT, tổng thời gian). Chế độ `modelbest` mới có số token.
+- Space không trả số token, nên tab tự ước tính bằng bộ đếm viết trong dự án (`lib/chat/tokenCounter.ts`): chữ Latin/Việt khoảng 4 ký tự mỗi token, mỗi ký tự CJK là 1 token, mỗi dấu câu là 1 token. Số này là ước tính để theo dõi mức sử dụng, không phải số token chính xác của model. Tab tách riêng phần prompt, phần suy nghĩ và phần trả lời.
+- Tab Chat chỉ dùng được khi đã đăng nhập (API trả 401 và trang chuyển sang màn hình đăng nhập).
 - Space ngủ khi không ai dùng. Lần gọi đầu có thể chậm hoặc lỗi cho đến khi Space khởi động xong.
 - Lượt chat hiện chưa trừ token của người dùng và chưa có giới hạn số lượt. Cần quyết định cách tính phí trước khi mở cho người dùng thật.
