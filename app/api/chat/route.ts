@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { Client } from '@gradio/client';
 import { requireServerUser } from '@/lib/supabase/server';
 
 /**
@@ -6,6 +7,16 @@ import { requireServerUser } from '@/lib/supabase/server';
  * Khóa API chỉ nằm trên máy chủ (MODELBEST_API_KEY), không bao giờ gửi về trình duyệt.
  * Route này yêu cầu đăng nhập vì mỗi lượt gọi tốn chi phí của nhà cung cấp.
  */
+
+/**
+ * Nguồn trả lời:
+ *  - space (mặc định): gọi endpoint /predict của Hugging Face Space bằng @gradio/client.
+ *  - modelbest: gọi trực tiếp API ModelBest (cần MODELBEST_API_KEY).
+ */
+const BACKEND = (process.env.CHAT_BACKEND || 'space').toLowerCase() === 'modelbest' ? 'modelbest' : 'space';
+const SPACE_URL = (process.env.CHAT_SPACE_URL || 'https://openbmb-minicpm5-15b-a2-5b-demo.hf.space').replace(/\/+$/, '');
+const SPACE_TOKEN = process.env.CHAT_SPACE_HF_TOKEN || '';
+const SPACE_MODEL_NAME = process.env.CHAT_SPACE_MODEL_NAME || 'MiniCPM5-15B-A2.5B';
 
 const BASE_URL = (process.env.MODELBEST_BASE_URL || 'https://api.modelbest.cn/v1').replace(/\/+$/, '');
 const API_KEY = process.env.MODELBEST_API_KEY || '';
@@ -39,10 +50,26 @@ function errorResponse(status: number, code: string, message: string) {
 export async function GET(req: NextRequest) {
   const auth = await requireServerUser(req);
   if ('response' in auth) return auth.response;
+  if (BACKEND === 'space') {
+    return NextResponse.json(
+      { backend: 'space', models: [SPACE_MODEL_NAME], default_model: SPACE_MODEL_NAME, configured: true },
+      { headers: { 'Cache-Control': 'no-store' } }
+    );
+  }
   return NextResponse.json(
-    { models: MODELS, default_model: DEFAULT_MODEL, configured: Boolean(API_KEY) },
+    { backend: 'modelbest', models: MODELS, default_model: DEFAULT_MODEL, configured: Boolean(API_KEY) },
     { headers: { 'Cache-Control': 'no-store' } }
   );
+}
+
+async function readBody(req: NextRequest): Promise<ChatBody | string> {
+  let raw: unknown;
+  try {
+    raw = await req.json();
+  } catch {
+    return 'Không đọc được nội dung yêu cầu.';
+  }
+  return parseBody(raw);
 }
 
 function parseBody(raw: unknown): ChatBody | string {
@@ -85,9 +112,113 @@ function buildMessages(body: ChatBody) {
   return msgs;
 }
 
+/**
+ * Space trả về chuỗi tích lũy (cả phần <think> lẫn câu trả lời), nên phải tách
+ * phần suy nghĩ và phần trả lời rồi chỉ gửi phần mới cho trình duyệt.
+ */
+function splitCumulative(text: string): { reasoning: string; content: string } {
+  const trimmed = text.trimStart();
+  if (!trimmed.startsWith('<think>')) return { reasoning: '', content: text };
+  const rest = trimmed.slice('<think>'.length);
+  const close = rest.indexOf('</think>');
+  if (close === -1) return { reasoning: rest, content: '' };
+  return { reasoning: rest.slice(0, close), content: rest.slice(close + '</think>'.length) };
+}
+
+function spaceResponse(body: ChatBody, req: NextRequest): Response {
+  const started = Date.now();
+  const encoder = new TextEncoder();
+
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const send = (obj: unknown) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(obj)}\n\n`));
+      let job: ReturnType<Awaited<ReturnType<typeof Client.connect>>['submit']> | null = null;
+      let firstTokenAt: number | null = null;
+      let prevReasoning = '';
+      let prevContent = '';
+      try {
+        const client = await Client.connect(SPACE_URL, {
+          ...(SPACE_TOKEN ? { token: SPACE_TOKEN as `hf_${string}` } : {}),
+        });
+        job = client.submit('/predict', {
+          message: body.message,
+          history: body.history,
+          thinking_mode: body.thinking,
+          temperature: body.temperature,
+          top_p: body.top_p,
+        });
+        const current = job;
+        req.signal.addEventListener('abort', () => {
+          void current.cancel().catch(() => undefined);
+        });
+
+        for await (const event of current) {
+          const msg = event as { type: string; data?: unknown[]; stage?: string; message?: string };
+          if (msg.type === 'status' && msg.stage === 'error') {
+            throw new Error(msg.message || 'Space báo lỗi.');
+          }
+          if (msg.type !== 'data' || !Array.isArray(msg.data) || typeof msg.data[0] !== 'string') continue;
+
+          const { reasoning, content } = splitCumulative(msg.data[0]);
+          if (firstTokenAt === null && (reasoning || content)) firstTokenAt = Date.now();
+          if (reasoning.length > prevReasoning.length) {
+            send({ reasoning: reasoning.slice(prevReasoning.length) });
+            prevReasoning = reasoning;
+          }
+          if (content.length > prevContent.length) {
+            send({ content: content.slice(prevContent.length) });
+            prevContent = content;
+          }
+        }
+
+        // Space không trả số token, nên chỉ gửi thời gian đo được. Không ước lượng số token.
+        const totalS = (Date.now() - started) / 1000;
+        send({
+          usage: {
+            model: body.model,
+            prompt_tokens: null,
+            completion_tokens: null,
+            total_tokens: null,
+            ttft_s: firstTokenAt === null ? null : round((firstTokenAt - started) / 1000, 3),
+            total_s: round(totalS, 3),
+            tok_per_s: null,
+          },
+        });
+        controller.enqueue(encoder.encode('data: [DONE]\n\n'));
+      } catch (err) {
+        if (!req.signal.aborted) {
+          console.error('[api/chat] space failed', err instanceof Error ? err.name : err);
+          send({ error: 'Không lấy được câu trả lời từ Space. Space có thể đang khởi động lại, hãy thử lại sau ít phút.' });
+          controller.enqueue(encoder.encode('data: [DONE]\n\n'));
+        }
+      } finally {
+        try {
+          controller.close();
+        } catch {
+          /* client đã hủy */
+        }
+      }
+    },
+  });
+
+  return new Response(stream, {
+    headers: {
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-cache, no-transform',
+      'X-Accel-Buffering': 'no',
+    },
+  });
+}
+
 export async function POST(req: NextRequest) {
   const auth = await requireServerUser(req);
   if ('response' in auth) return auth.response;
+
+  if (BACKEND === 'space') {
+    const spaceBody = await readBody(req);
+    if (typeof spaceBody === 'string') return errorResponse(400, 'BAD_REQUEST', spaceBody);
+    return spaceResponse(spaceBody, req);
+  }
 
   if (!API_KEY) {
     return errorResponse(503, 'CHAT_NOT_CONFIGURED', 'Chưa cấu hình khóa API cho chatbot trên máy chủ.');

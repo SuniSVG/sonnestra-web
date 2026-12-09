@@ -151,10 +151,22 @@ Bucket `reference-images` riêng tư, tối đa 10MB, chỉ PNG/JPEG/WebP. Ngư�
 - Không cần đổi gì trên VPS. Chi tiết endpoint, cách tạo khóa và mã lỗi: `docs/API-V1.md`.
 - Test: `tests/api-v1-keys.test.ts`.
 
-## Tab Chat (`/chat`): mô hình MiniCPM qua ModelBest
-Biến môi trường (chỉ đặt trên server, KHÔNG đặt tiền tố `NEXT_PUBLIC_`):
-- `MODELBEST_API_KEY`: khóa API của ModelBest. Bắt buộc. Thiếu thì tab báo "chưa cấu hình", không gọi upstream.
-- `MODELBEST_MODELS`: danh sách model ID, cách nhau bằng dấu phẩy. Mặc định `MiniCPM5-15B-A2.5B,MiniCPM-V-4.6-Instruct`. Model đầu tiên là mặc định.
-- `MODELBEST_BASE_URL` (mặc định `https://api.modelbest.cn/v1`), `MODELBEST_MAX_TOKENS` (mặc định 16384), `MODELBEST_TIMEOUT_MS` (mặc định 600000).
+## Tab Chat (`/chat`)
+Mặc định tab Chat gọi endpoint `/predict` của Hugging Face Space
+`openbmb/MiniCPM5-15B-A2.5B-Demo` qua `@gradio/client`. Không cần khóa API để chạy chế độ này.
 
-Lưu ý: lượt chat hiện chưa trừ token của người dùng và chưa có giới hạn số lượt. Mỗi lượt đều tốn chi phí của khóa ModelBest. Cần quyết định cách tính phí trước khi mở cho người dùng thật.
+Biến môi trường (chỉ đặt trên server, KHÔNG đặt tiền tố `NEXT_PUBLIC_`):
+- `CHAT_BACKEND`: `space` (mặc định) hoặc `modelbest`.
+- `CHAT_SPACE_URL`: địa chỉ Space (mặc định `https://openbmb-minicpm5-15b-a2-5b-demo.hf.space`).
+- `CHAT_SPACE_HF_TOKEN`: token `hf_...` nếu Space là riêng tư (tùy chọn).
+- `CHAT_SPACE_MODEL_NAME`: tên hiển thị của model trong tab (mặc định `MiniCPM5-15B-A2.5B`).
+
+Chế độ `modelbest` (gọi trực tiếp API ModelBest) cần:
+- `MODELBEST_API_KEY`: bắt buộc. Thiếu thì tab báo "chưa cấu hình".
+- `MODELBEST_MODELS`: danh sách model, cách nhau bằng dấu phẩy. Mặc định `MiniCPM5-15B-A2.5B,MiniCPM-V-4.6-Instruct`.
+- `MODELBEST_BASE_URL`, `MODELBEST_MAX_TOKENS`, `MODELBEST_TIMEOUT_MS` (tùy chọn).
+
+Lưu ý:
+- Space không trả số token, nên tab chỉ hiện thời gian (TTFT, tổng thời gian). Chế độ `modelbest` mới có số token.
+- Space ngủ khi không ai dùng. Lần gọi đầu có thể chậm hoặc lỗi cho đến khi Space khởi động xong.
+- Lượt chat hiện chưa trừ token của người dùng và chưa có giới hạn số lượt. Cần quyết định cách tính phí trước khi mở cho người dùng thật.

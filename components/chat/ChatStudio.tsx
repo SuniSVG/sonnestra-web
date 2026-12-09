@@ -12,9 +12,10 @@ import { useLocale } from '@/components/i18n/LocaleProvider';
 /** Thống kê token và thời gian do máy chủ trả về sau khi sinh xong. */
 interface Usage {
   model?: string;
-  prompt_tokens: number;
-  completion_tokens: number;
-  total_tokens: number;
+  /** null khi nguồn (Hugging Face Space) không trả số token. */
+  prompt_tokens: number | null;
+  completion_tokens: number | null;
+  total_tokens: number | null;
   ttft_s: number | null;
   total_s: number | null;
   tok_per_s: number | null;
@@ -62,7 +63,7 @@ function finalAnswer(turn: AssistantTurn): string {
 }
 
 function fmt(n: number | undefined | null): string {
-  return typeof n === 'number' ? n.toLocaleString() : '0';
+  return typeof n === 'number' ? n.toLocaleString() : '—';
 }
 
 export default function ChatStudio() {
@@ -216,11 +217,14 @@ export default function ChatStudio() {
           if (msg.usage) {
             const u = msg.usage;
             patchAssistant(assistantId, (t) => ({ ...t, usage: u }));
-            setSession((s) => ({
-              input: s.input + (u.prompt_tokens || 0),
-              output: s.output + (u.completion_tokens || 0),
-              total: s.total + (u.total_tokens || 0),
-            }));
+            // Chỉ cộng vào tổng phiên khi nguồn thực sự báo số token
+            if (typeof u.total_tokens === 'number') {
+              setSession((s) => ({
+                input: s.input + (u.prompt_tokens ?? 0),
+                output: s.output + (u.completion_tokens ?? 0),
+                total: s.total + (u.total_tokens ?? 0),
+              }));
+            }
           }
         }
       }
@@ -502,11 +506,14 @@ function AssistantMessage({ turn, locale }: { turn: AssistantTurn; locale: strin
 
 function UsageLine({ usage, locale }: { usage: Usage; locale: string }) {
   const en = locale === 'en';
-  const parts = [
-    `${en ? 'in' : 'vào'} ${fmt(usage.prompt_tokens)}`,
-    `${en ? 'out' : 'ra'} ${fmt(usage.completion_tokens)}`,
-    `total ${fmt(usage.total_tokens)}`,
-  ];
+  const parts: string[] = [];
+  if (typeof usage.total_tokens === 'number') {
+    parts.push(`${en ? 'in' : 'vào'} ${fmt(usage.prompt_tokens)}`);
+    parts.push(`${en ? 'out' : 'ra'} ${fmt(usage.completion_tokens)}`);
+    parts.push(`total ${fmt(usage.total_tokens)}`);
+  } else {
+    parts.push(en ? 'tokens: not reported by source' : 'token: nguồn không báo');
+  }
   if (usage.tok_per_s != null) parts.push(`${usage.tok_per_s} tok/s`);
   if (usage.ttft_s != null) parts.push(`TTFT ${usage.ttft_s}s`);
   if (usage.total_s != null) parts.push(`${usage.total_s}s`);
