@@ -85,6 +85,8 @@ export interface JobOptions {
   voiceover?: { text: string; voice?: string; gender?: 'nu' | 'nam'; speed?: number };
   /** Tuỳ chọn Minimal Ads (kind minimal_ads). */
   minimalAds?: MinimalAdsOptions;
+  /** Dịch phụ đề video (kind video_translate, chỉ admin). */
+  translate?: { inputKey: string; publish?: boolean; originalName?: string };
   /** Chế độ hành động: có bản video tăng tốc x1.25 (fast_output_key). */
   actionMode?: boolean;
 }

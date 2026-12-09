@@ -12,6 +12,7 @@ import { extractAudioMono16k } from '@/lib/localsub/audio-extractor';
 import { filterAndBuildCues } from '@/lib/localsub/hallucination-filter';
 import { exportToSRT, triggerFileDownload } from '@/lib/localsub/subtitle-format';
 import { getTranslatorProvider } from '@/lib/localsub/translators/registry';
+import { aiWorkerClient } from '@/lib/localsub/worker-client';
 import { renderVideoWithFFmpeg } from '@/lib/localsub/ffmpeg-renderer';
 import type { SubtitleCue } from '@/lib/localsub/types';
 
