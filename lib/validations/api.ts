@@ -86,6 +86,10 @@ export const minimalAdsSchema = z.object({
 export const VIDEO_TRANSLATE_INPUT_RE = /^[A-Za-z0-9_-]+\/[A-Za-z0-9_-][A-Za-z0-9._-]*\.(mp4|mov|mkv|webm)$/i;
 export const translateOptionsSchema = z.object({
   inputKey: z.string().min(5).max(300).regex(VIDEO_TRANSLATE_INPUT_RE, 'Đường dẫn video không hợp lệ'),
+  /** Đăng video đã dịch lên tab công khai khi xong, tự điền tiêu đề và mô tả (chỉ admin). */
+  publish: z.boolean().optional(),
+  /** Tên file gốc, dùng làm tiêu đề dự phòng. */
+  originalName: z.string().max(200).optional(),
 });
 
 export const createJobSchema = z.object({

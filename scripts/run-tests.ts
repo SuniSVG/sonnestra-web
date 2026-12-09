@@ -31,6 +31,7 @@ import { runVideoTranslateJobTests } from '../tests/video-translate-job.test.ts'
 import { runLocalsubTitleTests } from '../tests/localsub-title.test.ts';
 import { runKeyHealthTests } from '../tests/key-health.test.ts';
 import { runTranslateQueueTests } from '../tests/translate-queue.test.ts';
+import { runArtesTests } from '../tests/artes.test.ts';
 
 async function main() {
   console.log('========================================');
@@ -75,6 +76,7 @@ async function main() {
     runPublicVideoDedupeTests();
     runTranslationPricingTests();
     runChatSettingsTests();
+    runArtesTests();
 
     console.log('========================================');
     console.log('✅ ALL TEST SUITES PASSED SUCCESSFULLY');

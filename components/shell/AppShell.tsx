@@ -13,6 +13,7 @@ import { BRAND } from '@/config/brand';
 import { useSession } from '@/hooks/use-session';
 import AuthMenu from '@/components/AuthMenu';
 import ChodevBadge from '@/components/ChodevBadge';
+import ArtesWidget from '@/components/artes/ArtesWidget';
 import TokenMeter from '@/components/tokens/TokenMeter';
 import { InShellContext } from '@/components/shell/InShell';
 import { LocaleSwitch, useT } from '@/components/i18n/LocaleProvider';
@@ -387,6 +388,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           <main className="min-w-0">{children}</main>
         </div>
       </div>
+      {user && <ArtesWidget />}
     </InShellContext.Provider>
   );
 }

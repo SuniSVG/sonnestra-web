@@ -11,6 +11,7 @@ import type {
   JobOptions,
 } from '../types';
 import type { TokenBreakdown, TokenLedgerEntry } from '@/lib/tokens/types';
+import type { TranslateJobRow } from '@/lib/admin/translate-queue';
 
 /**
  * Checks whether live Supabase Postgres credentials have been supplied
@@ -609,6 +610,18 @@ export async function getProviderKeys(): Promise<ProviderKey[]> {
     );
 
   return (data as ProviderKey[]) || [];
+}
+
+/** Hàng chờ dịch video (job video_translate), mới nhất trước. Chỉ dùng trong trang admin. */
+export async function getTranslateJobRows(limit = 40): Promise<TranslateJobRow[]> {
+  const supabase = getSupabaseAdmin();
+  const { data } = await supabase
+    .from('jobs')
+    .select('id, status, error, created_at, finished_at, options, result_text')
+    .eq('kind', 'video_translate')
+    .order('created_at', { ascending: false })
+    .limit(limit);
+  return (data as TranslateJobRow[]) || [];
 }
 
 export async function getAuditLogs(): Promise<AuditLogEntry[]> {
