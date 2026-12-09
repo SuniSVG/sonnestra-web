@@ -1,10 +1,4 @@
 /* Bảng màu Artes: xanh lá, đỏ, trắng. Chỉ dùng trong widget. */
-:root {
-  --artes-green: #16a34a;
-  --artes-green-deep: #14532d;
-  --artes-red: #dc2626;
-  --artes-white: #ffffff;
-}
 
 /* ---------- Nhân vật ---------- */
 .figure {
@@ -119,9 +113,9 @@
   gap: 8px;
   padding: 10px 16px;
   border-radius: 999px;
-  border: 2px solid var(--artes-white);
-  background: var(--artes-green);
-  color: var(--artes-white);
+  border: 2px solid #ffffff;
+  background: #16a34a;
+  color: #ffffff;
   font-weight: 700;
   font-size: 14px;
   box-shadow: 0 8px 24px rgba(20, 83, 45, 0.35);
@@ -132,11 +126,11 @@
   transform: translateY(-1px);
 }
 .callBtn:focus-visible {
-  outline: 3px solid var(--artes-red);
+  outline: 3px solid #dc2626;
   outline-offset: 2px;
 }
 .callBtnOpen {
-  background: var(--artes-red);
+  background: #dc2626;
 }
 
 /* ---------- Khung chat ---------- */
@@ -155,8 +149,8 @@
 .panelInner {
   width: 100%;
   height: 100%;
-  background: var(--artes-white);
-  border: 2px solid var(--artes-green);
+  background: #ffffff;
+  border: 2px solid #16a34a;
   border-radius: 16px;
   overflow: hidden;
   display: flex;
@@ -216,8 +210,8 @@
   align-items: center;
   justify-content: space-between;
   padding: 10px 12px;
-  background: var(--artes-green);
-  color: var(--artes-white);
+  background: #16a34a;
+  color: #ffffff;
 }
 .chatTitle {
   display: inline-flex;
@@ -231,7 +225,7 @@
   width: 9px;
   height: 9px;
   border-radius: 50%;
-  background: var(--artes-white);
+  background: #ffffff;
   box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35);
 }
 .chatHeaderActions {
@@ -240,7 +234,7 @@
 }
 .iconBtn {
   background: rgba(255, 255, 255, 0.14);
-  color: var(--artes-white);
+  color: #ffffff;
   border: 1px solid rgba(255, 255, 255, 0.5);
   border-radius: 8px;
   padding: 4px 10px;
@@ -249,8 +243,8 @@
   cursor: pointer;
 }
 .iconBtn:hover:not(:disabled) {
-  background: var(--artes-red);
-  border-color: var(--artes-red);
+  background: #dc2626;
+  border-color: #dc2626;
 }
 .iconBtn:disabled {
   opacity: 0.45;
@@ -271,7 +265,7 @@
 }
 .greeting {
   font-weight: 700;
-  color: var(--artes-green-deep);
+  color: #14532d;
   margin-bottom: 12px;
 }
 .chips {
@@ -281,9 +275,9 @@
 }
 .chip {
   text-align: left;
-  border: 1.5px solid var(--artes-green);
-  background: var(--artes-white);
-  color: var(--artes-green-deep);
+  border: 1.5px solid #16a34a;
+  background: #ffffff;
+  color: #14532d;
   border-radius: 12px;
   padding: 8px 12px;
   font-size: 13px;
@@ -321,20 +315,20 @@
 }
 .bubbleError {
   background: #fef2f2;
-  border-color: var(--artes-red);
+  border-color: #dc2626;
   color: #7f1d1d;
 }
 .plain {
   white-space: pre-wrap;
 }
 .typing {
-  color: var(--artes-green-deep);
+  color: #14532d;
   font-style: italic;
   font-size: 13px;
 }
 .composer {
   border-top: 1px solid #bbf7d0;
-  background: var(--artes-white);
+  background: #ffffff;
   padding: 8px 10px;
   display: flex;
   flex-direction: column;
@@ -350,10 +344,10 @@
   font-size: 14px;
   font-family: inherit;
   outline: none;
-  background: var(--artes-white);
+  background: #ffffff;
 }
 .textarea:focus {
-  border-color: var(--artes-green);
+  border-color: #16a34a;
   box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.2);
 }
 .composerFoot {
@@ -366,8 +360,8 @@
   color: #64748b;
 }
 .sendBtn {
-  background: var(--artes-red);
-  color: var(--artes-white);
+  background: #dc2626;
+  color: #ffffff;
   border: none;
   border-radius: 10px;
   padding: 6px 16px;
