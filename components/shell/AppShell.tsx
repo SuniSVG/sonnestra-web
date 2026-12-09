@@ -7,6 +7,7 @@ import { stripLocalePrefix } from '@/components/i18n/LocalizedLink';
 import {
   Home, Video, Image as ImageIcon, Mic, FileText, Gift, LayoutGrid, Megaphone, Clapperboard, Tag, Sparkles,
   User, Settings, LifeBuoy, PlayCircle, Menu, X, ChevronsLeft, ChevronsRight, ChevronDown, type LucideIcon, Languages, Music,
+  MessageSquare,
 } from 'lucide-react';
 import { BRAND } from '@/config/brand';
 import { useSession } from '@/hooks/use-session';
@@ -73,6 +74,11 @@ const GROUPS: NavGroup[] = [
       { href: '/settings', labelKey: 'nav.settings', icon: Settings },
       { href: '/contact', labelKey: 'nav.support', icon: LifeBuoy },
     ],
+  },
+  {
+    /* Tab Chat nằm ở cuối menu, không có nhãn nhóm */
+    defaultOpen: true,
+    items: [{ href: '/chat', labelKey: 'nav.chat', icon: MessageSquare }],
   },
 ];
 

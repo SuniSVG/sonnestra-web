@@ -741,3 +741,28 @@ h1, h2, h3, h4, h5, h6 {
     background: rgba(5, 10, 26, 0.74);
   }
 }
+
+
+/* ---- Tab Chat: nội dung markdown trong câu trả lời ---- */
+.chat-md > :first-child { margin-top: 0; }
+.chat-md > :last-child { margin-bottom: 0; }
+.chat-md p { margin: 0.6em 0; }
+.chat-md ul, .chat-md ol { margin: 0.6em 0; padding-left: 1.4em; }
+.chat-md ul { list-style: disc; }
+.chat-md ol { list-style: decimal; }
+.chat-md li { margin: 0.2em 0; }
+.chat-md h1, .chat-md h2, .chat-md h3, .chat-md h4 { font-weight: 700; margin: 0.9em 0 0.4em; color: #F8FAFC; }
+.chat-md h1 { font-size: 1.25rem; }
+.chat-md h2 { font-size: 1.1rem; }
+.chat-md h3, .chat-md h4 { font-size: 1rem; }
+.chat-md a { color: #34D399; text-decoration: underline; }
+.chat-md strong { color: #F8FAFC; font-weight: 600; }
+.chat-md code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.88em; color: #6EE7B7; background: #0B1220; border: 1px solid #1E293B; border-radius: 4px; padding: 0.05em 0.35em; }
+.chat-md pre { background: #0B1220; border: 1px solid #1E293B; border-radius: 10px; padding: 12px 14px; overflow-x: auto; margin: 0.8em 0; }
+.chat-md pre code { background: none; border: 0; padding: 0; color: #E2E8F0; font-size: 0.85em; }
+.chat-md blockquote { border-left: 3px solid #34D399; padding-left: 0.9em; color: #94A3B8; margin: 0.8em 0; }
+.chat-md table { border-collapse: collapse; margin: 0.8em 0; display: block; overflow-x: auto; max-width: 100%; }
+.chat-md th, .chat-md td { border: 1px solid #26324D; padding: 6px 10px; text-align: left; }
+.chat-md th { background: #121B2E; }
+.chat-md hr { border: 0; border-top: 1px solid #1E293B; margin: 1em 0; }
+.chat-md .katex-display { overflow-x: auto; overflow-y: hidden; }

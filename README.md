@@ -150,3 +150,11 @@ Bucket `reference-images` riêng tư, tối đa 10MB, chỉ PNG/JPEG/WebP. Ngư�
 - Cần chạy migration `supabase/migrations/024_api_keys.sql` trước khi deploy.
 - Không cần đổi gì trên VPS. Chi tiết endpoint, cách tạo khóa và mã lỗi: `docs/API-V1.md`.
 - Test: `tests/api-v1-keys.test.ts`.
+
+## Tab Chat (`/chat`): mô hình MiniCPM qua ModelBest
+Biến môi trường (chỉ đặt trên server, KHÔNG đặt tiền tố `NEXT_PUBLIC_`):
+- `MODELBEST_API_KEY`: khóa API của ModelBest. Bắt buộc. Thiếu thì tab báo "chưa cấu hình", không gọi upstream.
+- `MODELBEST_MODELS`: danh sách model ID, cách nhau bằng dấu phẩy. Mặc định `MiniCPM5-15B-A2.5B,MiniCPM-V-4.6-Instruct`. Model đầu tiên là mặc định.
+- `MODELBEST_BASE_URL` (mặc định `https://api.modelbest.cn/v1`), `MODELBEST_MAX_TOKENS` (mặc định 16384), `MODELBEST_TIMEOUT_MS` (mặc định 600000).
+
+Lưu ý: lượt chat hiện chưa trừ token của người dùng và chưa có giới hạn số lượt. Mỗi lượt đều tốn chi phí của khóa ModelBest. Cần quyết định cách tính phí trước khi mở cho người dùng thật.
