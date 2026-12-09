@@ -44,3 +44,13 @@
 - Lỗi: trang /admin vẫn mở được với tài khoản không có quyền admin (chỉ API bị chặn).
 - `app/admin/layout.tsx` (server component) kiểm tra quyền bằng `isPageAdmin()` trong `lib/supabase/server.ts`. Không phải admin, hoặc chưa đăng nhập, thì gọi `notFound()` và trả 404.
 - Quyền đọc từ bảng `profiles` (hoặc email admin trong cấu hình), cùng nguồn với `requireServerAdmin`.
+
+## Tab "Dịch & tự đăng" (web v105, VPS v78)
+- Admin tải video gốc lên VPS qua vé mới `/admin/source/<uuid>.mp4` (thư mục `VIDEO_STORAGE_DIR/source`, không công khai), rồi tạo job `video_translate` với `translate.publish = true` và `originalName`.
+- Hàng chờ hiển thị trạng thái job, tên file gốc, tiêu đề đã dịch, trạng thái đăng công khai và lỗi. Trang tự làm mới mỗi 15 giây khi đang mở tab.
+- Khi job dịch xong, VPS tự sao chép mp4 sang thư mục công khai, ghi một dòng `public_videos` với tiêu đề (từ bản dịch, dự phòng là tên file gốc) và mô tả (câu mở đầu cố định cộng đoạn lời thoại đã dịch). Không cần nhập gì thêm.
+- Lỗi đăng không làm hỏng bản dịch: `result_text` ghi `publishError` và job vẫn ở trạng thái `done`.
+- Trên VPS: `ingest/server.ts` dùng chung một bộ xử lý upload theo khóa cho `/admin/public/` và `/admin/source/`. Vé có miền riêng nên vé của đường này không dùng được cho đường kia.
+- Kiểm thử: VPS `tests/translate-publish.test.ts` (9 ca). Web `tests/translate-queue.test.ts` (đăng ký trong `scripts/run-tests.ts`).
+- Lưu ý: job do admin tạo vẫn trừ 1 credit như thường. Cần đảm bảo tài khoản admin còn credit.
+- Lưu ý: nginx phải cho phép body tới 2 GB cho `/ingest/admin/source/`, giống đường `/admin/public/`.

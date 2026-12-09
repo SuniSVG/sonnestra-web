@@ -7,6 +7,8 @@ import { useLocale } from '@/components/i18n/LocaleProvider';
 import UnmatchedPaymentsPanel from '@/components/admin/UnmatchedPaymentsPanel';
 import FilmUploadPanel from '@/components/admin/FilmUploadPanel';
 import PublicVideoUploadPanel from '@/components/admin/PublicVideoUploadPanel';
+import TranslatePublishPanel from '@/components/admin/TranslatePublishPanel';
+import type { TranslateJobView, TranslateSummary } from '@/lib/admin/translate-queue';
 import { formatVnd } from '@/config/pricing';
 import type { Order, AuditLogEntry, VideoJob } from '@/lib/types';
 import {
@@ -83,7 +85,9 @@ export default function AdminPage() {
   const en = useLocale() === 'en';
   const v = (vi: string, e: string) => (en ? e : vi);
   const loc = en ? 'en-US' : 'vi-VN';
-  const [activeTab, setActiveTab] = useState<'orders' | 'payments' | 'credits' | 'keys' | 'audit' | 'films' | 'public'>('orders');
+  const [activeTab, setActiveTab] = useState<'orders' | 'payments' | 'credits' | 'keys' | 'audit' | 'films' | 'public' | 'translate'>('orders');
+  const [translateJobs, setTranslateJobs] = useState<TranslateJobView[]>([]);
+  const [translateSummary, setTranslateSummary] = useState<TranslateSummary | null>(null);
 
   const [orders, setOrders] = useState<Order[]>([]);
   const [keys, setKeys] = useState<MaskedProviderKey[]>([]);
@@ -115,6 +119,8 @@ export default function AdminPage() {
         if (Array.isArray(data.orders)) setOrders(data.orders);
         if (Array.isArray(data.keys)) setKeys(data.keys);
         if (Array.isArray(data.health)) setKeyHealth(data.health);
+        if (Array.isArray(data.translateJobs)) setTranslateJobs(data.translateJobs);
+        if (data.translateSummary) setTranslateSummary(data.translateSummary);
         if (Array.isArray(data.auditLogs)) setAuditLogs(data.auditLogs);
       }
     } catch (err) {
@@ -127,6 +133,15 @@ export default function AdminPage() {
   useEffect(() => {
     fetchAdminData();
   }, []);
+
+  // Hàng chờ dịch tự cập nhật khi đang mở tab này
+  useEffect(() => {
+    if (activeTab !== 'translate') return;
+    const timer = setInterval(() => {
+      fetchAdminData();
+    }, 15000);
+    return () => clearInterval(timer);
+  }, [activeTab]);
 
   const handleManualConfirm = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -298,6 +313,17 @@ export default function AdminPage() {
           >
             {v('Đăng video công khai', 'Publish public video')}
           </button>
+
+          <button
+            onClick={() => setActiveTab('translate')}
+            className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
+              activeTab === 'translate'
+                ? 'bg-[#FF9F1C] text-[#0B1220] shadow-md'
+                : 'text-[#94A3B8] hover:text-[#F8FAFC] bg-[#121B2E]'
+            }`}
+          >
+            {v('Dịch & tự đăng', 'Translate & auto-publish')}
+          </button>
         </div>
 
         {/* TAB: GIAO DỊCH CHƯA KHỚP */}
@@ -308,6 +334,11 @@ export default function AdminPage() {
 
         {/* TAB: VIDEO CÔNG KHAI (không gắn job) */}
         {activeTab === 'public' && <PublicVideoUploadPanel />}
+
+        {/* TAB: DỊCH VIDEO RỒI TỰ ĐĂNG CÔNG KHAI */}
+        {activeTab === 'translate' && (
+          <TranslatePublishPanel jobs={translateJobs} summary={translateSummary} onRefresh={fetchAdminData} />
+        )}
 
         {/* TAB 1: ORDERS MANAGEMENT */}
         {activeTab === 'orders' && (

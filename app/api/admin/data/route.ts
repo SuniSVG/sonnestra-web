@@ -3,9 +3,11 @@ import {
   getAllOrders,
   getProviderKeys,
   getAuditLogs,
+  getTranslateJobRows,
 } from '@/lib/db';
 import { requireServerAdmin } from '@/lib/supabase/server';
 import { buildKeyHealth, type KeyHealthRow } from '@/lib/admin/key-health';
+import { shapeTranslateJob, summarizeTranslateJobs } from '@/lib/admin/translate-queue';
 
 export async function GET(req: NextRequest) {
   try {
@@ -18,6 +20,8 @@ export async function GET(req: NextRequest) {
     const orders = await getAllOrders();
     const rawKeys = await getProviderKeys();
     const auditLogs = await getAuditLogs();
+    const translateRows = await getTranslateJobRows();
+    const translateJobs = translateRows.map(shapeTranslateJob);
 
     // Che mờ toàn bộ khóa bí mật: chỉ hiển thị 4 ký tự đầu và 4 ký tự cuối.
     // Không bao giờ trả về key_encrypted; chỉ dùng để tạo chuỗi che mờ.
@@ -63,6 +67,8 @@ export async function GET(req: NextRequest) {
       orders,
       keys: maskedKeys,
       health: health.providers,
+      translateJobs,
+      translateSummary: summarizeTranslateJobs(translateJobs),
       auditLogs,
     });
   } catch (error: unknown) {

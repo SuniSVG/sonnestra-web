@@ -68,3 +68,22 @@ export function signPublicUploadTicket(secret: string, payload: PublicUploadTick
   const body = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
   return `${body}.${hmacHex(secret, `${PUBLIC_TICKET_DOMAIN}.${body}`)}`;
 }
+
+/* ---------- Video nguồn để dịch (không công khai, nằm trong thư mục source của VPS) ---------- */
+
+const SOURCE_TICKET_DOMAIN = 'source-upload.v1';
+
+export interface SourceUploadTicketPayload {
+  v: 1;
+  kind: 'source';
+  key: string;
+  sha256: string;
+  size: number;
+  iat: number;
+  exp: number;
+}
+
+export function signSourceUploadTicket(secret: string, payload: SourceUploadTicketPayload): string {
+  const body = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+  return `${body}.${hmacHex(secret, `${SOURCE_TICKET_DOMAIN}.${body}`)}`;
+}
