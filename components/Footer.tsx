@@ -77,9 +77,6 @@ export default function Footer() {
               <li>
                 <Link href="/policies" className={linkClass}>{t('footer.linkPolicies')}</Link>
               </li>
-              <li>
-                <Link href="/contact" className={linkClass}>{t('footer.linkContact')}</Link>
-              </li>
             </ul>
           </div>
 

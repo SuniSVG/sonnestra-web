@@ -278,6 +278,16 @@ export function scriptCreditCost(): number {
  * GIÁ TẠM, chưa được chủ sở hữu duyệt.
  */
 export const MINIMAL_ADS_CREDIT_COST = 2;
+
+/** Dịch phụ đề video (admin, VPS). GIÁ TẠM, chưa được chủ sở hữu duyệt. */
+export const VIDEO_TRANSLATE_CREDIT_COST = 1;
+export function videoTranslateCreditCost(): number {
+  return VIDEO_TRANSLATE_CREDIT_COST;
+}
+/** Nhãn cho job dịch phụ đề video. */
+export function videoTranslateProviderLabel(): string {
+  return 'qwen3-asr+qwen3.5-omni';
+}
 export function minimalAdsCreditCost(): number {
   return MINIMAL_ADS_CREDIT_COST;
 }
@@ -288,16 +298,16 @@ export function minimalAdsProviderLabel(): string {
 }
 
 /**
- * Giá một lượt nâng cấp prompt bằng Gemini (job kind 'prompt'). GIÁ TẠM, chưa được chủ sở hữu duyệt.
+ * Giá một lượt nâng cấp prompt bằng Qwen3.5-Omni (job kind 'prompt'). GIÁ TẠM, chưa được chủ sở hữu duyệt.
  */
 export const PROMPT_CREDIT_COST = 1;
 export function promptCreditCost(): number {
   return PROMPT_CREDIT_COST;
 }
 
-/** Nhãn cho job kịch bản. */
+/** Nhãn cho job kịch bản (Qwen3.5-Omni). */
 export function scriptProviderLabel(): string {
-  return 'gemini-flash-lite';
+  return 'qwen3.5-omni';
 }
 
 /** Nhãn cụm GPU cho job ảnh. */

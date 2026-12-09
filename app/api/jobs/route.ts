@@ -30,7 +30,7 @@ export async function POST(req: NextRequest) {
 
     // 3. Toàn bộ kiểm tra đầu vào, tính giá, trừ credit và tạo job nằm trong luồng dùng chung
     const body = await req.json();
-    const outcome = await createJobForUser(user.id, body);
+    const outcome = await createJobForUser(user.id, body, { isAdmin: user.role === 'admin' });
 
     if (!outcome.ok) {
       return NextResponse.json(

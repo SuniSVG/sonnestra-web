@@ -7,6 +7,7 @@ import {
 import { chromeBuiltinTranslator } from './chrome-translator';
 import { myMemoryTranslator } from './mymemory-translator';
 import { libreTranslateProvider } from './libretranslate-translator';
+import { qwenOmniTranslator } from './qwen-omni-translator';
 
 export const noOpTranslator: SubtitleTranslatorProvider = {
   id: 'none',
@@ -25,6 +26,7 @@ export const noOpTranslator: SubtitleTranslatorProvider = {
 };
 
 export const TRANSLATOR_PROVIDERS: SubtitleTranslatorProvider[] = [
+  qwenOmniTranslator,
   transformersOpusTranslator,
   transformersNllbTranslator,
   chromeBuiltinTranslator,
@@ -37,6 +39,6 @@ export function getTranslatorProvider(
   id: TranslatorProviderId
 ): SubtitleTranslatorProvider {
   return (
-    TRANSLATOR_PROVIDERS.find((p) => p.id === id) ?? transformersOpusTranslator
+    TRANSLATOR_PROVIDERS.find((p) => p.id === id) ?? qwenOmniTranslator
   );
 }

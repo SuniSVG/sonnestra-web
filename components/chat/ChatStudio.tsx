@@ -19,7 +19,6 @@ import {
   Sparkles,
   Square,
   Trash2,
-  Zap,
 } from 'lucide-react';
 import { useLocale } from '@/components/i18n/LocaleProvider';
 import { estimateTokens } from '@/lib/chat/tokenCounter';
@@ -436,28 +435,6 @@ export default function ChatStudio() {
               <span className={`h-1.5 w-1.5 rounded-full ${sending ? 'animate-pulse bg-[#FBBF24]' : 'bg-[#34D399]'}`} />
               {sending ? v('Đang trả lời…', 'Responding…') : v('Sẵn sàng', 'Ready')}
             </p>
-          </div>
-
-          {/* Chế độ suy nghĩ: phân đoạn hai nút */}
-          <div role="group" aria-label={v('Chế độ trả lời', 'Response mode')} className="flex rounded-full border border-[#26324D] bg-[#0B1220] p-0.5 text-[11px] font-semibold">
-            <button
-              type="button"
-              onClick={() => setThinking(true)}
-              aria-pressed={thinking}
-              className={`flex items-center gap-1 rounded-full px-3 py-1.5 transition-colors ${thinking ? 'bg-[#34D399]/15 text-[#6EE7B7]' : 'text-[#64748B] hover:text-[#CBD5E1]'}`}
-            >
-              <Brain className="h-3.5 w-3.5" />
-              {v('Suy nghĩ', 'Thinking')}
-            </button>
-            <button
-              type="button"
-              onClick={() => setThinking(false)}
-              aria-pressed={!thinking}
-              className={`flex items-center gap-1 rounded-full px-3 py-1.5 transition-colors ${!thinking ? 'bg-[#FF9F1C]/15 text-[#FFC777]' : 'text-[#64748B] hover:text-[#CBD5E1]'}`}
-            >
-              <Zap className="h-3.5 w-3.5" />
-              {v('Nhanh', 'Fast')}
-            </button>
           </div>
 
           <button

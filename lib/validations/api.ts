@@ -79,9 +79,19 @@ export const minimalAdsSchema = z.object({
   exportFull: z.boolean().default(false),
 });
 
+/**
+ * Dịch phụ đề video (chỉ admin). inputKey là đường dẫn tương đối trong thư mục video của VPS: "<thư mục>/<tệp>.<đuôi>".
+ * Chặn "..", đường dẫn tuyệt đối và tệp ẩn. VPS kiểm tra lại trước khi đọc.
+ */
+export const VIDEO_TRANSLATE_INPUT_RE = /^[A-Za-z0-9_-]+\/[A-Za-z0-9_-][A-Za-z0-9._-]*\.(mp4|mov|mkv|webm)$/i;
+export const translateOptionsSchema = z.object({
+  inputKey: z.string().min(5).max(300).regex(VIDEO_TRANSLATE_INPUT_RE, 'Đường dẫn video không hợp lệ'),
+});
+
 export const createJobSchema = z.object({
-  kind: z.enum(['video', 'image', 'script', 'minimal_ads', 'music']).default('video'),
+  kind: z.enum(['video', 'image', 'script', 'minimal_ads', 'music', 'video_translate']).default('video'),
   minimalAds: minimalAdsSchema.optional(),
+  translate: translateOptionsSchema.optional(),
   /** Tạo nhạc (MiniMax-Music3). Simple: mô tả. Studio: lời, global metadata, giọng hát, arrangement. */
   music: z
     .object({
@@ -112,7 +122,7 @@ export const createJobSchema = z.object({
   imageSize: z.enum(['hd']).optional(),
   /** Model dựng khung đầu cho video có ảnh tham chiếu. Bỏ trống = MiniMax (mặc định của VPS). */
   keyframeService: z.enum(['flux', 'minimax']).optional(),
-  /** Nâng cấp prompt bằng Gemini (mặc định bật, 1 token). false = gửi prompt gốc. */
+  /** Nâng cấp prompt bằng Qwen3.5-Omni (mặc định bật, 1 token). false = gửi prompt gốc. */
   upsample: z.boolean().optional(),
   scriptOptions: z
     .object({
@@ -122,10 +132,11 @@ export const createJobSchema = z.object({
       secondsPerPart: z.number().int().min(5).max(60).default(10),
     })
     .optional(),
+  // Độ dài tối thiểu được kiểm tra trong createJobForUser, vì job dịch video không cần mô tả.
   prompt: z
     .string()
-    .min(10, 'Ý tưởng mô tả video phải có ít nhất 10 ký tự')
-    .max(2000, 'Ý tưởng mô tả không được vượt quá 2000 ký tự'),
+    .max(2000, 'Ý tưởng mô tả không được vượt quá 2000 ký tự')
+    .default(''),
   duration: z.enum(VIDEO_DURATIONS).default('5s'),
   aspectRatio: z.enum(['16:9', '9:16', '1:1']).default('9:16'),
   resolution: z.enum(['720p', '1080p']).default('720p'),

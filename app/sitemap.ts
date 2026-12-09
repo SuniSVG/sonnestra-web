@@ -13,7 +13,6 @@ const PAGES: PageSpec[] = [
   { path: '/products', lastModified: LAST_CONTENT_UPDATE, changeFrequency: 'weekly', priority: 0.8 },
   { path: '/voice', lastModified: LAST_CONTENT_UPDATE, changeFrequency: 'monthly', priority: 0.6 },
   { path: '/updates', lastModified: LAST_CONTENT_UPDATE, changeFrequency: 'weekly', priority: 0.6 },
-  { path: '/contact', lastModified: LAST_CONTENT_UPDATE, changeFrequency: 'monthly', priority: 0.5 },
   { path: '/terms', lastModified: LAST_LEGAL_UPDATE, changeFrequency: 'monthly', priority: 0.4 },
   { path: '/privacy', lastModified: LAST_LEGAL_UPDATE, changeFrequency: 'monthly', priority: 0.4 },
   { path: '/refund', lastModified: LAST_LEGAL_UPDATE, changeFrequency: 'monthly', priority: 0.4 },

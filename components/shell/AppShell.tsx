@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation';
 import { stripLocalePrefix } from '@/components/i18n/LocalizedLink';
 import {
   Home, Video, Image as ImageIcon, Mic, FileText, Gift, LayoutGrid, Megaphone, Clapperboard, Tag, Sparkles,
-  User, Settings, LifeBuoy, PlayCircle, Menu, X, ChevronsLeft, ChevronsRight, ChevronDown, type LucideIcon, Languages, Music,
+  User, Settings, PlayCircle, Menu, X, ChevronsLeft, ChevronsRight, ChevronDown, type LucideIcon, Languages, Music,
   MessageSquare,
 } from 'lucide-react';
 import { BRAND } from '@/config/brand';
@@ -72,7 +72,6 @@ const GROUPS: NavGroup[] = [
       { href: '/updates', labelKey: 'nav.updates', icon: Sparkles },
       { href: '/profile', labelKey: 'nav.profile', icon: User },
       { href: '/settings', labelKey: 'nav.settings', icon: Settings },
-      { href: '/contact', labelKey: 'nav.support', icon: LifeBuoy },
     ],
   },
   {

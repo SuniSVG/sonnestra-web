@@ -10,6 +10,7 @@ export type ComputeDevice = 'auto' | 'webgpu' | 'wasm';
 export type SttAccuracyMode = 'fast' | 'balanced' | 'studio';
 
 export type TranslatorProviderId =
+  | 'qwen-omni'
   | 'transformers-opus'
   | 'transformers-nllb'
   | 'chrome-builtin'

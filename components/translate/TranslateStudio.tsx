@@ -4,26 +4,26 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, Check, Download, Film, Languages, Loader2, Upload, X } from 'lucide-react';
 import { useLocale } from '@/components/i18n/LocaleProvider';
 import { translateTokenCost, TRANSLATE_MAX_SECONDS, TRANSLATE_TOKENS_PER_SECOND } from '@/config/pricing';
-import { LANGUAGES, WHISPER_MODELS, getLanguageByCode } from '@/lib/localsub/languages';
-import { aiWorkerClient } from '@/lib/localsub/worker-client';
+import { LANGUAGES, getLanguageByCode } from '@/lib/localsub/languages';
+import { qwenChat, qwenTranscribe } from '@/lib/localsub/qwen/client';
+import { generateTitle, type TitleResult } from '@/lib/localsub/qwen/title';
+import { qwenAsrLanguage } from '@/lib/localsub/qwen/pure';
 import { extractAudioMono16k } from '@/lib/localsub/audio-extractor';
 import { filterAndBuildCues } from '@/lib/localsub/hallucination-filter';
 import { exportToSRT, triggerFileDownload } from '@/lib/localsub/subtitle-format';
 import { getTranslatorProvider } from '@/lib/localsub/translators/registry';
 import { renderVideoWithFFmpeg } from '@/lib/localsub/ffmpeg-renderer';
-import type { SubtitleCue, WhisperModelId } from '@/lib/localsub/types';
+import type { SubtitleCue } from '@/lib/localsub/types';
 
 type Stage = 'idle' | 'debiting' | 'extracting' | 'transcribing' | 'translating' | 'done' | 'error' | 'cancelled';
 
 const TRANSLATORS = [
+  { id: 'qwen-omni', label: 'Online · Qwen3.5-Omni (khuyến nghị, có thử lại)', labelEn: 'Online · Qwen3.5-Omni (recommended, with retry)' },
   { id: 'transformers-opus', label: 'Offline · Opus-MT (trong trình duyệt)', labelEn: 'Offline · Opus-MT (in browser)' },
   { id: 'transformers-nllb', label: 'Offline · NLLB-200 (chính xác hơn, ~600 MB)', labelEn: 'Offline · NLLB-200 (more accurate, ~600 MB)' },
   { id: 'mymemory', label: 'Online · MyMemory (giới hạn lượt)', labelEn: 'Online · MyMemory (rate-limited)' },
 ] as const;
 
-/** Model nhận dạng cho studio: Base (mặc định, nhẹ), Small và Medium (chính xác hơn, cần WebGPU). */
-const SPEECH_MODEL_IDS: WhisperModelId[] = ['Xenova/whisper-base', 'Xenova/whisper-small', 'Xenova/whisper-medium'];
-const DEFAULT_MODEL_ID: WhisperModelId = 'Xenova/whisper-base';
 
 /** Đọc thời lượng video từ metadata, không giải mã toàn bộ. */
 function readDuration(file: File): Promise<number> {
@@ -61,12 +61,9 @@ export default function TranslateStudio() {
   const [duration, setDuration] = useState<number | null>(null);
   const [sourceLang, setSourceLang] = useState('en');
   const [targetLang, setTargetLang] = useState('vi');
-  const [translatorId, setTranslatorId] = useState<(typeof TRANSLATORS)[number]['id']>('transformers-opus');
-  const [speechModelId, setSpeechModelId] = useState<WhisperModelId>(DEFAULT_MODEL_ID);
-  const [hasWebGPU, setHasWebGPU] = useState(true);
-  useEffect(() => {
-    setHasWebGPU(typeof navigator !== 'undefined' && 'gpu' in navigator);
-  }, []);
+  const [translatorId, setTranslatorId] = useState<(typeof TRANSLATORS)[number]['id']>('qwen-omni');
+  /** Tiêu đề và tên file tự động (Qwen3.5-Omni). Null khi chưa dịch xong. */
+  const [autoTitle, setAutoTitle] = useState<TitleResult | null>(null);
   const [stage, setStage] = useState<Stage>('idle');
   const [message, setMessage] = useState('');
   const [progress, setProgress] = useState(0);
@@ -140,6 +137,7 @@ export default function TranslateStudio() {
   }
 
   async function start() {
+    setAutoTitle(null);
     if (!file || duration === null || cost === null || sameLang || busy) return;
     setError(null);
     setCues([]);
@@ -178,26 +176,15 @@ export default function TranslateStudio() {
       if (ctrl.signal.aborted) throw new Error('ABORTED');
 
       setStage('transcribing');
-      const langMeta = getLanguageByCode(sourceLang);
-      const { chunks } = await aiWorkerClient.transcribe(
-        {
-          pcm: ext.pcm,
-          duration: ext.duration,
-          modelId: speechModelId,
-          whisperLanguage: langMeta.whisperLang,
-          devicePreference: 'auto',
-          accuracyMode: 'balanced',
+      // Nhận dạng bằng Qwen3-ASR (Space công khai): cắt theo khoảng lặng, mốc thời gian lấy từ ranh giới đoạn.
+      const { chunks } = await qwenTranscribe(ext.pcm, ext.duration, {
+        language: qwenAsrLanguage(sourceLang),
+        signal: ctrl.signal,
+        onProgress: (pct) => {
+          setProgress(10 + Math.round(pct * 0.5));
+          setMessage(v('Đang nhận dạng giọng nói bằng Qwen3-ASR...', 'Recognizing speech with Qwen3-ASR...'));
         },
-        {
-          onModelProgress: (pct) => {
-            setMessage(v(`Đang tải model nhận dạng (${Math.round(pct)}%)...`, `Loading speech model (${Math.round(pct)}%)...`));
-          },
-          onWindowProgress: (pct) => {
-            setProgress(10 + Math.round(pct * 0.5));
-            setMessage(v('Đang nhận dạng giọng nói...', 'Recognizing speech...'));
-          },
-        }
-      );
+      });
       if (ctrl.signal.aborted) throw new Error('ABORTED');
 
       const built = filterAndBuildCues(chunks, ext.duration, 'balanced');
@@ -230,10 +217,19 @@ export default function TranslateStudio() {
         draftTranslatedText: translated[i] ?? cue.text,
       }));
       setCues(merged);
+      // Tiêu đề và tên file tự động. Lỗi thì dùng tên file gốc, không làm hỏng kết quả dịch.
+      setMessage(v('Đang tạo tiêu đề tự động...', 'Generating title...'));
+      const meta = await generateTitle({
+        originalName: file.name,
+        lines: translated,
+        targetCode: targetLang,
+        translate: (prompt) => qwenChat({ system: 'Bạn là biên tập viên. Chỉ trả về JSON đúng yêu cầu.', prompt, signal: ctrl.signal }),
+      });
+      setAutoTitle(meta);
       await settle('done');
       setStage('done');
       setProgress(100);
-      setMessage(v(`Hoàn tất ${merged.length} câu phụ đề.`, `Done: ${merged.length} subtitle lines.`));
+      setMessage(v(`Hoàn tất ${merged.length} câu phụ đề: ${meta.title}`, `Done: ${merged.length} subtitle lines: ${meta.title}`));
     } catch (err) {
       const aborted = ctrl.signal.aborted || (err instanceof Error && err.message === 'ABORTED');
       const msg = aborted ? v('Đã dừng. Token được hoàn lại.', 'Stopped. Tokens refunded.') : err instanceof Error ? err.message : v('Lỗi không xác định', 'Unknown error');
@@ -256,7 +252,7 @@ export default function TranslateStudio() {
   }
 
   function downloadSrt() {
-    const base = (file?.name ?? 'subtitle').replace(/\.[a-z0-9]+$/i, '');
+    const base = autoTitle?.fileName ?? (file?.name ?? 'subtitle').replace(/\.[a-z0-9]+$/i, '');
     triggerFileDownload(exportToSRT(cues, 'translated'), `${base}.${targetLang}.srt`, 'application/x-subrip');
   }
 
@@ -390,36 +386,13 @@ export default function TranslateStudio() {
                 ))}
               </select>
             </label>
-            <label className="block text-sm">
-              <span className="mb-1 block text-[#94A3B8]">{v('Model nhận dạng', 'Speech model')}</span>
-              <select value={speechModelId} onChange={(e) => setSpeechModelId(e.target.value as WhisperModelId)} disabled={busy} className="w-full rounded-lg border border-[#26324D] bg-[#0B1220] px-3 py-2">
-                {SPEECH_MODEL_IDS.map((id) => {
-                  const m = WHISPER_MODELS.find((x) => x.id === id);
-                  return (
-                    <option key={id} value={id}>{m ? `${m.label.replace(' (Đa ngôn ngữ)', '')} · ${m.sizeLabel}` : id}</option>
-                  );
-                })}
-              </select>
-            </label>
+            <div className="block text-sm">
+              <span className="mb-1 block text-[#94A3B8]">{v('Nhận dạng giọng nói', 'Speech recognition')}</span>
+              <p className="rounded-lg border border-[#26324D] bg-[#0B1220] px-3 py-2 text-xs text-[#64748B]">
+                {v('Qwen3-ASR (Hugging Face Space). Cần mạng, không tải model về máy.', 'Qwen3-ASR (Hugging Face Space). Needs internet, no model download.')}
+              </p>
+            </div>
           </div>
-          {(() => {
-            const m = WHISPER_MODELS.find((x) => x.id === speechModelId);
-            if (!m) return null;
-            const needsGpu = m.recommendWebGPU && !hasWebGPU;
-            return (
-              <div className="space-y-1 text-xs">
-                <p className="text-[#64748B]">{m.note}</p>
-                {needsGpu && (
-                  <p className="text-[#FCD34D]">
-                    {v(
-                      'Trình duyệt này không có WebGPU, model này sẽ chạy chậm hơn nhiều. Nên dùng Chrome hoặc Edge mới, hoặc chọn Base.',
-                      'This browser has no WebGPU, so this model will run much slower. Use a recent Chrome or Edge, or choose Base.',
-                    )}
-                  </p>
-                )}
-              </div>
-            );
-          })()}
           {sameLang && <p className="text-sm text-[#FCA5A5]">{v('Ngôn ngữ nguồn và đích phải khác nhau.', 'Source and target languages must differ.')}</p>}
 
           <div className="flex flex-wrap items-center gap-3">

@@ -193,9 +193,6 @@ export default async function ProductsPage() {
                 <Link href="/settings#api" className="btn-secondary justify-center">
                   <KeyRound className="w-4 h-4" /> {t('desktop.getKey')}
                 </Link>
-                <Link href="/contact" className="btn-secondary justify-center">
-                  {t('desktop.contact')} <ArrowRight className="w-4 h-4" />
-                </Link>
               </div>
             </div>
           </article>

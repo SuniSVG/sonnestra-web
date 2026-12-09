@@ -86,13 +86,6 @@ export default async function PoliciesPage() {
         'Authentication, encryption, data access controls and vulnerability reporting.'
       ),
     },
-    {
-      href: '/contact',
-      title: v('Liên hệ hỗ trợ', 'Contact Support'),
-      desc: en
-        ? `Send requests, complaints or questions to ${BRAND.supportEmail}.`
-        : `Gửi yêu cầu, khiếu nại hoặc câu hỏi tới ${BRAND.supportEmail}.`,
-    },
   ];
 
   return (

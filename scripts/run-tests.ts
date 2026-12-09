@@ -26,6 +26,9 @@ import { runPublicVideoRankingTests } from '../tests/public-video-ranking.test.t
 import { runPublicVideoDedupeTests } from '../tests/public-video-dedupe.test.ts';
 import { runTranslationPricingTests } from '../tests/translation-pricing.test.ts';
 import { runChatSettingsTests } from '../tests/chat-settings.test.ts';
+import { runLocalsubQwenTests } from '../tests/localsub-qwen.test.ts';
+import { runVideoTranslateJobTests } from '../tests/video-translate-job.test.ts';
+import { runLocalsubTitleTests } from '../tests/localsub-title.test.ts';
 
 async function main() {
   console.log('========================================');
@@ -34,6 +37,9 @@ async function main() {
 
   try {
     runValidationTests();
+    await runLocalsubQwenTests();
+    await runLocalsubTitleTests();
+    runVideoTranslateJobTests();
     if (process.env.RUN_DB_TESTS === '1') {
       await runCreditDebitTests();
       await runSepayWebhookTests();

@@ -61,7 +61,7 @@ export interface JobOptions {
   imageService?: 'flux' | 'qwen' | 'minimax';
   /** Model dựng khung đầu cho video có ảnh tham chiếu. */
   keyframeService?: 'flux' | 'minimax';
-  /** Nâng cấp prompt bằng Gemini (1 token). Chỉ true khi đã trừ token. */
+  /** Nâng cấp prompt bằng Qwen3.5-Omni (1 token). Chỉ true khi đã trừ token. */
   upsample?: boolean;
   /** Tuỳ chọn tạo nhạc (MiniMax-Music3). */
   music?: {
@@ -94,7 +94,7 @@ export interface VideoJob {
   user_id: string;
   status: JobStatus;
   /** 'video' (job cũ) hoặc 'image'. */
-  kind?: 'video' | 'image' | 'script' | 'minimal_ads' | 'music';
+  kind?: 'video' | 'image' | 'script' | 'minimal_ads' | 'music' | 'video_translate';
   result_text?: string | null;
   prompt: string;
   options: JobOptions;

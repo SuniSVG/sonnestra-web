@@ -16,6 +16,8 @@ import {
   promptCreditCost,
   musicCreditCost,
   musicProviderLabel,
+  videoTranslateCreditCost,
+  videoTranslateProviderLabel,
 } from '@/config/pricing';
 import { debitAndCreateJob, getUserCreditBalance } from '@/lib/db';
 import type { VideoJob } from '@/lib/types';
@@ -44,7 +46,12 @@ function fail(status: number, code: string, message: string): CreateJobOutcome {
   return { ok: false, status, code, message };
 }
 
-export async function createJobForUser(userId: string, body: unknown): Promise<CreateJobOutcome> {
+export interface CreateJobContext {
+  /** Tài khoản có quyền admin. Chỉ admin được tạo job dịch phụ đề video. */
+  isAdmin?: boolean;
+}
+
+export async function createJobForUser(userId: string, body: unknown, ctx: CreateJobContext = {}): Promise<CreateJobOutcome> {
   // 1. Kiểm tra dữ liệu đầu vào bằng Zod
   const parseResult = createJobSchema.safeParse(body);
   if (!parseResult.success) {
@@ -52,7 +59,21 @@ export async function createJobForUser(userId: string, body: unknown): Promise<C
     return fail(400, 'INVALID_INPUT', issue);
   }
 
-  const { kind, prompt, duration, aspectRatio, resolution, style, pipeline, referenceImages, service, voiceover, imageService, imageSize, keyframeService, upsample, scriptOptions, lookbook, actionMode, minimalAds, music } = parseResult.data;
+  const { kind, prompt, duration, aspectRatio, resolution, style, pipeline, referenceImages, service, voiceover, imageService, imageSize, keyframeService, upsample, scriptOptions, lookbook, actionMode, minimalAds, music, translate } = parseResult.data;
+
+  // Mô tả video phải có ít nhất 10 ký tự, trừ job dịch phụ đề video (không dùng mô tả).
+  if (kind !== 'video_translate' && prompt.length < 10) {
+    return fail(400, 'INVALID_INPUT', 'Ý tưởng mô tả video phải có ít nhất 10 ký tự');
+  }
+
+  // Dịch phụ đề video: chỉ admin, chỉ nhận đường dẫn video trên VPS, không nhận ảnh hay giọng đọc.
+  if (kind === 'video_translate') {
+    if (!ctx.isAdmin) return fail(403, 'FORBIDDEN', 'Chỉ quản trị viên mới được tạo job dịch phụ đề video.');
+    if (!translate) return fail(400, 'INVALID_INPUT', 'Thiếu đường dẫn video cần dịch.');
+    if (referenceImages.length > 0 || voiceover) {
+      return fail(400, 'INVALID_INPUT', 'Dịch phụ đề video không nhận ảnh hay giọng đọc.');
+    }
+  }
 
 
   if (lookbook && kind !== 'image') {
@@ -125,6 +146,8 @@ export async function createJobForUser(userId: string, body: unknown): Promise<C
     ? lookbookCost
     : kind === 'minimal_ads'
       ? minimalAdsCreditCost()
+    : kind === 'video_translate'
+      ? videoTranslateCreditCost()
     : kind === 'script'
       ? scriptCreditCost()
         : kind === 'music'
@@ -132,7 +155,7 @@ export async function createJobForUser(userId: string, body: unknown): Promise<C
         : kind === 'image'
           ? imageCreditCostFor(imageService)
           : videoCreditCost(service, duration, resolution);
-  // Nâng cấp prompt bằng Gemini: mặc định bật, thêm 1 token cho video và ảnh. Tắt thì không tốn.
+  // Nâng cấp prompt bằng Qwen3.5-Omni: mặc định bật, thêm 1 token cho video và ảnh. Tắt thì không tốn.
   // Chỉ bật khi client gửi upsample: true tường minh (trang tạo video mặc định bật). Không gửi = không trừ.
   const upsampleOn = !lookbook && (kind === 'video' || kind === 'image') && upsample === true;
   const creditCost = baseCreditCost + (upsampleOn ? promptCreditCost() : 0);
@@ -156,6 +179,8 @@ export async function createJobForUser(userId: string, body: unknown): Promise<C
         ? { duration: '5s', aspectRatio: lookbook.aspectRatio, resolution: '720p', style, pipeline: 'text_to_video', referenceImages: [], imageService: 'flux', lookbook }
         : kind === 'minimal_ads'
           ? { duration: '5s', aspectRatio: minimalAds?.aspectRatio ?? aspectRatio, resolution: '720p', style, pipeline: 'text_to_video', referenceImages: [], ...(minimalAds ? { minimalAds } : {}) }
+        : kind === 'video_translate'
+          ? { duration: '5s', aspectRatio, resolution: '720p', style, pipeline: 'text_to_video', referenceImages: [], translate }
         : kind === 'script'
           ? { duration: '5s', aspectRatio, resolution: '720p', style, pipeline: 'text_to_video', referenceImages: [], scriptOptions: scriptOptions ?? { parts: 3, aspect: aspectRatio, lang: 'vi', secondsPerPart: 10 } }
             : kind === 'music'
@@ -182,6 +207,8 @@ export async function createJobForUser(userId: string, body: unknown): Promise<C
         ? imageProviderLabel()
         : kind === 'minimal_ads'
           ? minimalAdsProviderLabel()
+        : kind === 'video_translate'
+          ? videoTranslateProviderLabel()
         : kind === 'script'
           ? scriptProviderLabel()
             : kind === 'music'

@@ -60,7 +60,7 @@ function CreateVideoContent() {
   const [imageService, setImageService] = useState<'flux' | 'qwen' | 'minimax'>('flux');
   // Model dựng khung đầu cho video có ảnh tham chiếu (FLUX hoặc MiniMax)
   const [keyframeService, setKeyframeService] = useState<'flux' | 'minimax'>('minimax');
-  // Nâng cấp prompt bằng Gemini: mặc định bật, tốn 1 token. Tắt thì gửi prompt gốc.
+  // Nâng cấp prompt bằng Qwen3.5-Omni: mặc định bật, tốn 1 token. Tắt thì gửi prompt gốc.
   const [upsample, setUpsample] = useState(true);
   const isImage = kind === 'image';
   const [voiceGender, setVoiceGender] = useState<'' | 'nu' | 'nam'>('');
@@ -634,16 +634,16 @@ function CreateVideoContent() {
             </div>
             )}
 
-            {/* Nâng cấp prompt bằng Gemini (tùy chọn, 1 token) */}
+            {/* Nâng cấp prompt bằng Qwen3.5-Omni (tùy chọn, 1 token) */}
             <label className="flex items-start justify-between gap-4 rounded-xl border border-[#26324D] bg-[#0B1220] p-3.5 cursor-pointer">
               <span className="space-y-1">
                 <span className="block text-xs font-bold text-[#F8FAFC]">
-                  {v('Nâng cấp prompt bằng Gemini', 'Upgrade prompt with Gemini')} <span className="text-[#FF9F1C]">({promptCreditCost()} token)</span>
+                  {v('Nâng cấp prompt bằng Qwen3.5-Omni', 'Upgrade prompt with Qwen3.5-Omni')} <span className="text-[#FF9F1C]">({promptCreditCost()} token)</span>
                 </span>
                 <span className="block text-[11px] text-[#64748B] leading-relaxed">
                   {upsample
-                    ? v('Gemini viết lại mô tả chi tiết hơn trước khi tạo. Nếu toàn bộ khóa Gemini hết quota, hệ thống dùng prompt gốc và hoàn 1 token.',
-                        'Gemini rewrites the description in more detail before generating. If all Gemini keys run out of quota, the original prompt is used and 1 token is refunded.')
+                    ? v('Qwen3.5-Omni viết lại mô tả chi tiết hơn trước khi tạo. Nếu dịch vụ này không khả dụng (đang khởi động hoặc quá tải), hệ thống dùng prompt gốc và hoàn 1 token.',
+                        'Qwen3.5-Omni rewrites the description in more detail before generating. If the service is unavailable (starting up or overloaded), the original prompt is used and 1 token is refunded.')
                     : v('Đang tắt: prompt gốc được gửi trực tiếp cho model, không tốn token.',
                         'Off: the original prompt is sent directly to the model, no token used.')}
                 </span>
