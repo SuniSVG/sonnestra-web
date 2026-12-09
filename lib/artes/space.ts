@@ -89,3 +89,26 @@ export function extractAnswer(data: unknown): string | null {
   }
   return null;
 }
+
+/** Giới hạn thời gian chờ Space. Netlify cắt function quá lâu và trả 502, nên phải tự trả lỗi trước đó. */
+export const SPACE_BUDGET_MS = 22_000;
+
+export type SpaceErrorKind = 'timeout' | 'warming' | 'other';
+
+/** Phân loại lỗi để chọn thông điệp phù hợp cho người dùng. */
+export function classifySpaceError(message: string): SpaceErrorKind {
+  if (/timeout|timed out|hết thời gian/i.test(message)) return 'timeout';
+  if (/50[234]|starting|sleeping|building|unavailable|queue|khởi động/i.test(message)) return 'warming';
+  return 'other';
+}
+
+/** Chạy promise với hạn thời gian. Hết hạn thì ném lỗi "timeout". */
+export function withBudget<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error('timeout: Space trả lời quá lâu')), ms);
+  });
+  return Promise.race([promise, limit]).finally(() => {
+    if (timer) clearTimeout(timer);
+  }) as Promise<T>;
+}

@@ -85,8 +85,11 @@ export default function TranslatePublishPanel({
 
     setBusy(true);
     setProgress(0);
+    // Ghi lại bước đang chạy để báo đúng lỗi cho admin (thay vì một thông điệp chung)
+    let stage: 'hash' | 'ticket' | 'upload' | 'job' = 'hash';
     try {
       const sha256 = await sha256OfBlob(file);
+      stage = 'ticket';
       const ticketRes = await fetch('/api/admin/translate-sources/ticket', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -98,6 +101,7 @@ export default function TranslatePublishPanel({
         return;
       }
 
+      stage = 'upload';
       const { status, body } = await uploadToVps(ticketBody.uploadUrl, ticketBody.ticket, file, setProgress);
       if (status !== 201) {
         const code = typeof body?.error === 'string' ? body.error : '';
@@ -105,6 +109,7 @@ export default function TranslatePublishPanel({
         return;
       }
 
+      stage = 'job';
       const jobRes = await fetch('/api/jobs', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -133,8 +138,18 @@ export default function TranslatePublishPanel({
       setFile(null);
       setFileInputKey((k) => k + 1);
       await onRefresh();
-    } catch {
-      setFeedback({ type: 'error', text: v('Lỗi kết nối khi tải lên. Hãy thử lại.', 'Connection error during upload. Please try again.') });
+    } catch (err) {
+      console.error('[translate-upload] lỗi ở bước', stage, err);
+      const msg = {
+        hash: v('Không đọc được file. Hãy chọn lại file MP4.', 'Could not read the file. Please choose the MP4 again.'),
+        ticket: v('Không kết nối được máy chủ để xin vé tải lên. Kiểm tra mạng rồi thử lại.', 'Could not reach the server to get an upload ticket. Check your connection and retry.'),
+        upload: v(
+          'Không tải được file lên VPS (mạng bị ngắt hoặc VPS chặn kết nối từ trang này). Mở Console (F12) xem dòng CORS hoặc net::ERR nếu có, rồi báo lại.',
+          'Could not upload the file to the VPS (network dropped or the VPS blocked this page). Open the Console (F12) and check for CORS or net::ERR lines.',
+        ),
+        job: v('Video đã lên VPS nhưng không tạo được job dịch. Thử bấm lại để tạo job mới.', 'The video reached the VPS but the translation job failed. Try again to create a new job.'),
+      }[stage];
+      setFeedback({ type: 'error', text: msg });
     } finally {
       setBusy(false);
       setProgress(null);

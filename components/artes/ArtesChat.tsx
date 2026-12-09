@@ -25,6 +25,20 @@ type Attachment = { name: string; dataUrl: string };
 const SUGGESTIONS = ['Giới thiệu các tính năng của SONNESTRA', 'Dẫn tôi đến bảng giá', 'Gợi ý ý tưởng video quảng cáo'];
 const ACCEPT = [...ATTACHMENT_MIME.image, ...ATTACHMENT_MIME.audio, ...ATTACHMENT_MIME.video].join(',');
 
+/**
+ * Thông điệp khi server trả lỗi. Netlify trả 502/504 bằng trang HTML (không có JSON),
+ * nên phải đọc theo mã trạng thái thay vì chỉ dựa vào nội dung.
+ */
+async function httpErrorMessage(res: Response): Promise<string> {
+  const data = await res.json().catch(() => null);
+  if (data?.error?.message) return data.error.message;
+  if (res.status === 401) return 'Bạn cần đăng nhập để trò chuyện với Artes.';
+  if (res.status === 502 || res.status === 503 || res.status === 504) {
+    return `Máy chủ đang bận hoặc Artes trả lời quá lâu (lỗi ${res.status}). Bạn thử lại sau ít phút nhé.`;
+  }
+  return `Không gửi được tin nhắn (lỗi ${res.status}).`;
+}
+
 /** Ghép các lượt đã hoàn thành thành cặp (người dùng, Artes), giữ tối đa ARTES_MAX_HISTORY. */
 function buildHistory(messages: Msg[]): [string, string][] {
   const visible = messages.filter((m) => !m.pending);
@@ -84,8 +98,7 @@ export function ArtesChat({ active, onClose }: { active: boolean; onClose: () =>
         signal: ctrl.signal,
       });
       if (!res.ok || !res.body) {
-        const data = await res.json().catch(() => null);
-        throw new Error(data?.error?.message ?? 'Không gửi được tin nhắn.');
+        throw new Error(await httpErrorMessage(res));
       }
 
       const reader = res.body.getReader();

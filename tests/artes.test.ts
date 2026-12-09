@@ -4,7 +4,7 @@ import { ARTES_NAME_LINE, artesSystemPrompt } from '../lib/artes/persona.ts';
 import { parseArtesBody, ARTES_MAX_HISTORY, ARTES_MAX_MESSAGE_CHARS } from '../lib/artes/validate.ts';
 import { checkArtesRate } from '../lib/artes/rate-limit.ts';
 import { matchNavIntent } from '../lib/artes/nav.ts';
-import { buildPayload, extractAnswer, pickEndpoint, type SpaceParam } from '../lib/artes/space.ts';
+import { buildPayload, classifySpaceError, extractAnswer, pickEndpoint, withBudget, type SpaceParam } from '../lib/artes/space.ts';
 import { looksTruncated } from '../lib/artes/continue.ts';
 import { parseDataUrl, kindFromMime } from '../lib/artes/attachments.ts';
 import { CHATTER_LINES, pickLine } from '../lib/artes/chatter.ts';
@@ -182,6 +182,23 @@ function testSpaceCall() {
   check(unknownReq.mystery === 'ex', 'tham số bắt buộc lạ dùng ví dụ của Space');
 }
 
+async function testBudget() {
+  console.log('  • ngân sách thời gian và phân loại lỗi');
+  check(classifySpaceError('timeout: Space trả lời quá lâu') === 'timeout', 'hết giờ được nhận ra');
+  check(classifySpaceError('Request failed with status 503') === 'warming', 'lỗi 503 của Space là đang khởi động');
+  check(classifySpaceError('Space is sleeping') === 'warming', 'Space đang ngủ là đang khởi động');
+  check(classifySpaceError('lỗi khác') === 'other', 'lỗi lạ là other');
+  const fast = await withBudget(Promise.resolve('ok'), 500);
+  check(fast === 'ok', 'trong hạn thì trả kết quả');
+  let caught = '';
+  try {
+    await withBudget(new Promise((r) => setTimeout(r, 2000)), 20);
+  } catch (e) {
+    caught = e instanceof Error ? e.message : '';
+  }
+  check(caught.startsWith('timeout'), 'quá hạn thì ném lỗi timeout');
+}
+
 function testAnswer() {
   console.log('  • đọc câu trả lời');
   check(extractAnswer(['Xin chào']) === 'Xin chào', 'chuỗi đầu tiên là câu trả lời');
@@ -220,8 +237,9 @@ function testAttachments() {
   check(parseArtesBody({ message: '  ' }).ok === false, 'không chữ và không tệp thì bị từ chối');
 }
 
-export function runArtesTests() {
+export async function runArtesTests() {
   console.log('\n🧪 Artes');
+  await testBudget();
   testPersona();
   testValidate();
   testRate();

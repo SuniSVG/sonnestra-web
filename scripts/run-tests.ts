@@ -76,7 +76,7 @@ async function main() {
     runPublicVideoDedupeTests();
     runTranslationPricingTests();
     runChatSettingsTests();
-    runArtesTests();
+    await runArtesTests();
 
     console.log('========================================');
     console.log('✅ ALL TEST SUITES PASSED SUCCESSFULLY');
