@@ -141,8 +141,7 @@ export const config = {
     // Chạy trên mọi trang để bắt mã đăng nhập lạc và xác định ngôn ngữ, trừ tài nguyên tĩnh
     '/((?!_next/static|_next/image|favicon.ico|\\.well-known/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|mp4|txt)$).*)',
     '/create/:path*',
-    '/prompt/:path*',
-    '/script/:path*',
+      '/script/:path*',
     '/minimal-ads/:path*',
     '/checkout/:path*',
     '/profile/:path*',
