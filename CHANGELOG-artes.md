@@ -37,3 +37,21 @@
 ## Đã biết
 - Bộ test đầy đủ `npm test` dừng ở `validations` ("Short prompt (< 10 chars) should fail"). Lỗi này có sẵn ở v105, không do patch này.
 - Space công khai có thể khởi động lại hoặc chậm, không có cam kết dịch vụ.
+
+## Kéo, nói chuyện và dẫn trang (cập nhật)
+- Kéo thân Artes để đưa đi chỗ khác. Thả ra thì Artes bay tự do tiếp. Nếu khung chat đang mở, Artes ở yên chỗ thả và không tự bay về mép khung cho tới khi bấm "Gọi Artes" lần nữa.
+- Bấm nhanh (không kéo) vào Artes thì mở/đóng khung chat. Có thể dùng bàn phím (Enter hoặc Space).
+- Artes thỉnh thoảng nói một câu trong bong bóng (22 đến 40 giây một lần, chỉ khi không mở khung chat và không đang kéo). Câu nói lấy từ danh sách cố định, không gọi model nên không tốn Space.
+- Dẫn trang: khi tin nhắn có động từ chuyển trang ("dẫn tôi đến", "mở trang", "chuyển sang"...) và tên một trang có sẵn (bảng giá, lồng tiếng, cài đặt...), khung chat hiện nút "Đi tới ... →" trỏ tới trang đó. Artes không tự chuyển trang thay người dùng.
+- Chỉ dẫn tới các trang đã có. Bảng giá, tính năng và các trang khác không được làm lại.
+- System prompt vẫn giống chat, không thêm danh sách trang vào prompt.
+- Kiểm thử: `tests/artes.test.ts` thêm các ca cho nhận diện dẫn trang, câu nói ngẫu nhiên và giới hạn vùng nhìn.
+
+## Sửa lỗi gọi Space và đính kèm tệp (cập nhật)
+- Lỗi "Không lấy được câu trả lời" do cách gọi cứng vào tên endpoint và tham số. Giờ Artes đọc `view_api()` của Space lúc chạy để lấy tên endpoint (ưu tiên `/chat_predict`, sau đó tên có chữ "chat") và tên tham số. Lịch sử được gửi theo đúng dạng Space mô tả trong ví dụ.
+- Đọc câu trả lời theo nhiều dạng: chuỗi, danh sách cặp (lấy phần trả lời cuối), danh sách {role, content}.
+- Khi lỗi, log ghi tên endpoint và tên lỗi (không ghi nội dung tin nhắn) để chẩn đoán.
+- Đính kèm tệp: nút "Đính kèm" nhận ảnh (png, jpeg, webp, gif), âm thanh (mp3, wav, ogg, m4a, webm) và video (mp4, webm, mov). Tối đa 4 MB mỗi tệp, vì dữ liệu đi qua JSON. Tệp không có chữ vẫn gửi được, Artes sẽ mô tả nội dung.
+- Tự tiếp tục: khi câu trả lời dài và có vẻ bị cắt (kết thúc giữa câu hoặc khối code chưa đóng), Artes tự gửi "Continue." tối đa 2 lần. Phần nối tiếp được ghép vào cùng một bong bóng và không hiện tin "Continue.".
+- Test: `tests/artes.test.ts` thêm ca cho việc gọi Space, đọc câu trả lời, tự tiếp tục và tệp đính kèm.
+- Chưa kiểm chứng được với Space thật từ sandbox (không truy cập được Hugging Face). Việc gọi đúng tham số phụ thuộc vào `view_api()` của Space lúc chạy.

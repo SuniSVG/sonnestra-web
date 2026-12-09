@@ -2,20 +2,37 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { SafeMarkdown } from '@/components/chat/SafeMarkdown';
+import LocalizedLink from '@/components/i18n/LocalizedLink';
 import { ARTES_MAX_HISTORY, ARTES_MAX_MESSAGE_CHARS } from '@/lib/artes/validate';
+import { matchNavIntent, type NavTarget } from '@/lib/artes/nav';
+import { ARTES_MAX_AUTO_CONTINUE, looksTruncated } from '@/lib/artes/continue';
+import { ARTES_MAX_ATTACHMENT_BYTES, ATTACHMENT_MIME, kindFromMime } from '@/lib/artes/attachments';
 import styles from './artes.module.css';
 
-type Msg = { role: 'user' | 'assistant'; content: string; pending?: boolean; failed?: boolean };
+type Msg = {
+  role: 'user' | 'assistant';
+  content: string;
+  pending?: boolean;
+  failed?: boolean;
+  nav?: NavTarget | null;
+  attachmentName?: string;
+  /** Tin tự động (Continue.) không hiện ra, chỉ dùng làm ngữ cảnh. */
+  hidden?: boolean;
+};
 
-const SUGGESTIONS = ['Giới thiệu các tính năng của SONNESTRA', 'Viết cho tôi một kịch bản ngắn', 'Gợi ý ý tưởng video quảng cáo'];
+type Attachment = { name: string; dataUrl: string };
+
+const SUGGESTIONS = ['Giới thiệu các tính năng của SONNESTRA', 'Dẫn tôi đến bảng giá', 'Gợi ý ý tưởng video quảng cáo'];
+const ACCEPT = [...ATTACHMENT_MIME.image, ...ATTACHMENT_MIME.audio, ...ATTACHMENT_MIME.video].join(',');
 
 /** Ghép các lượt đã hoàn thành thành cặp (người dùng, Artes), giữ tối đa ARTES_MAX_HISTORY. */
 function buildHistory(messages: Msg[]): [string, string][] {
+  const visible = messages.filter((m) => !m.pending);
   const pairs: [string, string][] = [];
-  for (let i = 0; i < messages.length - 1; i++) {
-    const u = messages[i];
-    const a = messages[i + 1];
-    if (u.role === 'user' && a.role === 'assistant' && !a.pending && !a.failed && a.content) {
+  for (let i = 0; i < visible.length - 1; i++) {
+    const u = visible[i];
+    const a = visible[i + 1];
+    if (u.role === 'user' && a.role === 'assistant' && !a.failed && a.content) {
       pairs.push([u.content, a.content]);
       i++;
     }
@@ -27,9 +44,12 @@ export function ArtesChat({ active, onClose }: { active: boolean; onClose: () =>
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
+  const [attachment, setAttachment] = useState<Attachment | null>(null);
+  const [attachError, setAttachError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (active) inputRef.current?.focus();
@@ -40,33 +60,27 @@ export function ArtesChat({ active, onClose }: { active: boolean; onClose: () =>
     if (el) el.scrollTop = el.scrollHeight;
   }, [messages]);
 
-  // Hủy request đang chạy khi rời trang
   useEffect(() => () => abortRef.current?.abort(), []);
 
-  function patchLast(fn: (m: Msg) => Msg) {
+  function patchAt(index: number, fn: (m: Msg) => Msg) {
     setMessages((prev) => {
-      if (!prev.length) return prev;
+      if (index < 0 || index >= prev.length) return prev;
       const next = prev.slice();
-      next[next.length - 1] = fn(next[next.length - 1]);
+      next[index] = fn(next[index]);
       return next;
     });
   }
 
-  async function send(text: string) {
-    const message = text.trim();
-    if (!message || busy) return;
-    const history = buildHistory(messages);
-    setMessages((prev) => [...prev, { role: 'user', content: message }, { role: 'assistant', content: '', pending: true }]);
-    setInput('');
-    setBusy(true);
+  /** Gọi API và stream nội dung vào tin trả lời tại vị trí `index`. Trả về phần đã nhận và lỗi nếu có. */
+  async function streamInto(index: number, message: string, history: [string, string][], att: Attachment | null) {
     const ctrl = new AbortController();
     abortRef.current = ctrl;
-
+    let received = '';
     try {
       const res = await fetch('/api/artes', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message, history }),
+        body: JSON.stringify({ message, history, attachment: att ? { name: att.name, dataUrl: att.dataUrl } : null }),
         signal: ctrl.signal,
       });
       if (!res.ok || !res.body) {
@@ -93,18 +107,60 @@ export function ArtesChat({ active, onClose }: { active: boolean; onClose: () =>
             break;
           }
           const evt = JSON.parse(payload) as { content?: string; error?: string };
-          if (evt.error) {
-            patchLast((m) => ({ ...m, pending: false, failed: true, content: evt.error ?? 'Lỗi không xác định.' }));
-          } else if (evt.content) {
-            patchLast((m) => ({ ...m, pending: false, content: m.content + evt.content }));
+          if (evt.error) throw new Error(evt.error);
+          if (evt.content) {
+            received += evt.content;
+            patchAt(index, (m) => ({ ...m, pending: false, content: m.content + evt.content }));
           }
         }
       }
-      patchLast((m) => ({ ...m, pending: false }));
+      return { received, error: null as string | null };
     } catch (err) {
-      if (ctrl.signal.aborted) return;
+      if (ctrl.signal.aborted) return { received, error: 'ABORTED' };
       const msg = err instanceof Error ? err.message : 'Không gửi được tin nhắn.';
-      patchLast((m) => ({ ...m, pending: false, failed: true, content: msg }));
+      return { received, error: msg };
+    } finally {
+      abortRef.current = null;
+    }
+  }
+
+  async function send(text: string) {
+    const message = text.trim();
+    if ((!message && !attachment) || busy) return;
+    const att = attachment;
+    const history = buildHistory(messages);
+    const nav = matchNavIntent(message);
+    const userIndex = messages.length;
+    const replyIndex = userIndex + 1;
+
+    setMessages((prev) => [
+      ...prev,
+      { role: 'user', content: message || `(đã gửi ${att?.name ?? 'tệp'})`, attachmentName: att?.name },
+      { role: 'assistant', content: '', pending: true, nav },
+    ]);
+    setInput('');
+    setAttachment(null);
+    setBusy(true);
+
+    try {
+      let result = await streamInto(replyIndex, message || 'Hãy mô tả nội dung của tệp này.', history, att);
+      if (result.error === 'ABORTED') return;
+
+      // Tự tiếp tục khi câu trả lời có vẻ bị cắt giữa chừng
+      let continues = 0;
+      while (!result.error && looksTruncated(result.received) && continues < ARTES_MAX_AUTO_CONTINUE) {
+        continues++;
+        const partial = result.received;
+        const contHistory: [string, string][] = [...history, [message || 'Hãy mô tả nội dung của tệp này.', partial]].slice(-ARTES_MAX_HISTORY) as [string, string][];
+        result = await streamInto(replyIndex, 'Continue.', contHistory, null);
+        if (result.error === 'ABORTED') return;
+      }
+
+      if (result.error) {
+        patchAt(replyIndex, (m) => ({ ...m, pending: false, failed: true, content: result.error ?? 'Lỗi không xác định.' }));
+      } else {
+        patchAt(replyIndex, (m) => ({ ...m, pending: false }));
+      }
     } finally {
       setBusy(false);
       abortRef.current = null;
@@ -115,6 +171,26 @@ export function ArtesChat({ active, onClose }: { active: boolean; onClose: () =>
     abortRef.current?.abort();
     setMessages([]);
     setBusy(false);
+    setAttachment(null);
+  }
+
+  function onPickFile(e: React.ChangeEvent<HTMLInputElement>) {
+    setAttachError(null);
+    const f = e.target.files?.[0];
+    e.target.value = '';
+    if (!f) return;
+    if (!kindFromMime(f.type)) {
+      setAttachError('Chỉ nhận ảnh, âm thanh hoặc video.');
+      return;
+    }
+    if (f.size > ARTES_MAX_ATTACHMENT_BYTES) {
+      setAttachError('Tệp vượt quá 4 MB. Hãy chọn tệp nhỏ hơn.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => setAttachment({ name: f.name, dataUrl: String(reader.result) });
+    reader.onerror = () => setAttachError('Không đọc được tệp này.');
+    reader.readAsDataURL(f);
   }
 
   return (
@@ -147,17 +223,27 @@ export function ArtesChat({ active, onClose }: { active: boolean; onClose: () =>
             </div>
           </div>
         )}
-        {messages.map((m, i) => (
-          <div key={i} className={m.role === 'user' ? styles.bubbleUser : `${styles.bubbleArtes} ${m.failed ? styles.bubbleError : ''}`}>
-            {m.role === 'assistant' && m.pending && !m.content ? (
-              <span className={styles.typing}>Artes đang trả lời…</span>
-            ) : m.role === 'assistant' && !m.failed ? (
-              <SafeMarkdown text={m.content} />
-            ) : (
-              <span className={styles.plain}>{m.content}</span>
-            )}
-          </div>
-        ))}
+        {messages.map((m, i) =>
+          m.hidden ? null : (
+            <React.Fragment key={i}>
+              <div className={m.role === 'user' ? styles.bubbleUser : `${styles.bubbleArtes} ${m.failed ? styles.bubbleError : ''}`}>
+                {m.attachmentName && <div className={styles.fileChip}>📎 {m.attachmentName}</div>}
+                {m.role === 'assistant' && m.pending && !m.content ? (
+                  <span className={styles.typing}>Artes đang trả lời…</span>
+                ) : m.role === 'assistant' && !m.failed ? (
+                  <SafeMarkdown text={m.content} />
+                ) : (
+                  <span className={styles.plain}>{m.content}</span>
+                )}
+              </div>
+              {m.role === 'assistant' && m.nav && (
+                <LocalizedLink href={m.nav.path} className={styles.navBtn}>
+                  Đi tới {m.nav.label} →
+                </LocalizedLink>
+              )}
+            </React.Fragment>
+          ),
+        )}
       </div>
 
       <form
@@ -167,6 +253,15 @@ export function ArtesChat({ active, onClose }: { active: boolean; onClose: () =>
           send(input);
         }}
       >
+        {attachment && (
+          <div className={styles.attachRow}>
+            <span className={styles.fileChip}>📎 {attachment.name}</span>
+            <button type="button" className={styles.iconBtn} onClick={() => setAttachment(null)} aria-label="Bỏ tệp đính kèm">
+              ✕
+            </button>
+          </div>
+        )}
+        {attachError && <div className={styles.attachError} role="alert">{attachError}</div>}
         <textarea
           ref={inputRef}
           className={styles.textarea}
@@ -184,10 +279,16 @@ export function ArtesChat({ active, onClose }: { active: boolean; onClose: () =>
           aria-label="Tin nhắn cho Artes"
         />
         <div className={styles.composerFoot}>
-          <span className={styles.counter}>
-            {input.length}/{ARTES_MAX_MESSAGE_CHARS}
-          </span>
-          <button type="submit" className={styles.sendBtn} disabled={busy || !input.trim()}>
+          <div className={styles.footLeft}>
+            <button type="button" className={styles.attachBtn} onClick={() => fileRef.current?.click()} disabled={busy}>
+              Đính kèm
+            </button>
+            <input ref={fileRef} type="file" accept={ACCEPT} onChange={onPickFile} hidden />
+            <span className={styles.counter}>
+              {input.length}/{ARTES_MAX_MESSAGE_CHARS}
+            </span>
+          </div>
+          <button type="submit" className={styles.sendBtn} disabled={busy || (!input.trim() && !attachment)}>
             Gửi
           </button>
         </div>

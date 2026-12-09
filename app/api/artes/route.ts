@@ -1,19 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { Client } from '@gradio/client';
+import { Client, handle_file } from '@gradio/client';
 import { requireServerUser } from '@/lib/supabase/server';
 import { loadChatSettings } from '@/lib/chat/settings-db';
 import { artesSystemPrompt } from '@/lib/artes/persona';
 import { parseArtesBody } from '@/lib/artes/validate';
 import { checkArtesRate } from '@/lib/artes/rate-limit';
+import { buildPayload, extractAnswer, pickEndpoint, type SpaceParam } from '@/lib/artes/space';
 
 /**
- * Artes: chat với Qwen3.5-Omni qua Hugging Face Space (/chat_predict, chỉ văn bản).
+ * Artes: chat với Qwen3.5-Omni qua Hugging Face Space.
  *
- * Ràng buộc của v106:
  * - Bắt buộc đăng nhập.
- * - Chỉ DỌC cài đặt chat (select). Không ghi Supabase, không lưu hội thoại, không trừ token.
- * - System prompt và temperature / top-p lấy đúng từ cài đặt chat của người dùng.
- * - Không log nội dung tin nhắn, chỉ log tên lỗi.
+ * - Chỉ ĐỌC cài đặt chat (select). Không ghi Supabase, không lưu hội thoại, không trừ token.
+ * - System prompt, temperature, top-p lấy từ cài đặt chat của người dùng.
+ * - Tên endpoint và tham số lấy từ view_api() của Space lúc chạy, không đoán cứng.
+ * - Không log nội dung tin nhắn. Chỉ log tên endpoint và tên tham số để chẩn đoán.
  */
 const SPACE = (process.env.ARTES_SPACE || process.env.CHAT_SPACE || 'Qwen/Qwen3.5-Omni-Offline-Demo').trim();
 const SPACE_TOKEN = process.env.ARTES_SPACE_HF_TOKEN || process.env.CHAT_SPACE_HF_TOKEN || '';
@@ -23,14 +24,14 @@ function errorResponse(status: number, code: string, message: string, headers?: 
   return NextResponse.json({ error: { code, message } }, { status, headers });
 }
 
-/** Tách phần <think>…</think> nếu model trả về. Giống logic của tab Chat. */
-function splitThink(text: string): { reasoning: string; content: string } {
+/** Tách phần <think>…</think> nếu model trả về. */
+function splitThink(text: string): string {
   const trimmed = text.trimStart();
-  if (!trimmed.startsWith('<think>')) return { reasoning: '', content: text };
+  if (!trimmed.startsWith('<think>')) return text;
   const rest = trimmed.slice('<think>'.length);
   const close = rest.indexOf('</think>');
-  if (close === -1) return { reasoning: rest, content: '' };
-  return { reasoning: rest.slice(0, close), content: rest.slice(close + '</think>'.length) };
+  if (close === -1) return '';
+  return rest.slice(close + '</think>'.length);
 }
 
 export async function POST(req: NextRequest) {
@@ -53,10 +54,9 @@ export async function POST(req: NextRequest) {
   const parsed = parseArtesBody(raw);
   if (!parsed.ok) return errorResponse(400, 'BAD_REQUEST', parsed.error);
 
-  // Chỉ đọc cài đặt chat. loadChatSettings chỉ thực hiện select.
   const settings = await loadChatSettings(auth.user.id);
   const system = artesSystemPrompt(settings.system_prompt);
-  const { message, history } = parsed.value;
+  const { message, history, attachment } = parsed.value;
 
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
@@ -64,31 +64,35 @@ export async function POST(req: NextRequest) {
       const send = (obj: unknown) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(obj)}\n\n`));
       try {
         const client = await Client.connect(SPACE, SPACE_TOKEN ? { token: SPACE_TOKEN as `hf_${string}` } : {});
-        const historyMessages = history.flatMap(([u, a]) => [
-          { role: 'user', content: u },
-          { role: 'assistant', content: a },
-        ]);
-        const result: any = await client.predict('/chat_predict', {
-          text: message,
-          audio: null,
-          image: null,
-          video: null,
-          history: historyMessages,
-          system_prompt: system,
+        const api: any = await client.view_api();
+        const endpoints = Object.keys(api?.named_endpoints ?? {});
+        const endpoint = pickEndpoint(endpoints);
+        if (!endpoint) throw new Error(`Không tìm thấy endpoint chat. Có: ${endpoints.join(', ')}`);
+        const params: SpaceParam[] = api.named_endpoints[endpoint]?.parameters ?? [];
+
+        const file = attachment ? handle_file(new Blob([Buffer.from(attachment.base64, 'base64')], { type: attachment.mime })) : null;
+        const payload = buildPayload(params, {
+          message,
+          history,
+          system,
           temperature: settings.temperature,
           top_p: settings.top_p,
           top_k: TOP_K,
+          attachment: attachment ? { kind: attachment.kind, file } : null,
         });
-        const raw = typeof result?.data?.[0] === 'string' ? result.data[0] : '';
-        const { content } = splitThink(raw);
-        if (!content.trim()) throw new Error('Space trả về nội dung rỗng.');
-        // Phần suy nghĩ (nếu có) không gửi ra giao diện Artes
-        send({ content: content.trim() });
+
+        const result: any = await client.predict(endpoint, payload);
+        const answer = extractAnswer(result?.data);
+        if (!answer) throw new Error('Space trả về nội dung không đọc được.');
+        const content = splitThink(answer).trim();
+        if (!content) throw new Error('Space trả về nội dung rỗng.');
+
+        send({ content });
         controller.enqueue(encoder.encode('data: [DONE]\n\n'));
       } catch (err) {
         if (!req.signal.aborted) {
-          console.error('[api/artes] space failed', err instanceof Error ? err.name : err);
-          send({ error: 'Artes chưa trả lời được lúc này. Space có thể đang khởi động lại, bạn thử lại sau ít phút nhé.' });
+          console.error('[api/artes] space failed', err instanceof Error ? err.name : err, err instanceof Error ? err.message.slice(0, 300) : '');
+          send({ error: 'Artes chưa trả lời được lúc này. Bạn thử lại sau ít phút nhé.' });
           controller.enqueue(encoder.encode('data: [DONE]\n\n'));
         }
       } finally {

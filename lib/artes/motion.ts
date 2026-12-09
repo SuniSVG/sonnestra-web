@@ -84,3 +84,11 @@ export function pickRoamTarget(bounds: Rect, avoid: Rect[], fig: Size, rand: () 
   }
   return fallback;
 }
+
+/** Giữ Artes trong khung nhìn khi người dùng kéo. */
+export function clampToViewport(p: Point, viewport: Size, fig: Size = FIG): Point {
+  return {
+    x: clamp(p.x, 0, Math.max(0, viewport.w - fig.w)),
+    y: clamp(p.y, 0, Math.max(0, viewport.h - fig.h)),
+  };
+}

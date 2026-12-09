@@ -3,8 +3,14 @@ import { DEFAULT_SYSTEM_PROMPT } from '../lib/chat/settings-core.ts';
 import { ARTES_NAME_LINE, artesSystemPrompt } from '../lib/artes/persona.ts';
 import { parseArtesBody, ARTES_MAX_HISTORY, ARTES_MAX_MESSAGE_CHARS } from '../lib/artes/validate.ts';
 import { checkArtesRate } from '../lib/artes/rate-limit.ts';
+import { matchNavIntent } from '../lib/artes/nav.ts';
+import { buildPayload, extractAnswer, pickEndpoint, type SpaceParam } from '../lib/artes/space.ts';
+import { looksTruncated } from '../lib/artes/continue.ts';
+import { parseDataUrl, kindFromMime } from '../lib/artes/attachments.ts';
+import { CHATTER_LINES, pickLine } from '../lib/artes/chatter.ts';
 import {
   FIG,
+  clampToViewport,
   arcControl,
   easeInOutCubic,
   flightDuration,
@@ -91,12 +97,142 @@ function testMotion() {
   }
 }
 
+function testNav() {
+  console.log('  • dẫn trang tới chỗ có sẵn');
+  check(matchNavIntent('dẫn tôi đến bảng giá')?.path === '/pricing', 'dẫn tới bảng giá');
+  check(matchNavIntent('Đưa mình tới trang lồng tiếng')?.path === '/voice', 'đưa tới lồng tiếng');
+  check(matchNavIntent('mở trang cài đặt giúp mình')?.path === '/settings', 'mở cài đặt');
+  check(matchNavIntent('chuyển sang dịch phụ đề')?.path === '/translate', 'chuyển sang dịch phụ đề');
+  check(matchNavIntent('bảng giá là bao nhiêu?') === null, 'hỏi giá không có động từ chuyển trang thì không tạo nút');
+  check(matchNavIntent('tạo video quảng cáo cho tôi') === null, 'yêu cầu tạo nội dung không bị coi là dẫn trang');
+  check(matchNavIntent('dẫn tôi đi đâu đó') === null, 'không có tên trang thì không đoán');
+}
+
+function testChatter() {
+  console.log('  • lời nói ngẫu nhiên');
+  check(CHATTER_LINES.length >= 5, 'có đủ câu nói');
+  let seed = 3;
+  const rnd = () => {
+    seed = (seed * 9301 + 49297) % 233280;
+    return seed / 233280;
+  };
+  let last: string | undefined;
+  for (let i = 0; i < 50; i++) {
+    const l = pickLine(CHATTER_LINES, rnd, last);
+    check(CHATTER_LINES.includes(l), 'câu nói nằm trong danh sách');
+    check(l !== last, 'không lặp lại câu vừa nói');
+    last = l;
+  }
+  check(pickLine(['a'], rnd) === 'a', 'một câu thì luôn trả về câu đó');
+}
+
+function testClamp() {
+  console.log('  • giữ Artes trong khung nhìn khi kéo');
+  const vp = { w: 1000, h: 700 };
+  const p = clampToViewport({ x: -300, y: 9999 }, vp);
+  check(p.x === 0 && p.y === vp.h - FIG.h, 'kéo ra ngoài thì dừng ở mép');
+  const q = clampToViewport({ x: 400, y: 200 }, vp);
+  check(q.x === 400 && q.y === 200, 'trong khung nhìn thì giữ nguyên');
+}
+
+const SPACE_PARAMS: SpaceParam[] = [
+  { parameter_name: 'text', label: 'Task text', parameter_has_default: false, example_input: 'hi' },
+  { parameter_name: 'audio', label: 'Audio', parameter_has_default: true },
+  { parameter_name: 'image', label: 'Image', parameter_has_default: true },
+  { parameter_name: 'video', label: 'Video', parameter_has_default: true },
+  { parameter_name: 'history', label: 'History', example_input: [] },
+  { parameter_name: 'system_prompt', label: 'System Prompt', parameter_has_default: true },
+  { parameter_name: 'temperature', label: 'Temperature', parameter_has_default: true },
+  { parameter_name: 'top_p', label: 'Top P', parameter_has_default: true },
+  { parameter_name: 'top_k', label: 'Top K', parameter_has_default: true },
+  { parameter_name: 'enable_thinking', label: 'Thinking', parameter_has_default: true },
+];
+
+function testSpaceCall() {
+  console.log('  • gọi Space theo schema thật');
+  check(pickEndpoint(['/chat_predict', '/other']) === '/chat_predict', 'ưu tiên /chat_predict');
+  check(pickEndpoint(['/run_chat', '/asr']) === '/run_chat', 'tìm endpoint có chữ chat khi tên đổi');
+  check(pickEndpoint(['/asr']) === null, 'không có endpoint chat thì trả về null');
+
+  const input = {
+    message: 'xin chào',
+    history: [['hỏi', 'đáp']] as [string, string][],
+    system: 'SYS',
+    temperature: 0.7,
+    top_p: 0.8,
+    top_k: 20,
+    attachment: null,
+  };
+  const p = buildPayload(SPACE_PARAMS, input);
+  check(p.text === 'xin chào', 'tin nhắn vào đúng tham số text');
+  check(p.system_prompt === 'SYS', 'system prompt vào đúng tham số');
+  check(p.temperature === 0.7 && p.top_p === 0.8 && p.top_k === 20, 'tham số sinh được truyền đúng');
+  check(p.image === null && p.audio === null && p.video === null, 'không đính kèm thì các tệp là null');
+  check(!('enable_thinking' in p), 'tham số có mặc định và không liên quan thì bỏ qua');
+  check(Array.isArray(p.history) && (p.history as any[])[0].role === 'user', 'lịch sử theo dạng role/content khi ví dụ là object');
+
+  const pairParams: SpaceParam[] = [{ parameter_name: 'history', example_input: [['a', 'b']] }];
+  const pairs = buildPayload(pairParams, input).history as unknown[];
+  check(Array.isArray(pairs) && Array.isArray(pairs[0]), 'lịch sử theo dạng cặp khi ví dụ là cặp');
+
+  const withImg = buildPayload(SPACE_PARAMS, { ...input, attachment: { kind: 'image', file: 'FILE' } });
+  check(withImg.image === 'FILE' && withImg.audio === null, 'ảnh đính kèm vào đúng tham số image');
+
+  const unknownReq = buildPayload([{ parameter_name: 'mystery', example_input: 'ex' }], input);
+  check(unknownReq.mystery === 'ex', 'tham số bắt buộc lạ dùng ví dụ của Space');
+}
+
+function testAnswer() {
+  console.log('  • đọc câu trả lời');
+  check(extractAnswer(['Xin chào']) === 'Xin chào', 'chuỗi đầu tiên là câu trả lời');
+  check(extractAnswer(['', 'Trả lời']) === 'Trả lời', 'bỏ qua chuỗi rỗng');
+  check(extractAnswer([['hỏi', 'đáp']]) === 'đáp', 'lịch sử dạng cặp: lấy phần trả lời cuối');
+  check(extractAnswer([[['q1', 'a1'], ['q2', 'a2']]]) === 'a2', 'danh sách cặp lồng trong một phần tử: lấy trả lời cuối');
+  check(extractAnswer([{ role: 'assistant', content: 'ok' }]) === 'ok', 'object có content');
+  check(extractAnswer([]) === null && extractAnswer(null) === null, 'kết quả rỗng trả về null');
+}
+
+function testTruncation() {
+  console.log('  • tự tiếp tục khi bị cắt');
+  check(!looksTruncated('Câu ngắn'), 'câu ngắn không coi là bị cắt');
+  const full = 'Đây là câu trả lời đầy đủ. '.repeat(40) + 'Hết.';
+  check(!looksTruncated(full), 'đoạn dài kết thúc bằng dấu chấm thì không cắt');
+  const cut = 'Đây là câu trả lời dài nhưng đang viết dở dang và ' .repeat(20) + 'đoạn cuối chưa xong';
+  check(looksTruncated(cut), 'đoạn dài kết thúc giữa câu thì coi là bị cắt');
+  const code = 'Mở đầu. '.repeat(90) + '\n```js\nconst a = 1;';
+  check(looksTruncated(code), 'khối code chưa đóng thì coi là bị cắt');
+}
+
+function testAttachments() {
+  console.log('  • tệp đính kèm');
+  const png = 'data:image/png;base64,iVBORw0KGgo=';
+  const parts = parseDataUrl(png);
+  check(parts?.mime === 'image/png', 'đọc được data URL ảnh');
+  check(kindFromMime('video/mp4') === 'video' && kindFromMime('audio/mpeg') === 'audio', 'nhận diện loại tệp theo MIME');
+  check(kindFromMime('application/pdf') === null, 'từ chối tệp không hỗ trợ');
+  check(parseDataUrl('không phải data url') === null, 'từ chối chuỗi sai định dạng');
+  const huge = 'data:image/png;base64,' + 'A'.repeat(Math.ceil((4 * 1024 * 1024 * 4) / 3) + 8);
+  check(parseDataUrl(huge) === null, 'từ chối tệp quá 4 MB');
+  const bad = parseArtesBody({ message: 'x', attachment: { name: 'a.pdf', dataUrl: 'data:application/pdf;base64,QUFB' } });
+  check(bad.ok === false, 'tệp PDF bị từ chối khi xác thực');
+  const ok = parseArtesBody({ message: '', attachment: { name: 'a.png', dataUrl: png } });
+  check(ok.ok === true && ok.value.attachment?.kind === 'image' && ok.value.message.length > 0, 'chỉ đính kèm không có chữ vẫn được nhận và có câu mặc định');
+  check(parseArtesBody({ message: '  ' }).ok === false, 'không chữ và không tệp thì bị từ chối');
+}
+
 export function runArtesTests() {
   console.log('\n🧪 Artes');
   testPersona();
   testValidate();
   testRate();
   testMotion();
+  testNav();
+  testChatter();
+  testClamp();
+  testSpaceCall();
+  testAnswer();
+  testTruncation();
+  testAttachments();
   console.log('✅ Artes: OK');
 }
 

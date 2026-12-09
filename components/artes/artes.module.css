@@ -372,3 +372,125 @@
   opacity: 0.45;
   cursor: not-allowed;
 }
+
+/* ---------- Nút dẫn đường trong khung chat ---------- */
+.navBtn {
+  align-self: flex-start;
+  display: inline-block;
+  background: var(--artes-red);
+  color: var(--artes-white);
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 13px;
+  padding: 6px 12px;
+  border-radius: 999px;
+}
+.navBtn:hover {
+  background: #b91c1c;
+}
+.navBtn:focus-visible {
+  outline: 3px solid var(--artes-green);
+  outline-offset: 2px;
+}
+
+/* ---------- Bong bóng lời nói ---------- */
+.bubble {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translate(-50%, -6px);
+  margin-bottom: 4px;
+  max-width: 240px;
+  white-space: normal;
+  background: var(--artes-white);
+  color: var(--artes-green-deep);
+  border: 2px solid var(--artes-green);
+  border-radius: 14px;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: 0 6px 16px rgba(20, 83, 45, 0.2);
+  pointer-events: none;
+  animation: bubbleIn 0.25s ease-out;
+}
+.bubble::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -8px;
+  width: 12px;
+  height: 12px;
+  background: var(--artes-white);
+  border-right: 2px solid var(--artes-green);
+  border-bottom: 2px solid var(--artes-green);
+  transform: translateX(-50%) rotate(45deg);
+}
+@keyframes bubbleIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 2px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -6px);
+  }
+}
+
+/* Nhân vật có thể kéo: chỉ phần thân nhận chuột */
+.grab {
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.grabbing {
+  cursor: grabbing;
+}
+
+/* ---------- Đính kèm tệp ---------- */
+.footLeft {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.attachBtn {
+  background: var(--artes-white);
+  color: var(--artes-green-deep);
+  border: 1.5px solid var(--artes-green);
+  border-radius: 10px;
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.attachBtn:hover:not(:disabled) {
+  background: #dcfce7;
+}
+.attachBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.attachRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.fileChip {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 600;
+  background: rgba(22, 163, 74, 0.12);
+  border: 1px dashed var(--artes-green);
+  border-radius: 8px;
+  padding: 2px 8px;
+  margin-bottom: 4px;
+  word-break: break-all;
+}
+.attachError {
+  font-size: 12px;
+  color: #991b1b;
+  background: #fef2f2;
+  border-radius: 8px;
+  padding: 4px 8px;
+}
