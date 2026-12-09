@@ -32,6 +32,10 @@ const TIMEOUT_MS = Number(process.env.MODELBEST_TIMEOUT_MS) || 600_000;
 
 const MAX_MESSAGE_CHARS = 8_000;
 const MAX_HISTORY_TURNS = 20;
+/** Phần trả lời trước đó được gửi lại khi tự tiếp tục, cần đủ dài để không mất nội dung. */
+const MAX_ASSISTANT_CHARS = 120_000;
+/** Lỗi do hết token/độ dài của Space: coi là bị cắt và tự tiếp tục. */
+const TOKEN_LIMIT_RE = /token|length|limit|reached/i;
 
 type HistoryTurn = [string, string];
 
@@ -80,7 +84,7 @@ function parseBody(raw: unknown): ChatBody | string {
   if (Array.isArray(b.history)) {
     for (const turn of b.history.slice(-MAX_HISTORY_TURNS)) {
       if (Array.isArray(turn) && typeof turn[0] === 'string' && typeof turn[1] === 'string') {
-        history.push([turn[0].slice(0, MAX_MESSAGE_CHARS), turn[1].slice(0, MAX_MESSAGE_CHARS * 2)]);
+        history.push([turn[0].slice(0, MAX_MESSAGE_CHARS), turn[1].slice(0, MAX_ASSISTANT_CHARS)]);
       }
     }
   }
@@ -131,6 +135,7 @@ function spaceResponse(body: ChatBody, req: NextRequest, system: string): Respon
       const send = (obj: unknown) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(obj)}\n\n`));
       let job: ReturnType<Awaited<ReturnType<typeof Client.connect>>['submit']> | null = null;
       let firstTokenAt: number | null = null;
+      let truncated = false;
       let prevReasoning = '';
       let prevContent = '';
       // Prompt gồm system + lịch sử + tin nhắn mới. Đây là ước lượng gần đúng, không tính các token đặc biệt của chat template.
@@ -173,6 +178,9 @@ function spaceResponse(body: ChatBody, req: NextRequest, system: string): Respon
           }
         }
 
+        // Suy nghĩ kết thúc mà không có câu trả lời: hết token giữa chừng.
+        if (!prevContent.trim() && prevReasoning.trim()) truncated = true;
+        if (truncated) send({ truncated: true });
         // Space không báo số token, nên tự ước tính bằng bộ đếm trong dự án: phần suy nghĩ và phần trả lời riêng.
         const totalS = (Date.now() - started) / 1000;
         const reasoningTokens = estimateTokens(prevReasoning);
@@ -195,8 +203,13 @@ function spaceResponse(body: ChatBody, req: NextRequest, system: string): Respon
         controller.enqueue(encoder.encode('data: [DONE]\n\n'));
       } catch (err) {
         if (!req.signal.aborted) {
-          console.error('[api/chat] space failed', err instanceof Error ? err.name : err);
-          send({ error: 'Không lấy được câu trả lời từ Space. Space có thể đang khởi động lại, hãy thử lại sau ít phút.' });
+          const detail = err instanceof Error ? err.message : '';
+          if (TOKEN_LIMIT_RE.test(detail)) {
+            send({ truncated: true });
+          } else {
+            console.error('[api/chat] space failed', err instanceof Error ? err.name : err);
+            send({ error: 'Không lấy được câu trả lời từ Space. Space có thể đang khởi động lại, hãy thử lại sau ít phút.' });
+          }
           controller.enqueue(encoder.encode('data: [DONE]\n\n'));
         }
       } finally {
@@ -287,6 +300,7 @@ export async function POST(req: NextRequest) {
       let buffer = '';
       let firstTokenAt: number | null = null;
       let usage: Record<string, number> | null = null;
+      let truncated = false;
       try {
         while (true) {
           const { value, done } = await reader.read();
@@ -317,6 +331,9 @@ export async function POST(req: NextRequest) {
               };
             }
 
+            // finish_reason = 'length' nghĩa là hết max_tokens giữa chừng.
+            if (payload?.choices?.[0]?.finish_reason === 'length') truncated = true;
+
             const delta = payload?.choices?.[0]?.delta;
             if (!delta) continue;
             const reasoning: string | undefined = delta.reasoning_content;
@@ -330,6 +347,7 @@ export async function POST(req: NextRequest) {
         }
 
         const totalS = (Date.now() - started) / 1000;
+        if (truncated) send({ truncated: true });
         if (usage) {
           send({
             usage: {

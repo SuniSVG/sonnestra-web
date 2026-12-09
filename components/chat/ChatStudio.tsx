@@ -1,10 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
-import remarkMath from 'remark-math';
-import rehypeKatex from 'rehype-katex';
+import { ReasoningBody, SafeMarkdown } from './SafeMarkdown';
 import 'katex/dist/katex.min.css';
 import {
   AlertCircle,
@@ -191,6 +188,89 @@ export default function ChatStudio() {
     return pairs;
   };
 
+  /** Số lần tự tiếp tục tối đa khi câu trả lời bị cắt vì hết token. */
+  const MAX_AUTO_CONTINUE = 3;
+  /** Lượt tiếp tục là tin nhắn ẩn: không hiển thị trong khung chat. */
+  const CONTINUE_PROMPT = 'Continue.';
+
+  /** Gửi một yêu cầu và ghi tiếp vào đúng khung trả lời. Trả về nội dung tích lũy và cờ bị cắt. */
+  const streamTurn = async (
+    message: string,
+    history: [string, string][],
+    assistantId: string,
+    controller: AbortController,
+    seed: { reasoning: string; content: string }
+  ): Promise<{ reasoning: string; content: string; truncated: boolean }> => {
+    const res = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message, history, thinking, temperature, top_p: topP }),
+      signal: controller.signal,
+    });
+
+    if (res.status === 401) {
+      setAuthRequired(true);
+      throw new Error(v('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.', 'Your session has expired. Please sign in again.'));
+    }
+    if (!res.ok || !res.body) {
+      const j = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
+      throw new Error(j?.error?.message || v(`Lỗi HTTP ${res.status}`, `HTTP error ${res.status}`));
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let reasoning = seed.reasoning;
+    let content = seed.content;
+    let truncated = false;
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const events = buffer.split('\n\n');
+      buffer = events.pop() ?? '';
+
+      for (const ev of events) {
+        const line = ev.split('\n').find((l) => l.startsWith('data:'));
+        if (!line) continue;
+        const data = line.slice(5).trim();
+        if (!data || data === '[DONE]') continue;
+
+        const msg = JSON.parse(data) as {
+          reasoning?: string;
+          content?: string;
+          usage?: Usage;
+          error?: string;
+          truncated?: boolean;
+        };
+
+        if (msg.truncated) truncated = true;
+        if (msg.error) patchAssistant(assistantId, (t) => ({ ...t, error: msg.error ?? null }));
+        if (msg.reasoning) reasoning += msg.reasoning;
+        if (msg.content) content += msg.content;
+        if (msg.reasoning || msg.content) {
+          const r = reasoning;
+          const c = content;
+          patchAssistant(assistantId, (t) => ({ ...t, reasoning: r, content: c }));
+        }
+        if (msg.usage) {
+          const u = msg.usage;
+          patchAssistant(assistantId, (t) => ({ ...t, usage: u }));
+          if (typeof u.total_tokens === 'number') {
+            setSession((s) => ({
+              input: s.input + (u.prompt_tokens ?? 0),
+              output: s.output + (u.completion_tokens ?? 0),
+              total: s.total + (u.total_tokens ?? 0),
+            }));
+          }
+        }
+      }
+    }
+
+    return { reasoning, content, truncated };
+  };
+
   const send = async (rawText: string, base: Turn[] = turns) => {
     const text = rawText.trim();
     if (!text || sending) return;
@@ -211,63 +291,18 @@ export default function ChatStudio() {
     abortRef.current = controller;
 
     try {
-      const res = await fetch('/api/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: text, history, thinking, temperature, top_p: topP }),
-        signal: controller.signal,
-      });
+      let segment = await streamTurn(text, history, assistantId, controller, { reasoning: '', content: '' });
+      let rounds = 0;
 
-      if (res.status === 401) {
-        setAuthRequired(true);
-        throw new Error(v('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.', 'Your session has expired. Please sign in again.'));
-      }
-      if (!res.ok || !res.body) {
-        const j = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
-        throw new Error(j?.error?.message || v(`Lỗi HTTP ${res.status}`, `HTTP error ${res.status}`));
-      }
-
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = '';
-      let reasoning = '';
-      let content = '';
-
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        const events = buffer.split('\n\n');
-        buffer = events.pop() ?? '';
-
-        for (const ev of events) {
-          const line = ev.split('\n').find((l) => l.startsWith('data:'));
-          if (!line) continue;
-          const data = line.slice(5).trim();
-          if (!data || data === '[DONE]') continue;
-
-          const msg = JSON.parse(data) as { reasoning?: string; content?: string; usage?: Usage; error?: string };
-
-          if (msg.error) patchAssistant(assistantId, (t) => ({ ...t, error: msg.error ?? null }));
-          if (msg.reasoning) reasoning += msg.reasoning;
-          if (msg.content) content += msg.content;
-          if (msg.reasoning || msg.content) {
-            const r = reasoning;
-            const c = content;
-            patchAssistant(assistantId, (t) => ({ ...t, reasoning: r, content: c }));
-          }
-          if (msg.usage) {
-            const u = msg.usage;
-            patchAssistant(assistantId, (t) => ({ ...t, usage: u }));
-            if (typeof u.total_tokens === 'number') {
-              setSession((s) => ({
-                input: s.input + (u.prompt_tokens ?? 0),
-                output: s.output + (u.completion_tokens ?? 0),
-                total: s.total + (u.total_tokens ?? 0),
-              }));
-            }
-          }
-        }
+      // Hết token giữa chừng: tự tiếp tục, phần mới nối vào cùng khung trả lời (lượt tiếp tục không hiển thị).
+      while (segment.truncated && rounds < MAX_AUTO_CONTINUE && !controller.signal.aborted) {
+        rounds += 1;
+        const soFar = segment.reasoning ? `<think>${segment.reasoning}</think>${segment.content}` : segment.content;
+        const continueHistory: [string, string][] = [...history, [text, soFar]];
+        segment = await streamTurn(CONTINUE_PROMPT, continueHistory, assistantId, controller, {
+          reasoning: segment.reasoning,
+          content: segment.content,
+        });
       }
 
       patchAssistant(assistantId, (t) => ({ ...t, pending: false }));
@@ -391,7 +426,7 @@ export default function ChatStudio() {
 
       {/* Thanh đầu trang */}
       <header className="relative z-10 shrink-0 border-b border-[#1E293B]/80 bg-[#0A0F1A]/80 backdrop-blur-md">
-        <div className="mx-auto flex max-w-4xl items-center gap-3 px-4 py-3">
+        <div className="mx-auto flex w-full items-center gap-3 px-4 py-3">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#34D399] to-[#06B6D4] shadow-md shadow-emerald-500/20">
             <Sparkles className="h-4.5 w-4.5 text-[#04110B]" />
           </div>
@@ -446,7 +481,7 @@ export default function ChatStudio() {
         </div>
 
         {showSettings && (
-          <div className="mx-auto grid max-w-4xl grid-cols-1 gap-4 px-4 pb-4 sm:grid-cols-2">
+          <div className="mx-auto grid w-full grid-cols-1 gap-4 px-4 pb-4 sm:grid-cols-2">
             <SliderCard
               label="Temperature"
               value={temperature}
@@ -516,7 +551,7 @@ export default function ChatStudio() {
 
       {/* Thống kê token của phiên */}
       <div className="relative z-10 shrink-0 px-4 py-2">
-        <div className="mx-auto flex max-w-4xl flex-wrap items-center gap-2 text-[11px] text-[#64748B]">
+        <div className="mx-auto flex w-full flex-wrap items-center gap-2 text-[11px] text-[#64748B]">
           <span className="mr-1 font-semibold uppercase tracking-wider">{v('Phiên này · ước tính', 'Session · estimated')}</span>
           <Chip label={v('Vào', 'In')} value={fmt(session.input)} />
           <Chip label={v('Ra', 'Out')} value={fmt(session.output)} />
@@ -526,7 +561,7 @@ export default function ChatStudio() {
 
       {/* Hội thoại */}
       <div ref={scrollRef} className="relative z-10 min-h-0 flex-1 overflow-y-auto scroll-smooth px-4 pb-6 pt-2">
-        <div className="mx-auto max-w-3xl space-y-7">
+        <div className="mx-auto w-full space-y-7">
           {empty && (
             <EmptyState
               title={v('Bạn muốn hỏi điều gì?', 'What would you like to ask?')}
@@ -556,7 +591,7 @@ export default function ChatStudio() {
 
       {/* Ô nhập */}
       <div className="relative z-10 shrink-0 bg-gradient-to-t from-[#0A0F1A] via-[#0A0F1A] to-transparent px-4 pb-4 pt-3">
-        <div className="mx-auto max-w-3xl">
+        <div className="mx-auto w-full">
           <div className="flex items-end gap-2 rounded-2xl border border-[#26324D] bg-[#0B1220]/95 p-2 shadow-xl shadow-black/30 transition-colors focus-within:border-[#34D399]/50">
             <textarea
               ref={textareaRef}
@@ -692,7 +727,7 @@ function EmptyState({
       </div>
       <h2 className="mt-5 text-2xl font-bold tracking-tight">{title}</h2>
       <p className="mt-2 max-w-md text-sm text-[#94A3B8]">{desc}</p>
-      <div className="mt-8 grid w-full max-w-2xl grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="mt-8 grid w-full grid-cols-1 gap-3 sm:grid-cols-2">
         {suggestions.map((s) => (
           <button
             key={s}
@@ -765,18 +800,14 @@ function AssistantMessage({
               <ChevronDown className="ml-auto h-3.5 w-3.5 transition-transform group-open:rotate-180" />
             </summary>
             <div className="chat-md mt-2.5 border-l-2 border-[#34D399]/30 pl-3 text-[13px] italic text-[#94A3B8]">
-              <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}>
-                {thinkingText.trim()}
-              </ReactMarkdown>
+              <ReasoningBody text={thinkingText.trim()} pending={turn.pending} />
             </div>
           </details>
         )}
 
         {answerReady ? (
           <div className="chat-md rounded-2xl rounded-tl-md border border-[#1E293B] bg-[#0F1729]/80 px-4 py-3 text-[15px] leading-relaxed text-[#E2E8F0] shadow-lg shadow-black/20">
-            <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}>
-              {answerText.trim()}
-            </ReactMarkdown>
+            <SafeMarkdown text={answerText.trim()} />
           </div>
         ) : turn.pending && !turn.error ? (
           <div className="inline-flex items-center gap-1.5 rounded-2xl border border-[#1E293B] bg-[#0F1729]/80 px-4 py-3.5" aria-label={v('Đang trả lời', 'Responding')}>

@@ -8,3 +8,8 @@
 - Mỗi lượt ghi rõ nguồn số đo: "ước tính" (bộ đếm trong dự án) hoặc "đo bởi API" (khi dùng chế độ `modelbest`).
 - Test mới: `tests/chat-settings.test.ts`.
 - Chạy migration `035_chat_settings.sql` trên Supabase trước khi deploy.
+
+## v93
+- Hết token giữa chừng (Space: suy nghĩ kết thúc không có câu trả lời, hoặc lỗi giới hạn token; ModelBest: `finish_reason = length`) thì server báo `truncated`.
+- Client tự gửi lượt tiếp tục ẩn ("Continue.") với phần đã sinh làm ngữ cảnh. Nội dung mới nối vào cùng khung trả lời, không hiện thông báo lỗi. Tối đa 3 lần tự tiếp tục mỗi lượt.
+- Lịch sử gửi lại cho phần trả lời dài tới 120.000 ký tự để không mất nội dung khi tiếp tục.
