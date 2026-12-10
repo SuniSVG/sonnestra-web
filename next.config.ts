@@ -50,7 +50,8 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
-        source: '/(.*)',
+        // Mọi trang trừ trang nhúng video (/embed/...), vì trang nhúng phải cho site khác đặt trong iframe
+        source: '/((?!embed/|en/embed/).*)',
         headers: [
           {
             key: 'X-Content-Type-Options',
@@ -82,6 +83,27 @@ const nextConfig: NextConfig = {
             key: 'Strict-Transport-Security',
             value: 'max-age=63072000; includeSubDomains; preload',
           },
+        ],
+      },
+      {
+        // Trang nhúng video: cho phép mọi site đặt trong iframe (không có X-Frame-Options, frame-ancestors *)
+        source: '/embed/:path*',
+        headers: [
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains; preload' },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+          { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+          { key: 'Content-Security-Policy', value: "frame-ancestors *; object-src 'none'; base-uri 'self'" },
+        ],
+      },
+      {
+        source: '/en/embed/:path*',
+        headers: [
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains; preload' },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+          { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+          { key: 'Content-Security-Policy', value: "frame-ancestors *; object-src 'none'; base-uri 'self'" },
         ],
       },
     ];

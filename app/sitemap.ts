@@ -2,7 +2,7 @@ import { MetadataRoute } from 'next';
 import { languageAlternates, localizedUrls } from '@/lib/seo/meta';
 
 /** Ngày sửa đổi cố định theo nhóm trang, không dùng thời điểm hiện tại để công cụ tìm kiếm không thấy trang "đổi" liên tục. */
-const LAST_CONTENT_UPDATE = new Date('2026-11-13');
+const LAST_CONTENT_UPDATE = new Date('2026-12-10');
 const LAST_LEGAL_UPDATE = new Date('2026-11-12');
 
 type PageSpec = { path: string; lastModified: Date; changeFrequency: NonNullable<MetadataRoute.Sitemap[number]['changeFrequency']>; priority: number };
@@ -11,6 +11,8 @@ const PAGES: PageSpec[] = [
   { path: '/', lastModified: LAST_CONTENT_UPDATE, changeFrequency: 'weekly', priority: 1.0 },
   { path: '/pricing', lastModified: LAST_CONTENT_UPDATE, changeFrequency: 'weekly', priority: 0.9 },
   { path: '/products', lastModified: LAST_CONTENT_UPDATE, changeFrequency: 'weekly', priority: 0.8 },
+  // Thư viện video công khai. Từng trang video nằm trong /video-sitemap.xml (có thẻ video:video).
+  { path: '/videos', lastModified: LAST_CONTENT_UPDATE, changeFrequency: 'daily', priority: 0.8 },
   { path: '/voice', lastModified: LAST_CONTENT_UPDATE, changeFrequency: 'monthly', priority: 0.6 },
   { path: '/updates', lastModified: LAST_CONTENT_UPDATE, changeFrequency: 'weekly', priority: 0.6 },
   { path: '/terms', lastModified: LAST_LEGAL_UPDATE, changeFrequency: 'monthly', priority: 0.4 },

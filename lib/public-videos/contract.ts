@@ -6,6 +6,8 @@ import { z } from 'zod';
  */
 
 export const PUBLIC_VIDEO_MEDIA_PATH = '/public/';
+/** Bucket công khai trên Supabase Storage chứa ảnh bìa video (migration 037). */
+export const PUBLIC_VIDEO_THUMB_BUCKET = 'public-video-thumbs';
 export const COMMENT_MAX_LENGTH = 1000;
 export const COMMENTS_PAGE_LIMIT = 100;
 export const SEARCH_MAX_LENGTH = 100;
@@ -54,6 +56,8 @@ export interface PublicVideoRow {
   comment_count: number;
   view_count: number;
   created_at: string;
+  /** Tên file ảnh bìa trong bucket public-video-thumbs. Null với video cũ chưa có ảnh bìa. */
+  thumbnail_path?: string | null;
 }
 
 /** Dạng trả về cho trình duyệt. url là link đầy đủ tới VPS, không có chữ ký. */
@@ -62,6 +66,8 @@ export interface PublicVideo {
   title: string;
   description: string;
   url: string | null;
+  /** Link ảnh bìa công khai, null nếu video chưa có ảnh bìa. */
+  thumbnailUrl: string | null;
   durationSeconds: number | null;
   viewCount: number;
   likeCount: number;
@@ -88,12 +94,25 @@ export function buildPublicVideoUrl(storageKey: string, mediaBase: string | unde
   return `${base}${PUBLIC_VIDEO_MEDIA_PATH}${encodeURIComponent(storageKey)}`;
 }
 
-export function toPublicVideo(row: PublicVideoRow, liked: boolean, mediaBase: string | undefined): PublicVideo {
+/** Link công khai của ảnh bìa: <SUPABASE_URL>/storage/v1/object/public/public-video-thumbs/<path>. */
+export function buildThumbnailUrl(path: string | null | undefined, supabaseUrl: string | undefined): string | null {
+  if (!path || !supabaseUrl) return null;
+  const base = supabaseUrl.replace(/\/+$/, '');
+  return `${base}/storage/v1/object/public/${PUBLIC_VIDEO_THUMB_BUCKET}/${encodeURIComponent(path)}`;
+}
+
+export function toPublicVideo(
+  row: PublicVideoRow,
+  liked: boolean,
+  mediaBase: string | undefined,
+  supabaseUrl?: string
+): PublicVideo {
   return {
     id: row.id,
     title: row.title,
     description: row.description,
     url: buildPublicVideoUrl(row.storage_key, mediaBase),
+    thumbnailUrl: buildThumbnailUrl(row.thumbnail_path, supabaseUrl),
     durationSeconds: row.duration_seconds,
     viewCount: row.view_count ?? 0,
     likeCount: row.like_count,
@@ -134,4 +153,81 @@ export async function readApiError(res: Response, fallback: string): Promise<str
   } catch {
     return fallback;
   }
+}
+
+/** Thời lượng theo ISO 8601 (PT1M5S) cho dữ liệu có cấu trúc VideoObject. */
+export function isoDuration(seconds: number | null): string | undefined {
+  if (seconds === null || !Number.isFinite(seconds) || seconds <= 0) return undefined;
+  const total = Math.round(seconds);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  return `PT${h ? `${h}H` : ''}${m ? `${m}M` : ''}${s || (!h && !m) ? `${s}S` : ''}`;
+}
+
+/** Cắt mô tả cho thẻ meta: gọn một dòng, tối đa max ký tự, cắt ở ranh giới từ. */
+export function metaDescription(text: string, max = 155): string {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  if (clean.length <= max) return clean;
+  const cut = clean.slice(0, max - 1);
+  const space = cut.lastIndexOf(' ');
+  return `${(space > max * 0.6 ? cut.slice(0, space) : cut).replace(/[\s,.;:–-]+$/, '')}…`;
+}
+
+/** Độ dài tối đa của phần chữ trong đường dẫn video. */
+const SLUG_MAX_LENGTH = 70;
+const UUID_TAIL_RE = /([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+
+/**
+ * Phần chữ trong đường dẫn, lấy từ tiêu đề: bỏ dấu tiếng Việt, đ -> d, chữ thường, nối bằng "-".
+ * "Mèo Con Phi Hành Gia!" -> "meo-con-phi-hanh-gia". Tiêu đề không có chữ cái Latin thì trả về "".
+ */
+export function videoSlug(title: string): string {
+  const base = title
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  if (base.length <= SLUG_MAX_LENGTH) return base;
+  const cut = base.slice(0, SLUG_MAX_LENGTH);
+  const dash = cut.lastIndexOf('-');
+  return (dash > SLUG_MAX_LENGTH / 2 ? cut.slice(0, dash) : cut).replace(/-+$/, '');
+}
+
+/** Đoạn đường dẫn của một video: "<slug>-<uuid>", hoặc chỉ "<uuid>" khi tiêu đề không tạo được slug. */
+export function videoSegment(video: { id: string; title: string }): string {
+  const slug = videoSlug(video.title);
+  return slug ? `${slug}-${video.id}` : video.id;
+}
+
+/** Đường dẫn chuẩn (canonical) của trang video, chưa có tiền tố ngôn ngữ. */
+export function videoPath(video: { id: string; title: string }): string {
+  return `/videos/${videoSegment(video)}`;
+}
+
+/** Đường dẫn trang nhúng (iframe) của video. */
+export function videoEmbedPath(video: { id: string }): string {
+  return `/embed/video/${video.id}`;
+}
+
+/**
+ * Lấy mã video từ đoạn đường dẫn. Chấp nhận cả dạng cũ "<uuid>" lẫn dạng mới "<slug>-<uuid>".
+ * Trả về null nếu không có UUID ở cuối.
+ */
+export function parseVideoSegment(segment: string): string | null {
+  let decoded = segment;
+  try {
+    decoded = decodeURIComponent(segment);
+  } catch {
+    return null;
+  }
+  const m = decoded.match(UUID_TAIL_RE);
+  if (!m) return null;
+  // Dạng có slug phải ngăn cách bằng "-" ngay trước UUID
+  const before = decoded.slice(0, decoded.length - m[1].length);
+  if (before.length > 0 && !before.endsWith('-')) return null;
+  return m[1].toLowerCase();
 }

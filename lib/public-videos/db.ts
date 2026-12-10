@@ -14,7 +14,7 @@ import {
 import { hasSignals, rankVideos, type RankableVideo, type UserSignals } from './ranking';
 
 const VIDEO_COLUMNS =
-  'id, title, description, storage_key, duration_seconds, like_count, comment_count, view_count, created_at';
+  'id, title, description, storage_key, duration_seconds, like_count, comment_count, view_count, created_at, thumbnail_path';
 
 /** Cùng một từ khóa lặp lại trong khoảng này thì không ghi thêm vào lịch sử tìm kiếm. */
 const SEARCH_DEDUPE_MS = 2 * 60 * 1000;
@@ -77,7 +77,7 @@ export async function listPublicVideos(opts: {
   const videos = page
     .map((v) => byId.get(v.id))
     .filter((r): r is PublicVideoRow => !!r)
-    .map((r) => toPublicVideo(r, likedIds.has(r.id), env.MEDIA_BASE_URL));
+    .map((r) => toPublicVideo(r, likedIds.has(r.id), env.MEDIA_BASE_URL, env.NEXT_PUBLIC_SUPABASE_URL));
 
   const next = opts.offset + VIDEO_LIST_LIMIT;
   return {
@@ -155,7 +155,7 @@ export async function getPublicVideo(id: string, userId: string | null): Promise
   if (!data) return null;
 
   const likedIds = await likedVideoIds(userId, [id]);
-  return toPublicVideo(data as PublicVideoRow, likedIds.has(id), env.MEDIA_BASE_URL);
+  return toPublicVideo(data as PublicVideoRow, likedIds.has(id), env.MEDIA_BASE_URL, env.NEXT_PUBLIC_SUPABASE_URL);
 }
 
 /** Video còn hiển thị (đã đăng). Dùng trước khi ghi like, bình luận hoặc lượt xem. */
@@ -278,4 +278,38 @@ async function likedVideoIds(userId: string | null, videoIds: string[]): Promise
     .in('video_id', videoIds);
   if (error) throw new Error(`Không tải được lượt thích: ${error.message}`);
   return new Set(((data ?? []) as Array<{ video_id: string }>).map((r) => r.video_id));
+}
+
+/** Số video tối đa trong video sitemap. Google nhận tối đa 50.000 URL mỗi file; mỗi video có 2 URL (vi, en). */
+const SITEMAP_VIDEO_LIMIT = 20000;
+
+/** Mọi video đã đăng, mới nhất trước, cho video sitemap. Không cá nhân hóa, không đọc lượt thích. */
+export async function listSitemapVideos(): Promise<PublicVideo[]> {
+  const { data, error } = await getSupabaseAdmin()
+    .from('public_videos')
+    .select(VIDEO_COLUMNS)
+    .eq('published', true)
+    .order('created_at', { ascending: false })
+    .limit(SITEMAP_VIDEO_LIMIT);
+  if (error) throw new Error(`Không tải được video cho sitemap: ${error.message}`);
+  return ((data ?? []) as PublicVideoRow[]).map((r) =>
+    toPublicVideo(r, false, env.MEDIA_BASE_URL, env.NEXT_PUBLIC_SUPABASE_URL)
+  );
+}
+
+/**
+ * Video khác để liên kết nội bộ từ trang chi tiết (giúp Google tìm thấy các trang video).
+ * Dùng thứ hạng thịnh hành, không cá nhân hóa, để HTML giống nhau với mọi người và với Googlebot.
+ */
+export async function relatedPublicVideos(excludeId: string, limit = 12): Promise<PublicVideo[]> {
+  const { videos } = await listPublicVideos({ userId: null, sort: 'for-you', q: '', offset: 0 });
+  return videos.filter((v) => v.id !== excludeId).slice(0, limit);
+}
+
+/** Lưu ảnh bìa (và thời lượng nếu có) cho một video. Chỉ gọi từ API admin. */
+export async function setVideoThumbnail(id: string, thumbnailPath: string, durationSeconds: number | null): Promise<void> {
+  const patch: Record<string, unknown> = { thumbnail_path: thumbnailPath };
+  if (durationSeconds !== null) patch.duration_seconds = durationSeconds;
+  const { error } = await getSupabaseAdmin().from('public_videos').update(patch).eq('id', id);
+  if (error) throw new Error(`Không lưu được ảnh bìa: ${error.message}`);
 }

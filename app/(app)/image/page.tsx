@@ -9,6 +9,14 @@ import { useLocale } from '@/components/i18n/LocaleProvider';
 import { imageCreditCost } from '@/config/pricing';
 import type { VideoJob } from '@/lib/types';
 import { createSupabaseStorageClient } from '@/lib/supabase/browser';
+import {
+  buildCharacterPrompt,
+  buildEnrichedPrompt,
+  CHARACTER_FRAMINGS,
+  CHARACTER_IDEAS,
+  MAX_DESCRIPTION,
+  type CharacterFraming,
+} from '@/lib/character/neutral-prompt';
 
 const MAX_REFERENCES = 3;
 const MAX_REFERENCE_BYTES = 10 * 1024 * 1024;
@@ -67,6 +75,12 @@ function ImageGenerator() {
     if (p) setPrompt(p.slice(0, MAX_PROMPT));
   }, []);
   const [aspect, setAspect] = useState<Ratio>('1:1');
+  // Chế độ tạo ảnh: tự do (mặc định) hoặc nhân vật nền trung tính (prompt được tối ưu ở client)
+  const [mode, setMode] = useState<'free' | 'character'>('free');
+  const [framing, setFraming] = useState<CharacterFraming>('portrait');
+  // Prompt đã tối ưu bằng Gemini (chỉ có sau khi bấm tạo). Reset khi người dùng sửa mô tả hoặc đổi khung.
+  const [enhancing, setEnhancing] = useState(false);
+  const [enhanced, setEnhanced] = useState<{ prompt: string; source: 'gemini' | 'template' } | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [job, setJob] = useState<VideoJob | null>(null);
@@ -77,7 +91,11 @@ function ImageGenerator() {
 
   const cost = imageCreditCost();
   const trimmed = prompt.trim();
-  const promptOk = trimmed.length >= MIN_PROMPT && trimmed.length <= MAX_PROMPT;
+  const isCharacter = mode === 'character';
+  const charBuild = isCharacter ? buildCharacterPrompt({ description: trimmed, framing }) : null;
+  const promptOk = isCharacter
+    ? charBuild !== null && charBuild.ok
+    : trimmed.length >= MIN_PROMPT && trimmed.length <= MAX_PROMPT;
   const busy = submitting || (job !== null && !TERMINAL.includes(job.status));
   // Tác vụ đã xong: không cho gửi lại cho đến khi bấm "Ảnh mới", tránh gửi trùng do bấm nhầm
   const finished = job !== null && TERMINAL.includes(job.status);
@@ -211,6 +229,10 @@ function ImageGenerator() {
 
   const submit = async () => {
     setErrorMsg(null);
+    if (charBuild && !charBuild.ok) {
+      setErrorMsg(v(charBuild.reason.vi, charBuild.reason.en));
+      return;
+    }
     if (!promptOk) {
       setErrorMsg(
         v(
@@ -219,6 +241,38 @@ function ImageGenerator() {
         )
       );
       return;
+    }
+    // Chế độ nhân vật: Gemini làm giàu mô tả (máy chủ), rồi dựng prompt cuối với ràng buộc cố định.
+    // Nếu Gemini lỗi hoặc chưa cấu hình, dùng mô tả gốc: vẫn tạo được ảnh.
+    let finalPrompt = trimmed;
+    let finalAspect: Ratio = aspect;
+    if (isCharacter && charBuild && charBuild.ok) {
+      setEnhancing(true);
+      let description = trimmed;
+      let source: 'gemini' | 'template' = 'template';
+      try {
+        const r = await fetch('/api/character/enhance', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ description: trimmed, framing }),
+        });
+        if (r.ok) {
+          const d = await r.json();
+          if (typeof d.description === 'string' && d.description.length > 0) description = d.description;
+          if (d.source === 'gemini') source = 'gemini';
+        }
+      } catch {
+        /* mất mạng khi tối ưu: dùng mô tả gốc */
+      } finally {
+        setEnhancing(false);
+      }
+      const built = buildEnrichedPrompt({ description, framing });
+      const chosen = built.ok ? built : charBuild;
+      if (chosen.ok) {
+        finalPrompt = chosen.prompt;
+        finalAspect = chosen.aspectRatio;
+        setEnhanced({ prompt: chosen.prompt, source: built.ok ? source : 'template' });
+      }
     }
     setSubmitting(true);
     try {
@@ -237,8 +291,8 @@ function ImageGenerator() {
         body: JSON.stringify({
           kind: 'image',
           imageService: 'flux',
-          prompt: trimmed,
-          aspectRatio: aspect,
+          prompt: finalPrompt,
+          aspectRatio: finalAspect,
           referenceImages: referencePaths,
         }),
       });
@@ -299,15 +353,85 @@ function ImageGenerator() {
           </Link>
 
           <div className="rounded-2xl border border-[#26324D] bg-[#111A2D] p-5 space-y-4">
+            <div>
+              <span className="text-xs font-medium text-[#94A3B8]">{v('Chế độ', 'Mode')}</span>
+              <div className="mt-1.5 grid grid-cols-2 gap-2">
+                {(
+                  [
+                    { value: 'free', label: v('Tự do', 'Free'), hint: v('Mô tả bất kỳ', 'Any description') },
+                    {
+                      value: 'character',
+                      label: v('Nhân vật trung tính', 'Neutral character'),
+                      hint: v('Nền xám, mặt bình thản', 'Grey backdrop, calm face'),
+                    },
+                  ] as const
+                ).map((m) => (
+                  <button
+                    key={m.value}
+                    type="button"
+                    disabled={busy}
+                    onClick={() => setMode(m.value)}
+                    className={`rounded-xl border py-2.5 text-center transition disabled:opacity-50 ${
+                      mode === m.value
+                        ? 'border-[#34D399] bg-[#34D399]/10 text-[#F8FAFC]'
+                        : 'border-[#26324D] text-[#94A3B8] hover:text-[#F8FAFC]'
+                    }`}
+                  >
+                    <span className="block text-sm font-semibold">{m.label}</span>
+                    <span className="block text-[10px] opacity-70">{m.hint}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {isCharacter && (
+              <div className="space-y-2">
+                <div className="grid grid-cols-3 gap-2">
+                  {CHARACTER_FRAMINGS.map((f) => (
+                    <button
+                      key={f.value}
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        setFraming(f.value);
+                        setEnhanced(null);
+                      }}
+                      className={`rounded-xl border py-2 px-2 text-center transition disabled:opacity-50 ${
+                        framing === f.value
+                          ? 'border-[#34D399] bg-[#34D399]/10 text-[#F8FAFC]'
+                          : 'border-[#26324D] text-[#94A3B8] hover:text-[#F8FAFC]'
+                      }`}
+                    >
+                      <span className="block text-sm font-semibold">{v(f.label, f.labelEn)}</span>
+                      <span className="block text-[10px] opacity-70 leading-tight">{v(f.hint, f.hintEn)}</span>
+                    </button>
+                  ))}
+                </div>
+                <p className="text-[11px] text-[#64748B] leading-relaxed">
+                  {v(
+                    'Nền xám trơn và biểu cảm bình thản, dùng làm ảnh tham chiếu để nhận diện nhân vật. Mô tả tiếng Anh cho kết quả nhận diện tốt hơn.',
+                    'Plain grey backdrop and a calm, neutral face, for a reference image that identifies the character. English descriptions work better.'
+                  )}
+                </p>
+              </div>
+            )}
+
             <label className="block">
               <span className="text-xs font-medium text-[#94A3B8]">{v('Mô tả ảnh', 'Image description')}</span>
               <textarea
                 value={prompt}
-                onChange={(e) => setPrompt(e.target.value)}
+                onChange={(e) => {
+                  setPrompt(e.target.value);
+                  setEnhanced(null);
+                }}
                 disabled={busy}
-                maxLength={MAX_PROMPT}
+                maxLength={isCharacter ? MAX_DESCRIPTION : MAX_PROMPT}
                 rows={6}
-                placeholder="Ví dụ: studio portrait of a young woman in a cream tweed blazer, soft window light, neutral grey backdrop"
+                placeholder={
+                  isCharacter
+                    ? 'Ví dụ: young woman with short silver hair, round glasses, navy wool sweater'
+                    : 'Ví dụ: studio portrait of a young woman in a cream tweed blazer, soft window light, neutral grey backdrop'
+                }
                 className="mt-1.5 w-full resize-none rounded-xl bg-[#0A1020] border border-[#26324D] p-3 text-sm leading-relaxed placeholder:text-[#475569] focus:outline-none focus:border-[#34D399] focus:ring-2 focus:ring-[#34D399]/20 disabled:opacity-60"
               />
               <span className="mt-1 flex justify-between text-[11px] text-[#64748B]">
@@ -316,9 +440,23 @@ function ImageGenerator() {
                     ? v(`Tối thiểu ${MIN_PROMPT} ký tự`, `At least ${MIN_PROMPT} characters`)
                     : v('Sẵn sàng', 'Ready')}
                 </span>
-                <span>{prompt.length}/{MAX_PROMPT}</span>
+                <span>{prompt.length}/{isCharacter ? MAX_DESCRIPTION : MAX_PROMPT}</span>
               </span>
             </label>
+
+            {isCharacter && charBuild && !charBuild.ok && trimmed.length >= MIN_PROMPT && (
+              <p className="flex items-start gap-1.5 text-[11px] text-[#FBBF24]">
+                <AlertTriangle className="w-3.5 h-3.5 mt-px shrink-0" /> {v(charBuild.reason.vi, charBuild.reason.en)}
+              </p>
+            )}
+            {isCharacter &&
+              charBuild &&
+              charBuild.ok &&
+              charBuild.warnings.map((w) => (
+                <p key={w.vi} className="flex items-start gap-1.5 text-[11px] text-[#FBBF24]">
+                  <AlertTriangle className="w-3.5 h-3.5 mt-px shrink-0" /> {v(w.vi, w.en)}
+                </p>
+              ))}
 
             <div className="space-y-2">
               <div className="flex items-center justify-between">
@@ -375,7 +513,7 @@ function ImageGenerator() {
             <div>
               <span className="text-xs font-medium text-[#94A3B8]">{v('Gợi ý nhanh', 'Quick ideas')}</span>
               <div className="mt-1.5 flex flex-col gap-1.5">
-                {SUGGESTIONS.map((s) => (
+                {(isCharacter ? CHARACTER_IDEAS : SUGGESTIONS).map((s) => (
                   <button
                     key={s.vi}
                     type="button"
@@ -389,6 +527,7 @@ function ImageGenerator() {
               </div>
             </div>
 
+            {!isCharacter && (
             <div>
               <span className="text-xs font-medium text-[#94A3B8]">{v('Tỉ lệ khung', 'Aspect ratio')}</span>
               <div className="mt-1.5 grid grid-cols-3 gap-2">
@@ -410,6 +549,23 @@ function ImageGenerator() {
                 ))}
               </div>
             </div>
+            )}
+
+            {isCharacter && charBuild?.ok && (
+              <details className="rounded-xl border border-[#26324D] bg-[#0A1020] p-3 text-xs text-[#94A3B8]">
+                <summary className="cursor-pointer text-[#CBD5E1]">
+                  {v('Xem prompt đã tối ưu', 'View optimised prompt')}
+                </summary>
+                <p className="mt-2 leading-relaxed break-words">{enhanced ? enhanced.prompt : charBuild.prompt}</p>
+                <p className="mt-2 text-[11px] text-[#64748B]">
+                  {enhanced
+                    ? enhanced.source === 'gemini'
+                      ? v('Đã tối ưu bằng Gemini 3.5 Flash.', 'Optimised with Gemini 3.5 Flash.')
+                      : v('Gemini chưa sẵn sàng, đang dùng prompt mẫu.', 'Gemini unavailable, using the template prompt.')
+                    : v('Sẽ tối ưu bằng Gemini 3.5 Flash khi bấm tạo.', 'Will be optimised with Gemini 3.5 Flash when you create.')}
+                </p>
+              </details>
+            )}
 
             <div className="flex items-center justify-between border-t border-[#1E293B] pt-4">
               <span className="text-xs text-[#94A3B8]">
@@ -418,11 +574,17 @@ function ImageGenerator() {
               <button
                 type="button"
                 onClick={submit}
-                disabled={busy || !promptOk || finished}
+                disabled={busy || enhancing || !promptOk || finished}
                 className="btn-primary btn-sm gap-2 disabled:opacity-50"
               >
-                {submitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
-                {submitting ? v('Đang gửi…', 'Sending…') : v('Tạo ảnh', 'Create image')}
+                {submitting || enhancing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+                {enhancing
+                  ? v('Đang tối ưu prompt…', 'Optimising prompt…')
+                  : submitting
+                  ? v('Đang gửi…', 'Sending…')
+                  : isCharacter
+                    ? v('Tạo nhân vật', 'Create character')
+                    : v('Tạo ảnh', 'Create image')}
               </button>
             </div>
 

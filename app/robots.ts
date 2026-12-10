@@ -22,7 +22,7 @@ export default function robots(): MetadataRoute.Robots {
   const disallow = PRIVATE_PATHS.flatMap((p) => [p, `/en${p}`]);
   return {
     rules: [{ userAgent: '*', allow: '/', disallow }],
-    sitemap: `${base}/sitemap.xml`,
+    sitemap: [`${base}/sitemap.xml`, `${base}/video-sitemap.xml`],
     host: base,
   };
 }

@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useLocale } from '@/components/i18n/LocaleProvider';
 import { Upload } from 'lucide-react';
 import { sha256OfBlob } from '@/lib/sha256-stream';
+import { capturePoster, uploadPoster, PosterCorsError, type PosterResult } from '@/lib/public-videos/poster';
 
 type Feedback = { type: 'success' | 'error'; text: string };
 
@@ -49,6 +50,7 @@ export default function PublicVideoUploadPanel() {
   const [progress, setProgress] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const [backfillKey, setBackfillKey] = useState(0);
 
   const handleUpload = async () => {
     setFeedback(null);
@@ -77,6 +79,14 @@ export default function PublicVideoUploadPanel() {
     setBusy(true);
     setProgress(0);
     try {
+      // Ảnh bìa và thời lượng lấy từ chính file, trước khi tải lên. Lỗi ở bước này không chặn việc đăng.
+      let poster: PosterResult | null = null;
+      try {
+        poster = await capturePoster(file);
+      } catch {
+        poster = null;
+      }
+
       const sha256 = await sha256OfBlob(file);
       const ticketRes = await fetch('/api/admin/public-videos/ticket', {
         method: 'POST',
@@ -99,7 +109,12 @@ export default function PublicVideoUploadPanel() {
       const pubRes = await fetch('/api/admin/public-videos', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ key: ticketBody.key, title: cleanTitle, description: description.trim() }),
+        body: JSON.stringify({
+          key: ticketBody.key,
+          title: cleanTitle,
+          description: description.trim(),
+          durationSeconds: poster?.durationSeconds ?? null,
+        }),
       });
       const pubBody = await pubRes.json().catch(() => null);
       if (!pubRes.ok) {
@@ -113,7 +128,20 @@ export default function PublicVideoUploadPanel() {
         return;
       }
 
-      setFeedback({ type: 'success', text: v(`Đã đăng "${cleanTitle}" lên tab Video công khai.`, `Published "${cleanTitle}" to the public videos tab.`) });
+      const videoId: string | undefined = pubBody?.video?.id;
+      const posterError = poster && videoId ? await uploadPoster(videoId, poster) : v('không đọc được khung hình', 'could not read a frame');
+      setFeedback(
+        posterError
+          ? {
+              type: 'success',
+              text: v(
+                `Đã đăng "${cleanTitle}", nhưng chưa có ảnh bìa (${posterError}). Google chỉ hiện video có ảnh bìa: dùng mục "Ảnh bìa cho video cũ" bên dưới.`,
+                `Published "${cleanTitle}", but without a thumbnail (${posterError}). Google only shows videos with a thumbnail: use "Thumbnails for older videos" below.`,
+              ),
+            }
+          : { type: 'success', text: v(`Đã đăng "${cleanTitle}" kèm ảnh bìa.`, `Published "${cleanTitle}" with a thumbnail.`) },
+      );
+      setBackfillKey((k) => k + 1);
       setTitle('');
       setDescription('');
       setFile(null);
@@ -205,6 +233,116 @@ export default function PublicVideoUploadPanel() {
         <p className={`text-sm ${feedback.type === 'success' ? 'text-emerald-400' : 'text-red-400'}`} role="status">
           {feedback.text}
         </p>
+      )}
+
+      <ThumbnailBackfill refreshKey={backfillKey} />
+    </div>
+  );
+}
+
+interface MissingThumb {
+  id: string;
+  title: string;
+  url: string | null;
+  durationSeconds: number | null;
+}
+
+/**
+ * Tạo ảnh bìa cho video đã đăng trước khi có tính năng ảnh bìa. Đọc khung hình trực tiếp từ file trên VPS,
+ * nên nginx phải trả Access-Control-Allow-Origin cho /public/ (xem CHANGELOG-video-seo.md).
+ */
+function ThumbnailBackfill({ refreshKey }: { refreshKey: number }) {
+  const en = useLocale() === 'en';
+  const v = (vi: string, e: string) => (en ? e : vi);
+  const [items, setItems] = useState<MissingThumb[] | null>(null);
+  const [running, setRunning] = useState(false);
+  const [log, setLog] = useState<string[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoadError(null);
+    try {
+      const res = await fetch('/api/admin/public-videos', { cache: 'no-store' });
+      const body = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(body?.error?.message ?? `HTTP ${res.status}`);
+      setItems(body.videos as MissingThumb[]);
+    } catch (err: unknown) {
+      setLoadError(err instanceof Error ? err.message : 'Error');
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load, refreshKey]);
+
+  async function runAll() {
+    if (!items || running) return;
+    setRunning(true);
+    setLog([]);
+    for (const item of items) {
+      if (!item.url) {
+        setLog((l) => [...l, `✗ ${item.title}: ${v('chưa cấu hình MEDIA_BASE_URL', 'MEDIA_BASE_URL is not set')}`]);
+        continue;
+      }
+      try {
+        const poster = await capturePoster(item.url);
+        const err = await uploadPoster(item.id, {
+          blob: poster.blob,
+          // Giữ thời lượng đã có nếu khung đọc được không có thời lượng
+          durationSeconds: poster.durationSeconds ?? item.durationSeconds,
+        });
+        setLog((l) => [...l, err ? `✗ ${item.title}: ${err}` : `✓ ${item.title}`]);
+      } catch (err: unknown) {
+        if (err instanceof PosterCorsError) {
+          setLog((l) => [
+            ...l,
+            `✗ ${v('Dừng lại: VPS chưa bật CORS cho /public/. Thêm header Access-Control-Allow-Origin rồi thử lại.', 'Stopped: CORS is not enabled for /public/ on the VPS. Add the Access-Control-Allow-Origin header and try again.')}`,
+          ]);
+          break;
+        }
+        setLog((l) => [...l, `✗ ${item.title}: ${err instanceof Error ? err.message : 'Error'}`]);
+      }
+    }
+    setRunning(false);
+    void load();
+  }
+
+  return (
+    <div className="mt-2 border-t border-[#1E293B] pt-4 space-y-3">
+      <div>
+        <h3 className="text-sm font-bold text-[#F8FAFC]">{v('Ảnh bìa cho video cũ', 'Thumbnails for older videos')}</h3>
+        <p className="text-xs text-[#94A3B8] mt-1">
+          {v(
+            'Google chỉ đưa video vào kết quả tìm kiếm khi có ảnh bìa. Bấm để lấy khung hình từ từng video và lưu làm ảnh bìa.',
+            'Google only lists videos that have a thumbnail. Click to grab a frame from each video and save it as the thumbnail.',
+          )}
+        </p>
+      </div>
+      {loadError && <p className="text-xs text-red-400">{loadError}</p>}
+      {items && (
+        <div className="flex items-center gap-3">
+          <span className="text-xs text-[#94A3B8]">
+            {items.length === 0
+              ? v('Mọi video đều đã có ảnh bìa.', 'Every video has a thumbnail.')
+              : v(`${items.length} video chưa có ảnh bìa.`, `${items.length} videos have no thumbnail.`)}
+          </span>
+          {items.length > 0 && (
+            <button
+              onClick={runAll}
+              disabled={running}
+              className="rounded-lg bg-[#1E293B] px-3 py-1.5 text-xs font-semibold text-[#F8FAFC] disabled:opacity-50"
+            >
+              {running ? v('Đang tạo…', 'Working…') : v('Tạo ảnh bìa', 'Create thumbnails')}
+            </button>
+          )}
+        </div>
+      )}
+      {log.length > 0 && (
+        <ul className="max-h-40 overflow-y-auto text-xs text-[#94A3B8] space-y-0.5">
+          {log.map((line, i) => (
+            <li key={i}>{line}</li>
+          ))}
+        </ul>
       )}
     </div>
   );

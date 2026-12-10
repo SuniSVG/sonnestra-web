@@ -36,7 +36,8 @@ export default function CookieConsent() {
     const stored = readStoredChoice();
     if (stored) {
       applyConsent(stored);
-    } else {
+    } else if (!/^(\/en)?\/embed\//.test(window.location.pathname)) {
+      // Trang nhúng (iframe trên site khác) không hiện banner: không che video, analytics giữ mặc định "denied"
       setVisible(true);
     }
   }, []);
