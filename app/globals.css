@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Tab Mô phỏng: dark: theo class .dark trên <html>, giống bản Zalo gốc. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @layer base {
   :root {
     --bg-base: #0B1220;
