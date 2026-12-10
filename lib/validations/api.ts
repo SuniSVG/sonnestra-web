@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { VIENEU_VOICE_IDS } from '../vieneu/voice-ids';
 import { lookGraphSchema } from '@/lib/lookbook-graph';
 import { MINIMAL_MOTIONS } from '@/lib/minimal-ads/contract';
+import { FM_MAX_SCRIPT_CHARS, FM_MAX_SEC, FM_MIN_SEC, FM_STEP_SEC } from '@/config/affiliate';
 
 export const createOrderSchema = z.object({
   // Lấy danh sách gói từ config để checkout và server luôn khớp nhau
@@ -92,9 +93,30 @@ export const translateOptionsSchema = z.object({
   originalName: z.string().max(200).optional(),
 });
 
+/**
+ * Affiliate Ads (Pika H3 Flex): người trong ảnh nói kịch bản. Chỉ nhận Pika và giọng Pika, không có VieNeu.
+ * Thời lượng là bội của 5 giây. VPS chia đoạn và tính lại, nên web chỉ chặn đầu vào sai định dạng.
+ */
+export const affiliateOptionsSchema = z.object({
+  script: z
+    .string()
+    .trim()
+    .min(10, 'Kịch bản phải có ít nhất 10 ký tự')
+    .max(FM_MAX_SCRIPT_CHARS, `Kịch bản tối đa ${FM_MAX_SCRIPT_CHARS} ký tự`),
+  durationSec: z
+    .number()
+    .int()
+    .min(FM_MIN_SEC)
+    .max(FM_MAX_SEC)
+    .refine((n) => n % FM_STEP_SEC === 0, 'Thời lượng phải là bội của 5 giây'),
+  aspect: z.enum(['9:16', '16:9', '1:1']).default('9:16'),
+  image: z.string().regex(REFERENCE_PATH_RE, 'Đường dẫn ảnh người mẫu không hợp lệ'),
+});
+
 export const createJobSchema = z.object({
-  kind: z.enum(['video', 'image', 'script', 'minimal_ads', 'music', 'video_translate']).default('video'),
+  kind: z.enum(['video', 'image', 'script', 'minimal_ads', 'music', 'video_translate', 'affiliate_ads']).default('video'),
   minimalAds: minimalAdsSchema.optional(),
+  affiliate: affiliateOptionsSchema.optional(),
   translate: translateOptionsSchema.optional(),
   /** Tạo nhạc (MiniMax-Music3). Simple: mô tả. Studio: lời, global metadata, giọng hát, arrangement. */
   music: z

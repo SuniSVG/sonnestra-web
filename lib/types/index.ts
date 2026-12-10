@@ -84,6 +84,8 @@ export interface JobOptions {
   voiceover?: { text: string; voice?: string; gender?: 'nu' | 'nam'; speed?: number };
   /** Tuỳ chọn Minimal Ads (kind minimal_ads). */
   minimalAds?: MinimalAdsOptions;
+  /** Affiliate Ads (kind affiliate_ads): người trong ảnh nói kịch bản qua Pika H3 Flex. */
+  affiliate?: { script: string; durationSec: number; aspect: '9:16' | '16:9' | '1:1'; image: string };
   /** Dịch phụ đề video (kind video_translate, chỉ admin). */
   translate?: { inputKey: string; publish?: boolean; originalName?: string };
   /** Chế độ hành động: có bản video tăng tốc x1.25 (fast_output_key). */
@@ -95,7 +97,7 @@ export interface VideoJob {
   user_id: string;
   status: JobStatus;
   /** 'video' (job cũ) hoặc 'image'. */
-  kind?: 'video' | 'image' | 'script' | 'minimal_ads' | 'music' | 'video_translate';
+  kind?: 'video' | 'image' | 'script' | 'minimal_ads' | 'music' | 'video_translate' | 'affiliate_ads';
   result_text?: string | null;
   prompt: string;
   options: JobOptions;

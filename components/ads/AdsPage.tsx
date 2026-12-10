@@ -1,10 +1,11 @@
 'use client';
 
-import React, { Suspense, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Mic, Sparkles, Upload, X, Check, Clock, Film, CircleAlert, Loader2 } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
+import { createSupabaseStorageClient } from '@/lib/supabase/browser';
 import AuthGate from '@/components/AuthGate';
 import { useLocale } from '@/components/i18n/LocaleProvider';
 import {
@@ -43,6 +44,15 @@ const SCRIPT_SUGGESTIONS = [
 ];
 
 interface PreviewSegment { text: string; seconds: number }
+/** Tác vụ Affiliate Ads (tối thiểu những trường giao diện cần). */
+interface AffiliateJob {
+  id: string;
+  status: string;
+  output_key?: string | null;
+  error?: string | null;
+}
+const AFFILIATE_TERMINAL = ['done', 'failed', 'cancelled', 'refunded'];
+
 interface PreviewResult {
   ok: boolean;
   precise: boolean;
@@ -120,10 +130,18 @@ function AdsContent({ title }: { title: string }) {
   const [preview, setPreview] = useState<PreviewResult | null>(null);
   const [previewError, setPreviewError] = useState('');
   const [previewing, setPreviewing] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [createError, setCreateError] = useState('');
+  const [job, setJob] = useState<AffiliateJob | null>(null);
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  useEffect(() => () => { if (pollRef.current) clearInterval(pollRef.current); }, []);
 
   const effectiveSplit: FirstModelSplit = mode === 'pika' ? 'comma' : split;
   const trimmed = script.trim();
   const canPreview = trimmed.length >= 10 && script.length <= FM_MAX_SCRIPT_CHARS && !previewing;
+  // Tạo video hiện chỉ đi qua Pika H3 Flex (VPS chưa có VieNeu cho Affiliate).
+  const canCreate = mode === 'pika' && trimmed.length >= 10 && script.length <= FM_MAX_SCRIPT_CHARS && imageFile !== null && !submitting;
 
   // Đổi bất kỳ lựa chọn nào thì kết quả xem trước cũ không còn đúng nữa.
   useEffect(() => {
@@ -153,6 +171,78 @@ function AdsContent({ title }: { title: string }) {
       return;
     }
     setImageFile(file);
+  };
+
+  // Tải ảnh người mẫu lên Storage bằng signed URL do server cấp (cùng cách với Minimal Ads).
+  const uploadPhoto = async (file: File): Promise<string> => {
+    const errText = v('Không tải được ảnh. Thử lại sau.', 'Could not upload the photo. Try again later.');
+    let prep: Response;
+    try {
+      prep = await fetch('/api/uploads/reference', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ files: [{ mime: file.type, size: file.size }] }),
+      });
+    } catch {
+      throw new Error(errText);
+    }
+    const prepData = await prep.json().catch(() => ({}));
+    if (!prep.ok) throw new Error(prepData.error?.message || errText);
+    const { path, token } = prepData.uploads[0];
+    const supabase = createSupabaseStorageClient();
+    const { error } = await supabase.storage.from('reference-images').uploadToSignedUrl(path, token, file, { contentType: file.type });
+    if (error) throw new Error(`${file.name}: ${error.message}`);
+    return path;
+  };
+
+  const pollJob = (id: string) => {
+    if (pollRef.current) clearInterval(pollRef.current);
+    pollRef.current = setInterval(async () => {
+      try {
+        const res = await fetch(`/api/jobs/${id}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error?.message || v('Không tải được tác vụ', 'Could not load the job'));
+        setJob(data.job);
+        if (AFFILIATE_TERMINAL.includes(data.job.status) && pollRef.current) {
+          clearInterval(pollRef.current);
+          pollRef.current = null;
+        }
+      } catch (err) {
+        if (pollRef.current) clearInterval(pollRef.current);
+        pollRef.current = null;
+        setCreateError(err instanceof Error ? err.message : v('Lỗi kết nối', 'Connection error'));
+      }
+    }, 3000);
+  };
+
+  const createVideo = async () => {
+    if (!canCreate) return;
+    setSubmitting(true);
+    setCreateError('');
+    setJob(null);
+    try {
+      const path = await uploadPhoto(imageFile as File);
+      const res = await fetch('/api/jobs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          kind: 'affiliate_ads',
+          prompt: trimmed,
+          affiliate: { script: trimmed, durationSec: duration, aspect, image: path },
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setCreateError(data.error?.message || v('Không tạo được video.', 'Could not create the video.'));
+        return;
+      }
+      setJob({ id: data.job.id, status: 'queued' });
+      pollJob(data.job.id);
+    } catch (err) {
+      setCreateError(err instanceof Error ? err.message : v('Không tạo được video.', 'Could not create the video.'));
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const runPreview = async () => {
@@ -440,11 +530,13 @@ function AdsContent({ title }: { title: string }) {
             </button>
             <button
               type="button"
-              disabled
-              title={v('Tạo video sẽ mở sau khi máy chủ xử lý được hoàn thiện', 'Video generation opens once the processing server is finished')}
-              className="cursor-not-allowed rounded-xl border border-[#26324D] px-5 py-2.5 text-sm font-semibold text-[#64748B]"
+              onClick={createVideo}
+              disabled={!canCreate}
+              title={mode !== 'pika' ? v('Chọn chế độ Pika để tạo video', 'Choose Pika mode to create the video') : !imageFile ? v('Thêm ảnh người mẫu trước', 'Add a model photo first') : undefined}
+              className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[#FF9F1C] px-5 py-2.5 text-sm font-bold text-[#FF9F1C] transition-all duration-150 hover:bg-[#FF9F1C]/10 active:scale-[0.98] disabled:cursor-not-allowed disabled:border-[#26324D] disabled:text-[#64748B] disabled:hover:bg-transparent"
             >
-              {v('Tạo video · sắp có', 'Create video · coming soon')}
+              {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+              {submitting ? v('Đang gửi…', 'Sending…') : v('Tạo video', 'Create video')}
             </button>
           </div>
           <div className="order-2 space-y-0.5">
@@ -454,9 +546,44 @@ function AdsContent({ title }: { title: string }) {
             <p className="text-xs text-[#64748B]">
               {v('Xem trước không trừ token. Lỗi khi tạo video sẽ được hoàn lại.', 'Preview costs no tokens. Failed videos are refunded.')}
             </p>
+            {mode !== 'pika' && (
+              <p className="text-xs text-[#FBBF24]">{v('Tạo video hiện dùng giọng Pika H3 Flex. Chọn chế độ Pika để tạo.', 'Video creation currently uses the Pika H3 Flex voice. Choose Pika mode to create.')}</p>
+            )}
           </div>
         </div>
       </section>
+
+      {/* Tạo video: trạng thái và kết quả */}
+      {(createError || job) && (
+        <section className="space-y-3 rounded-2xl border border-[#26324D] bg-[#0F1729] p-4 sm:p-5">
+          {createError && (
+            <p className="flex items-start gap-2 text-sm text-[#F87171]">
+              <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{createError}</span>
+            </p>
+          )}
+          {job && job.status !== 'done' && !AFFILIATE_TERMINAL.includes(job.status) && (
+            <p className="flex items-center gap-2 text-sm text-[#CBD5E1]">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              {v('Đang tạo video. Trang này tự cập nhật, bạn có thể rời đi và quay lại sau.', 'Creating the video. This page updates on its own; you can leave and come back later.')}
+            </p>
+          )}
+          {job && job.status === 'done' && job.output_key && (
+            <div className="space-y-2">
+              <h3 className="text-sm font-bold text-[#F8FAFC]">{v('Video của bạn', 'Your video')}</h3>
+              <video src={`/api/videos/${job.id}`} controls playsInline className="w-full max-w-sm rounded-xl bg-black" />
+              <a href={`/api/videos/${job.id}`} download={`sonnestra_affiliate_${job.id}.mp4`} className="inline-flex items-center gap-2 text-sm font-semibold text-[#34D399] hover:text-[#6EE7B7]">
+                {v('Tải video (MP4)', 'Download video (MP4)')}
+              </a>
+            </div>
+          )}
+          {job && AFFILIATE_TERMINAL.includes(job.status) && job.status !== 'done' && (
+            <p className="text-sm text-[#F87171]">
+              {job.error || v('Không tạo được video. Token đã được hoàn lại.', 'The video could not be created. Tokens have been refunded.')}
+            </p>
+          )}
+        </section>
+      )}
 
       {/* Kết quả xem trước */}
       {previewError && (
@@ -470,9 +597,11 @@ function AdsContent({ title }: { title: string }) {
         <section className={sectionCls}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className={headCls}>{v('Kết quả xem trước', 'Preview')}</p>
-            <p className="text-xs tabular-nums text-[#94A3B8]">
-              {preview.segments.length} {v('đoạn', 'segments')} · {preview.seconds}s · {preview.estimatedCost} token
-            </p>
+            {preview.ok && (
+              <p className="text-xs tabular-nums text-[#94A3B8]">
+                {preview.segments.length} {v('đoạn', 'segments')} · {preview.seconds}s · {preview.estimatedCost} token
+              </p>
+            )}
           </div>
           {!preview.ok ? (
             <p className="text-sm text-[#FCA5A5]">{v('Kịch bản chưa vừa thời lượng này. Xem cảnh báo bên trên.', 'The script does not fit this duration. See the warnings above.')}</p>

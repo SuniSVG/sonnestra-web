@@ -50,7 +50,13 @@ export function planCommaSplit(script: string, requestedSec: number): AffiliateP
   for (const clause of splitClauses(text)) {
     const sec = estimateSpeech(clause);
     if (sec > FM_SEG_SEC) {
-      warnings.push(`Một cụm "${clause.slice(0, 40)}…" dài hơn ${FM_SEG_SEC} giây, hãy tách nhỏ.`);
+      // Một mệnh đề không thể cắt giữa chừng (Pika sẽ lệch môi), nên báo lỗi để người dùng rút ngắn.
+      return {
+        ok: false,
+        segments: [],
+        seconds: requestedSec,
+        warnings: [...warnings, `Một cụm "${clause.slice(0, 40)}…" dài hơn ${FM_SEG_SEC} giây, hãy rút ngắn hoặc tách thành các câu ngắn hơn.`],
+      };
     }
     if (cur.length > 0 && curSec + sec > FM_SEG_SEC) {
       groups.push(cur);
@@ -74,9 +80,10 @@ export function planCommaSplit(script: string, requestedSec: number): AffiliateP
     };
   }
 
-  const segments: AffiliateSegment[] = groups.map((g, i) => {
+  const segments: AffiliateSegment[] = groups.map((g) => {
     const t = g.join(' ');
-    return { text: t, dialogue: `S${i + 1}: [Vietnamese] ${t}`, seconds: FM_SEG_SEC };
+    // Mỗi đoạn là một lần gọi Pika riêng, nên thoại luôn là S1 (khớp VPS engine/affiliate.ts).
+    return { text: t, dialogue: `S1: [Vietnamese] ${t}`, seconds: FM_SEG_SEC };
   });
   const finalSec = segments.length * FM_SEG_SEC;
   if (finalSec < requestedSec) {

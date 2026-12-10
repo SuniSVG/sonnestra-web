@@ -9,13 +9,13 @@
 export const REFERENCE_MAX_PER_UPLOAD = 9;
 
 export function maxReferenceImages(input: {
-  kind?: 'video' | 'image' | 'script' | 'minimal_ads' | 'music' | 'video_translate';
+  kind?: 'video' | 'image' | 'script' | 'minimal_ads' | 'music' | 'video_translate' | 'affiliate_ads';
   service?: 'pika' | 'wan' | 'ltx';
   imageService?: 'flux' | 'qwen' | 'minimax';
   /** Chỉ áp dụng cho video: model dựng khung đầu. FLUX nhận tối đa 3 ảnh. */
   keyframeService?: 'flux' | 'minimax';
 }): number {
-  if (input.kind === 'script' || input.kind === 'minimal_ads') return 0;
+  if (input.kind === 'script' || input.kind === 'minimal_ads' || input.kind === 'affiliate_ads') return 0;
   if (input.kind === 'image') {
     if (input.imageService === 'qwen') return 0;
     if (input.imageService === 'minimax') return 8;

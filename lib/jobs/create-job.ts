@@ -19,6 +19,7 @@ import {
   videoTranslateProviderLabel,
 } from '@/config/pricing';
 import { debitAndCreateJob, getUserCreditBalance } from '@/lib/db';
+import { planCommaSplit, estimateCost } from '@/lib/affiliate/plan';
 import type { VideoJob } from '@/lib/types';
 import { classifyJobCreateError, type JobFailure } from './errors';
 import { maxReferenceImages } from '@/lib/reference-limits';
@@ -58,7 +59,10 @@ export async function createJobForUser(userId: string, body: unknown, ctx: Creat
     return fail(400, 'INVALID_INPUT', issue);
   }
 
-  const { kind, prompt, duration, aspectRatio, resolution, style, pipeline, referenceImages, service, voiceover, imageService, imageSize, keyframeService, scriptOptions, lookbook, actionMode, minimalAds, music, translate } = parseResult.data;
+  const { kind, prompt, duration, aspectRatio, resolution, style, pipeline, referenceImages, service, voiceover, imageService, imageSize, keyframeService, scriptOptions, lookbook, actionMode, minimalAds, music, translate, affiliate } = parseResult.data;
+
+  // Affiliate: chia đoạn theo đúng quy tắc của VPS. Giá tính theo số giây sau khi chia (có thể bị rút ngắn).
+  const affPlan = kind === 'affiliate_ads' && affiliate ? planCommaSplit(affiliate.script, affiliate.durationSec) : null;
 
   // Mô tả video phải có ít nhất 10 ký tự, trừ job dịch phụ đề video (không dùng mô tả).
   if (kind !== 'video_translate' && prompt.length < 10) {
@@ -105,6 +109,20 @@ export async function createJobForUser(userId: string, body: unknown, ctx: Creat
     }
   }
 
+  // Affiliate Ads: ảnh người mẫu và kịch bản nằm trong affiliate. Không dùng referenceImages hay voiceover riêng.
+  if (kind === 'affiliate_ads') {
+    if (!affiliate) return fail(400, 'INVALID_INPUT', 'Thiếu nội dung Affiliate Ads.');
+    if (referenceImages.length > 0 || voiceover) {
+      return fail(400, 'INVALID_INPUT', 'Affiliate Ads nhận ảnh và kịch bản trong affiliate, không dùng referenceImages hay voiceover.');
+    }
+    if (!affiliate.image.startsWith(`${userId}/`)) {
+      return fail(400, 'INVALID_INPUT', 'Ảnh người mẫu không thuộc tài khoản này.');
+    }
+    if (!affPlan?.ok) {
+      return fail(400, 'INVALID_INPUT', affPlan?.warnings.join(' ') || 'Kịch bản không chia được đoạn.');
+    }
+  }
+
   // Ảnh: chỉ tạo từ chữ, không có ảnh tham chiếu và giọng đọc
   if (kind === 'image') {
     // Ảnh tham chiếu chỉ dùng được với FLUX 3 Klein (Qwen chưa hỗ trợ)
@@ -143,6 +161,8 @@ export async function createJobForUser(userId: string, body: unknown, ctx: Creat
   const lookbookCost = lookbookGraph ? LOOKBOOK_RUN_FEE + lookbookGraphCreditCost(lookbookGenerations) : 0;
   const baseCreditCost = lookbook
     ? lookbookCost
+    : kind === 'affiliate_ads'
+      ? (affPlan?.ok ? estimateCost(affPlan.seconds) : 0)
     : kind === 'minimal_ads'
       ? minimalAdsCreditCost()
     : kind === 'video_translate'
@@ -173,6 +193,8 @@ export async function createJobForUser(userId: string, body: unknown, ctx: Creat
       prompt,
       lookbook
         ? { duration: '5s', aspectRatio: lookbook.aspectRatio, resolution: '720p', style, pipeline: 'text_to_video', referenceImages: [], imageService: 'flux', lookbook }
+        : kind === 'affiliate_ads' && affiliate
+          ? { duration: '5s', aspectRatio: affiliate.aspect, resolution: '720p', style, pipeline: 'text_to_video', referenceImages: [], affiliate: { script: affiliate.script, durationSec: affiliate.durationSec, aspect: affiliate.aspect, image: affiliate.image } }
         : kind === 'minimal_ads'
           ? { duration: '5s', aspectRatio: minimalAds?.aspectRatio ?? aspectRatio, resolution: '720p', style, pipeline: 'text_to_video', referenceImages: [], ...(minimalAds ? { minimalAds } : {}) }
         : kind === 'video_translate'
@@ -200,6 +222,8 @@ export async function createJobForUser(userId: string, body: unknown, ctx: Creat
       creditCost,
       lookbook
         ? imageProviderLabel()
+        : kind === 'affiliate_ads'
+          ? 'pika-h3-flex'
         : kind === 'minimal_ads'
           ? minimalAdsProviderLabel()
         : kind === 'video_translate'
