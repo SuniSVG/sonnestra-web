@@ -71,7 +71,7 @@ export const minimalAdsSchema = z.object({
     .optional(),
   gender: z.enum(['nu', 'nam']).optional(),
   subtitles: z.boolean().default(true),
-  template: z.enum(['minimal', 'split']).default('minimal'),
+  template: z.enum(['minimal', 'split', 'phone']).default('minimal'),
   motion: z.enum(MINIMAL_MOTIONS).default('auto'),
   logo: z.string().regex(REFERENCE_PATH_RE, 'Đường dẫn logo không hợp lệ').optional(),
   data: z.string().max(20000, 'Bảng dữ liệu tối đa 20KB').optional(),

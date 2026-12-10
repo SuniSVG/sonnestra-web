@@ -114,7 +114,8 @@ export default function MinimalAdsStudio() {
   const imagesRef = useRef<PickedImage[]>([]);
   const logoRef = useRef<PickedImage | null>(null);
 
-  const split = template === 'split';
+  // Hai mẫu Tách đôi và Điện thoại không dùng phụ đề mặc định, chữ hiển thị trong mẫu.
+  const largeText = template !== 'minimal';
   const cost = minimalAdsCreditCost();
   const lines = scenes.map((s) => s.trim()).filter(Boolean);
   const prompt = lines.join(' | ');
@@ -266,8 +267,8 @@ export default function MinimalAdsStudio() {
             voice: voiceId,
             template,
             motion,
-            // Mẫu Tách đôi dùng chữ lớn thay phụ đề
-            subtitles: split ? false : subtitles,
+            // Mẫu Tách đôi và Điện thoại không dùng phụ đề thường
+            subtitles: largeText ? false : subtitles,
             ...(logoPath ? { logo: logoPath } : {}),
             ...(hasData && dataFile?.text ? { data: dataFile.text, charts: aiCharts ? 'auto' : 'off' } : {}),
             exportFull,
@@ -303,6 +304,7 @@ export default function MinimalAdsStudio() {
   const templateInfo: Record<MinimalTemplate, { name: string; desc: string }> = {
     minimal: { name: v('Tối giản', 'Minimal'), desc: v('Ảnh zoom chậm, phụ đề chạy dưới hình.', 'Slow-zoom photo, subtitles along the bottom.') },
     split: { name: v('Tách đôi', 'Split'), desc: v('Nền ảnh mờ, khung ảnh bo gọn, chữ lớn. Cụm *trong dấu sao* tô xanh.', 'Blurred backdrop, framed photo, large headline. Phrases *in stars* turn green.') },
+    phone: { name: v('Điện thoại', 'Phone'), desc: v('Ảnh trong khung điện thoại, chú thích dưới hình. Cụm *trong dấu sao* tô vàng.', 'Photo inside a phone frame, caption below. Phrases *in stars* turn yellow.') },
   };
 
   return (
@@ -418,7 +420,7 @@ export default function MinimalAdsStudio() {
         {/* Mẫu dựng */}
         <div className="space-y-2">
           <span className={label}>{v('Mẫu', 'Template')}</span>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             {MINIMAL_TEMPLATES.map((key) => (
               <button key={key} type="button" onClick={() => setTemplate(key)} aria-pressed={template === key} className={`text-left rounded-xl border p-4 transition-colors ${template === key ? 'border-[#34D399] bg-[#34D399]/10' : 'border-[#26324D] hover:border-[#475569]'}`}>
                 <span className="block text-sm font-bold text-[#F8FAFC]">{templateInfo[key].name}</span>
@@ -473,8 +475,8 @@ export default function MinimalAdsStudio() {
           </div>
         </div>
         <div>
-          <Toggle checked={subtitles && !split} disabled={split} onChange={setSubtitles}>
-            {split ? v('Mẫu Tách đôi dùng chữ lớn thay phụ đề', 'Split uses large text instead of subtitles') : v('Hiện phụ đề', 'Show subtitles')}
+          <Toggle checked={subtitles && !largeText} disabled={largeText} onChange={setSubtitles}>
+            {template === 'split' ? v('Mẫu Tách đôi dùng chữ lớn thay phụ đề', 'Split uses large text instead of subtitles') : template === 'phone' ? v('Mẫu Điện thoại luôn hiện chú thích dưới hình', 'Phone shows the caption below the photo') : v('Hiện phụ đề', 'Show subtitles')}
           </Toggle>
         </div>
 
@@ -539,7 +541,7 @@ export default function MinimalAdsStudio() {
                       line={entry?.line ?? ''}
                       aspectRatio={job.options?.minimalAds?.aspectRatio ?? job.options?.aspectRatio ?? '9:16'}
                       chart={entry?.kind === 'chart'}
-                      meta={[voiceLabelOf(job.options?.minimalAds), (job.options?.minimalAds?.template ?? 'minimal') === 'split' ? v('Tách đôi', 'Split') : v('Tối giản', 'Minimal')]}
+                      meta={[voiceLabelOf(job.options?.minimalAds), (job.options?.minimalAds?.template ?? 'minimal') === 'split' ? v('Tách đôi', 'Split') : (job.options?.minimalAds?.template ?? 'minimal') === 'phone' ? v('Điện thoại', 'Phone') : v('Tối giản', 'Minimal')]}
                       en={en}
                     />
                   );

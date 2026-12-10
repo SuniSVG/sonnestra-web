@@ -189,7 +189,11 @@ function AdsContent({ title }: { title: string }) {
                 type="file"
                 accept={FM_IMAGE_TYPES.join(',')}
                 className="sr-only"
-                onChange={(e) => onPickImage(e.target.files?.[0])}
+                onChange={(e) => {
+                  onPickImage(e.target.files?.[0]);
+                  // Xoá giá trị để chọn lại đúng file đó vẫn kích hoạt onChange.
+                  e.target.value = '';
+                }}
               />
             </label>
             <p className={hint}>{v('JPG, PNG hoặc WebP, tối đa 10 MB.', 'JPG, PNG or WebP, up to 10 MB.')}</p>

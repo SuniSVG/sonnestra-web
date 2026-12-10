@@ -21,7 +21,7 @@ export default function ShotLibrary({ jobs }: { jobs: VideoJob[] }) {
   const shown = useMemo(() => filterShotLibrary(all, filter), [all, filter]);
   const videoCount = new Set(shown.map((s) => s.jobId)).size;
 
-  const templateName: Record<MinimalTemplate, string> = { minimal: v('Tối giản', 'Minimal'), split: v('Tách đôi', 'Split') };
+  const templateName: Record<MinimalTemplate, string> = { minimal: v('Tối giản', 'Minimal'), split: v('Tách đôi', 'Split'), phone: v('Điện thoại', 'Phone') };
 
   if (all.length === 0) {
     return (

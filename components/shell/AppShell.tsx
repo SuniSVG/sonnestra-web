@@ -49,6 +49,7 @@ const GROUPS: NavGroup[] = [
       { href: '/voice', labelKey: 'nav.voice', icon: Mic },
       { href: '/script', labelKey: 'nav.script', icon: FileText },
       { href: '/minimal-ads', labelKey: 'nav.minimalAds', icon: Clapperboard },
+      { href: '/affiliate', labelKey: 'nav.affiliate', icon: Megaphone, isNew: true },
       { href: '/music', labelKey: 'nav.music', icon: Music, isNew: true },
       { href: '/translate', labelKey: 'nav.translate', icon: Languages, isNew: true },
       { href: '/create/free', labelKey: 'nav.freeTrial', icon: Gift },

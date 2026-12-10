@@ -9,7 +9,7 @@ export const MINIMAL_ASPECTS = ['9:16', '16:9', '1:1'] as const;
  * Mẫu dựng. 'minimal': ảnh zoom chậm, phụ đề dưới hình.
  * 'split' (Tách đôi): nền ảnh mờ, khung ảnh bo gọn, chữ lớn; cụm trong *dấu sao* được tô xanh.
  */
-export const MINIMAL_TEMPLATES = ['minimal', 'split'] as const;
+export const MINIMAL_TEMPLATES = ['minimal', 'split', 'phone'] as const;
 
 /**
  * Thư viện shot mẫu (47 shot + 'auto'). Sinh từ engine/shot-presets.ts trên VPS: đừng sửa tay, sửa bên VPS rồi sinh lại.
