@@ -1,5 +1,6 @@
-import SimulateStudio from '@/components/simulate/SimulateStudio';
+import { redirect } from 'next/navigation';
 
-export default function SimulatePage() {
-  return <SimulateStudio />;
+/** /simulate không có nền tảng: mở chế độ Zalo. */
+export default function SimulateIndex() {
+  redirect('/simulate/zalo');
 }

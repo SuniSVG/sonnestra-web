@@ -1,8 +1,14 @@
-# Tab Mô phỏng (v125)
+# Tab Mô phỏng (v126)
+
+## Điều hướng (v126)
+- Menu có nhóm **Mô phỏng** riêng, mở sẵn, với 4 mục con: **Zalo**, **Messenger**, **Discord**, **Threads**. Mục này bỏ khỏi nhóm Tạo ở v125.
+- Mỗi mục mở đúng chế độ qua URL: `/simulate/zalo`, `/simulate/messenger`, `/simulate/discord`, `/simulate/threads`. Đổi chế độ trong panel cũng cập nhật URL và mục đang chọn trong menu.
+- `/simulate` chuyển về `/simulate/zalo`. Đường dẫn khác không hợp lệ trả 404.
+- Chế độ trên URL được ưu tiên hơn chế độ đã lưu trong trình duyệt.
+- Lý do nhóm mới không hiện ở v125: trạng thái thu gọn nhóm đã lưu trong trình duyệt ghi đè mặc định mở. Nhóm Mô phỏng là nhóm mới nên luôn mở sẵn. Các nhóm cũ giữ trạng thái đã lưu.
 
 ## Tính năng
-- Thêm tab **Mô phỏng** vào thanh điều hướng (nhóm Tạo, có nhãn "Mới"), trang `/simulate`.
-- Tab là bản tích hợp của Zalo Web, gồm 4 chế độ nền tảng: **Zalo**, **Messenger**, **Discord**, **Threads**. Chuyển chế độ bằng thanh ở đầu bảng điều khiển.
+- Tab là bản tích hợp của Zalo Web, gồm 4 chế độ nền tảng: **Zalo**, **Messenger**, **Discord**, **Threads**.
 - Bảng điều khiển có 4 mục con: Tải tin, Nhóm, Phòng, Giọng (VieNeu). Xuất ghi âm WAV và xuất video đầy đủ giữ nguyên như bản gốc.
 - Chạy hoàn toàn trên trình duyệt, không gọi API của Sonnestra và không trừ token. Không yêu cầu đăng nhập.
 - Trạng thái làm việc lưu trong trình duyệt (localStorage, khóa `sonnestra_simulate_workspace_v1`), tách khỏi bản Zalo độc lập.

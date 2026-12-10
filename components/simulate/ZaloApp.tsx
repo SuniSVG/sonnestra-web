@@ -79,7 +79,15 @@ function formatNowTime(): string {
   return `${hh}:${mm}`;
 }
 
-export function ZaloApp() {
+export function ZaloApp({
+  platform,
+  onPlatformChange,
+}: {
+  /** Chế độ lấy từ URL (/simulate/<nền tảng>). Không truyền thì dùng chế độ đã lưu. */
+  platform?: PlatformMode;
+  /** Gọi khi người dùng đổi chế độ trong panel, để URL đi theo. */
+  onPlatformChange?: (mode: PlatformMode) => void;
+}) {
   const [conversations, setConversations] = useState<Conversation[]>(
     INITIAL_CONVERSATIONS
   );
@@ -93,6 +101,16 @@ export function ZaloApp() {
 
   const [hydrated, setHydrated] = useState(false);
   const [platformMode, setPlatformMode] = useState<PlatformMode>('zalo');
+
+  // Áp dụng chế độ từ URL sau khi đọc localStorage xong (bước đọc lưu chạy trễ và sẽ ghi đè nếu không có thứ tự này).
+  useEffect(() => {
+    if (hydrated && platform) setPlatformMode(platform);
+  }, [hydrated, platform]);
+
+  const handleChangePlatformMode = (mode: PlatformMode) => {
+    setPlatformMode(mode);
+    onPlatformChange?.(mode);
+  };
   const [activeConversationId, setActiveConversationId] =
     useState<string>('conv_cho_dev');
   const [showInfoPanel, setShowInfoPanel] = useState<boolean>(false);
@@ -1525,7 +1543,7 @@ export function ZaloApp() {
             profile={profile}
             settings={settings}
             platformMode={platformMode}
-            onChangePlatformMode={setPlatformMode}
+            onChangePlatformMode={handleChangePlatformMode}
             editingMessage={editingMessage}
             darkMode={settings.darkMode}
             showMetricsControls={showMetricsControls}

@@ -6,7 +6,8 @@ import { usePathname } from 'next/navigation';
 import { stripLocalePrefix } from '@/components/i18n/LocalizedLink';
 import {
   Home, Video, Image as ImageIcon, Mic, FileText, Gift, LayoutGrid, Megaphone, Clapperboard, Tag, Sparkles,
-  User, Settings, PlayCircle, Menu, X, ChevronsLeft, ChevronsRight, ChevronDown, type LucideIcon, Languages, Music, MessagesSquare,
+  User, Settings, PlayCircle, Menu, X, ChevronsLeft, ChevronsRight, ChevronDown, type LucideIcon, Languages, Music,
+  MessageCircle, MessagesSquare, Hash, AtSign,
 } from 'lucide-react';
 import { BRAND } from '@/config/brand';
 import { useSession } from '@/hooks/use-session';
@@ -52,8 +53,17 @@ const GROUPS: NavGroup[] = [
       { href: '/affiliate', labelKey: 'nav.affiliate', icon: Megaphone, isNew: true },
       { href: '/music', labelKey: 'nav.music', icon: Music, isNew: true },
       { href: '/translate', labelKey: 'nav.translate', icon: Languages, isNew: true },
-      { href: '/simulate', labelKey: 'nav.simulate', icon: MessagesSquare, isNew: true },
       { href: '/create/free', labelKey: 'nav.freeTrial', icon: Gift },
+    ],
+  },
+  {
+    labelKey: 'nav.groupSimulate',
+    defaultOpen: true,
+    items: [
+      { href: '/simulate/zalo', labelKey: 'nav.simZalo', icon: MessageCircle },
+      { href: '/simulate/messenger', labelKey: 'nav.simMessenger', icon: MessagesSquare },
+      { href: '/simulate/discord', labelKey: 'nav.simDiscord', icon: Hash },
+      { href: '/simulate/threads', labelKey: 'nav.simThreads', icon: AtSign },
     ],
   },
   {
