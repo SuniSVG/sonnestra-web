@@ -9,6 +9,12 @@ type Feedback = { type: 'success' | 'error'; text: string };
 
 const MAX_BYTES = 2 * 1024 * 1024 * 1024;
 
+type TranslateModel = 'opus' | 'hachimi';
+const MODEL_OPTIONS: { key: TranslateModel; vi: string; en: string }[] = [
+  { key: 'opus', vi: 'OPUS-MT zh-vi (ổn định, mặc định)', en: 'OPUS-MT zh-vi (stable, default)' },
+  { key: 'hachimi', vi: 'HachimiMT-30 (nhẹ, thử nghiệm)', en: 'HachimiMT-30 (light, experimental)' },
+];
+
 const TONE_CLASS: Record<TranslateJobView['tone'], string> = {
   ok: 'bg-[#34D399]/15 text-[#34D399]',
   busy: 'bg-[#60A5FA]/15 text-[#60A5FA]',
@@ -67,6 +73,7 @@ export default function TranslatePublishPanel({
   const [progress, setProgress] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const [model, setModel] = useState<TranslateModel>('opus');
 
   const handleSubmit = async () => {
     setFeedback(null);
@@ -116,7 +123,7 @@ export default function TranslatePublishPanel({
         body: JSON.stringify({
           kind: 'video_translate',
           prompt: '',
-          translate: { inputKey: ticketBody.inputKey, publish: true, originalName: file.name },
+          translate: { inputKey: ticketBody.inputKey, publish: true, originalName: file.name, model },
         }),
       });
       const jobBody = await jobRes.json().catch(() => null);
@@ -184,6 +191,20 @@ export default function TranslatePublishPanel({
             />
             <span className="text-xs text-[#94A3B8]">{file ? `${file.name} (${(file.size / 1024 / 1024).toFixed(1)} MB)` : v('Chưa chọn file', 'No file chosen')}</span>
           </div>
+        </div>
+
+        <div className="space-y-2">
+          <span className="text-xs text-[#94A3B8]">{v('Model dịch', 'Translation model')}</span>
+          <select
+            value={model}
+            disabled={busy}
+            onChange={(e) => setModel(e.target.value as TranslateModel)}
+            className="block w-full max-w-md rounded-xl bg-[#0B1220] border border-[#1E293B] px-3 py-2 text-xs text-[#F8FAFC]"
+          >
+            {MODEL_OPTIONS.map((m) => (
+              <option key={m.key} value={m.key}>{en ? m.en : m.vi}</option>
+            ))}
+          </select>
         </div>
 
         {busy && progress !== null && (

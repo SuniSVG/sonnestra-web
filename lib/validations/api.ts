@@ -91,6 +91,8 @@ export const translateOptionsSchema = z.object({
   publish: z.boolean().optional(),
   /** Tên file gốc, dùng làm tiêu đề dự phòng. */
   originalName: z.string().max(200).optional(),
+  /** Model dịch (chỉ nhận key, VPS map ra model thật): opus = OPUS-MT zh-vi, hachimi = HachimiMT-30. */
+  model: z.enum(['opus', 'hachimi']).optional(),
 });
 
 /**

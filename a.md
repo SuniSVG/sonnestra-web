@@ -1,9 +1,14 @@
-rm -rf /tmp/v85 && mkdir /tmp/v85
-unzip -q ~/sonnestra-vps-v85.zip -d /tmp/v85
-sudo bash /tmp/v85/vps/src/deploy/update-vps.sh --dry-run 
+rm -rf /tmp/v87 && mkdir /tmp/v87
+unzip -q ~/sonnestra-vps-v87.zip -d /tmp/v87
+sudo bash /tmp/v87/vps/src/deploy/update-vps.sh --dry-run 
 
-sudo bash /tmp/v85/vps/src/deploy/update-vps.sh
+sudo bash /tmp/v87/vps/src/deploy/update-vps.sh
 
-scp "C:\Users\ADMIN PC\Downloads\sonnestra-vps-v85.zip" sonnestra_dev@100.111.65.19:~/
+scp "C:\Users\ADMIN PC\Downloads\sonnestra-vps-v87.zip" sonnestra_dev@100.111.65.19:~/
 
 ssh sonnestra_dev@100.111.65.19
+
+sudo systemctl restart sonnestra-worker
+
+sudo systemctl is-active sonnestra-worker
+sudo journalctl -u sonnestra-worker -n 10 --no-pager
