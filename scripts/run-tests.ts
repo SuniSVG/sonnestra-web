@@ -33,6 +33,10 @@ import { runKeyHealthTests } from '../tests/key-health.test.ts';
 import { runTranslateQueueTests } from '../tests/translate-queue.test.ts';
 import { runCharacterPromptTests } from '../tests/character-neutral-prompt.test.ts';
 import { runCharacterEnhanceTests } from '../tests/character-enhance.test.ts';
+import { runPixelTests } from '../tests/pixel.test.ts';
+import { runPixelMotionTests } from '../tests/pixel-motion.test.ts';
+import { runPixelGifTests } from '../tests/pixel-gif.test.ts';
+import { runCharacterFourViewsTests } from '../tests/character-four-views.test.ts';
 
 async function main() {
   console.log('========================================');
@@ -41,6 +45,10 @@ async function main() {
 
   try {
     runValidationTests();
+    runPixelTests();
+    runPixelMotionTests();
+    runPixelGifTests();
+    runCharacterFourViewsTests();
     await runLocalsubQwenTests();
     await runLocalsubTitleTests();
     runKeyHealthTests();

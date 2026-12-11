@@ -65,16 +65,16 @@ export const NEUTRAL_BACKDROP =
 export const NEUTRAL_EXPRESSION =
   'resting neutral face, mouth closed and relaxed, eyes open looking straight at the camera, calm and emotionally blank';
 
-const LIGHT =
+export const LIGHT =
   'soft even diffuse studio light wrapping the subject evenly, gentle fill on both sides of the subject, neutral white balance, soft shadows only';
 
-const ANATOMY =
+export const ANATOMY =
   'relaxed hands with five distinct fingers in simple shapes, symmetrical eyes, natural facial proportions, a complete anatomically correct figure';
 
-const IDENTITY_LOCK =
+export const IDENTITY_LOCK =
   'consistent character design, the same face, hairstyle, outfit colours and proportions throughout, fully clothed, age-appropriate and non-sexual';
 
-const FINISH =
+export const FINISH =
   'sharp focus, natural skin texture with pores, crisp fabric detail, high detail, clean character reference quality, no text, no labels, no logo, no watermark';
 
 /* Khung cố định: câu mô tả khung + ống kính đi kèm, khớp với tỉ lệ đã chọn. */
@@ -95,8 +95,8 @@ const FRAMING_TEXT: Record<CharacterFraming, { shot: string; lens: string }> = {
 
 /* Từ/cụm trong mô tả người dùng mâu thuẫn với chế độ trung tính (nền màu, cảnh, biểu cảm mạnh). */
 /* \b của JS không nhận chữ có dấu tiếng Việt, nên dùng khoảng ký tự chữ Latin + Việt (À-ỹ gồm cả đ). */
-const LETTER = 'A-Za-zÀ-ỹ';
-const wordRe = (words: string[]) =>
+export const LETTER = 'A-Za-zÀ-ỹ';
+export const wordRe = (words: string[]) =>
   new RegExp(`(^|[^${LETTER}])(${words.join('|')})(?![${LETTER}])`, 'i');
 
 /* Từ/cụm trong mô tả người dùng mâu thuẫn với chế độ trung tính (nền màu, cảnh, biểu cảm mạnh). */
@@ -107,7 +107,7 @@ const CONFLICT_RE = wordRe([
 ]);
 
 /* Nội dung tình dục hoá: chặn, không đưa vào prompt. */
-const BLOCK_RE = wordRe([
+export const BLOCK_RE = wordRe([
   'nude', 'nudity', 'naked', 'nsfw', 'sexy', 'sensual', 'seductive', 'erotic', 'provocative', 'suggestive',
   'breasts?', 'boobs?', 'nipples?', 'crotch', 'groin', 'buttocks?', 'butt', 'thighs?', 'lingerie', 'underwear',
   'topless', 'cleavage', 'hips',
@@ -126,7 +126,7 @@ export type BuildResult =
     }
   | { ok: false; reason: Bilingual };
 
-function cleanDescription(raw: unknown): string {
+export function cleanDescription(raw: unknown): string {
   return String(raw ?? '')
     .replace(/[\r\n\t]+/g, ' ')
     .replace(/["“”‘’`]/g, '')

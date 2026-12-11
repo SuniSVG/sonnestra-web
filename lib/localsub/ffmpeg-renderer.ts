@@ -46,7 +46,7 @@ async function fetchCoreBlobUrl(
   return toBlobURL(url, mimeType);
 }
 
-async function createFreshFFmpeg(
+export async function createFreshFFmpeg(
   onStatus?: (progress: number, message: string) => void
 ): Promise<FFmpeg> {
   const { FFmpeg: FFmpegClass } = await import('@ffmpeg/ffmpeg');

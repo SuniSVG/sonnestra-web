@@ -29,6 +29,11 @@ import {
   INITIAL_TODOS,
   INITIAL_USER_PROFILE,
 } from '@/lib/simulate/zalo-data';
+import {
+  RECORD_DELAY_DEFAULT_SEC,
+  RECORD_DELAY_REV,
+  normalizeRecordDelay,
+} from '@/lib/simulate/zalo-types';
 import type {
   AvatarKey,
   ContactPerson,
@@ -195,7 +200,21 @@ export function ZaloApp({
           if (parsed.contacts) setContacts(parsed.contacts);
           if (parsed.todos) setTodos(parsed.todos);
           if (parsed.profile) setProfile(parsed.profile);
-          if (parsed.settings) setSettings(parsed.settings);
+          if (parsed.settings) {
+            const saved = parsed.settings;
+            // Bản lưu cũ có mặc định 0.5 s; đưa về mặc định mới (1 s) một lần duy nhất.
+            const needsDelayMigration = (saved.recordDelayRev ?? 0) < RECORD_DELAY_REV;
+            const legacyDefault =
+              saved.recordDelaySec === undefined || saved.recordDelaySec === 0.5;
+            setSettings({
+              ...saved,
+              recordDelaySec:
+                needsDelayMigration && legacyDefault
+                  ? RECORD_DELAY_DEFAULT_SEC
+                  : normalizeRecordDelay(saved.recordDelaySec),
+              recordDelayRev: RECORD_DELAY_REV,
+            });
+          }
           if (parsed.platformMode) setPlatformMode(parsed.platformMode);
         }
       } catch {
@@ -421,10 +440,12 @@ export function ZaloApp({
         }
         setPlaybackProgress({ current: i + 1, total: sorted.length });
 
-        const delayMs = Math.max(
-          100,
-          Math.round((settingsRef.current.recordDelaySec ?? 0.5) * 1000)
+        // Khoảng chờ tính từ lúc tin bắt đầu phát: tin ngắn vẫn đợi đủ delay,
+        // tin dài hơn delay thì đợi giọng đọc xong.
+        const delayMs = Math.round(
+          normalizeRecordDelay(settingsRef.current.recordDelaySec) * 1000
         );
+        let stepStartedAt = Date.now();
 
         if (options.withVoice) {
           const speakText = prepareSpeakableText(
@@ -454,13 +475,15 @@ export function ZaloApp({
             const audioUrl = await fetchTtsAudioUrl(speakText, voiceId);
             if (playbackRunIdRef.current !== runId) return;
             if (!(await waitWhilePaused(runId))) return;
+            stepStartedAt = Date.now();
             await playAudioDataUrl(audioUrl, runId);
             if (playbackRunIdRef.current !== runId) return;
           }
         }
 
         if (i < sorted.length - 1) {
-          if (!(await waitMsWithPause(delayMs, runId))) return;
+          const remainingMs = delayMs - (Date.now() - stepStartedAt);
+          if (remainingMs > 0 && !(await waitMsWithPause(remainingMs, runId))) return;
         }
       }
 

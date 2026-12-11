@@ -24,6 +24,11 @@ import type {
   VideoAspectRatio,
 } from '@/lib/simulate/chat-export';
 import { triggerBrowserDownload } from '@/lib/simulate/chat-export';
+import {
+  RECORD_DELAY_MAX_SEC,
+  RECORD_DELAY_MIN_SEC,
+  normalizeRecordDelay,
+} from '@/lib/simulate/zalo-types';
 import type { VieNeuEngineProgress } from '@/lib/simulate/vieneu-browser-engine';
 import {
   DEFAULT_VIENEU_VOICE_ID,
@@ -157,7 +162,7 @@ export function RecordAndVoiceTab({
   onCancelExport,
   onClearExportResult,
 }: RecordAndVoiceTabProps) {
-  const delaySec = settings.recordDelaySec ?? 0.5;
+  const delaySec = normalizeRecordDelay(settings.recordDelaySec);
   const voiceMode: VoiceMode = settings.vieneuVoiceMode ?? 'per_person';
   const singleVoiceId =
     settings.vieneuSingleVoiceId ?? DEFAULT_VIENEU_VOICE_ID;
@@ -171,8 +176,7 @@ export function RecordAndVoiceTab({
   );
 
   const setDelay = (next: number) => {
-    const clamped = Math.round(Math.max(0.1, Math.min(10, next || 0.5)) * 10) / 10;
-    onUpdateSettings({ recordDelaySec: clamped });
+    onUpdateSettings({ recordDelaySec: normalizeRecordDelay(next) });
   };
 
   const setSpeakerVoice = (key: string, voiceId: string) => {
@@ -474,6 +478,9 @@ export function RecordAndVoiceTab({
             {delaySec.toFixed(1)} giây
           </span>
         </div>
+        <p className="text-[11.5px] text-[#7589a3] dark:text-slate-400 -mt-1">
+          Mỗi tin chờ ít nhất khoảng này. Tin đọc lâu hơn thì chờ đọc xong (tối đa {RECORD_DELAY_MAX_SEC} giây).
+        </p>
 
         <div className="flex items-center gap-1.5">
           <button
@@ -486,8 +493,8 @@ export function RecordAndVoiceTab({
           </button>
           <input
             type="number"
-            min={0.1}
-            max={10}
+            min={RECORD_DELAY_MIN_SEC}
+            max={RECORD_DELAY_MAX_SEC}
             step={0.1}
             value={delaySec}
             onChange={(e) => setDelay(Number(e.target.value))}
@@ -504,10 +511,10 @@ export function RecordAndVoiceTab({
           </button>
           <input
             type="range"
-            min={0.1}
-            max={5.0}
+            min={RECORD_DELAY_MIN_SEC}
+            max={RECORD_DELAY_MAX_SEC}
             step={0.1}
-            value={Math.min(5, delaySec)}
+            value={delaySec}
             onChange={(e) => setDelay(Number(e.target.value))}
             aria-label="Thanh trượt thời gian trễ"
             className="flex-1 accent-[#0068ff]"
@@ -515,7 +522,7 @@ export function RecordAndVoiceTab({
         </div>
 
         <div className="flex flex-wrap gap-1.5">
-          {[0.2, 0.5, 1.0, 1.5, 2.0, 3.0].map((preset) => (
+          {[0.2, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0].map((preset) => (
             <button
               key={preset}
               type="button"

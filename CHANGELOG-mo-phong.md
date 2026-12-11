@@ -1,4 +1,13 @@
-# Tab Mô phỏng (v126)
+# Tab Mô phỏng (v127)
+
+## Xuất video (v127)
+- Video đọc từng tin nhắn theo thứ tự: tin đang đọc được tô viền và có nhãn "Đang đọc", tin sau chỉ hiện khi giọng tin trước đọc xong và đã nghỉ đủ khoảng `delay`.
+- Mọi mốc thời gian được làm tròn theo lưới 30 fps (`VIDEO_FPS`), nên giọng và hình khớp từng khung.
+- Khung hình được dựng theo thời gian cố định, không còn phụ thuộc tốc độ máy (trước đây dựng theo thời gian thực qua rAF). Khung giống nhau liên tiếp chỉ mã hóa một lần.
+- Giọng đọc được dựng offline thành một WAV từ cùng timeline, rồi FFmpeg (libx264 + AAC) ghép với chuỗi khung hình thành MP4.
+- FFmpeg dùng lại core `@ffmpeg/core@0.12.6` của module phụ đề (`createFreshFFmpeg` được export từ `lib/localsub/ffmpeg-renderer.ts`, không đổi hành vi).
+- Nếu không tải được FFmpeg, video tự chuyển sang ghi trực tiếp bằng MediaRecorder như trước.
+- Đã kiểm thử: 10 tin cho video 14,6 s, 40 tin cho video 70,3 s. Thời lượng hình và tiếng khớp, các đoạn giọng cách nhau đúng khoảng nghỉ, và khung hình khớp với tin đang đọc.
 
 ## Điều hướng (v126)
 - Menu có nhóm **Mô phỏng** riêng, mở sẵn, với 4 mục con: **Zalo**, **Messenger**, **Discord**, **Threads**. Mục này bỏ khỏi nhóm Tạo ở v125.

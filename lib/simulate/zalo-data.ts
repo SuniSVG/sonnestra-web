@@ -1,3 +1,7 @@
+import {
+  RECORD_DELAY_DEFAULT_SEC,
+  RECORD_DELAY_REV,
+} from './zalo-types';
 import type {
   AvatarKey,
   ContactPerson,
@@ -25,7 +29,8 @@ export const INITIAL_SETTINGS: ZaloSettings = {
   showTimestamps: true,
   showSenderNames: true,
   showReadReceipt: true,
-  recordDelaySec: 0.5,
+  recordDelaySec: RECORD_DELAY_DEFAULT_SEC,
+  recordDelayRev: RECORD_DELAY_REV,
   recordWithVoice: false,
   vieneuVoiceMode: 'per_person',
   vieneuSingleVoiceId: 'Hải Đăng',

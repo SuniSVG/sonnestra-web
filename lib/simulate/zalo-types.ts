@@ -185,6 +185,8 @@ export interface ZaloSettings {
   showSenderNames?: boolean;
   showReadReceipt?: boolean;
   recordDelaySec?: number;
+  /** Phiên bản quy tắc delay. Bản lưu cũ (không có hoặc < 2) được đưa về mặc định mới một lần. */
+  recordDelayRev?: number;
   recordWithVoice?: boolean;
   vieneuVoiceMode?: VoiceMode;
   vieneuSingleVoiceId?: string;
@@ -208,3 +210,16 @@ export type AvatarKey =
   | 'duc_qtv'
   | 'khanh_vy'
   | 'hoang_nam';
+
+/** Khoảng chờ tối thiểu mỗi tin nhắn (giây). Tin đọc lâu hơn thì chờ đọc xong. */
+export const RECORD_DELAY_DEFAULT_SEC = 1.0;
+export const RECORD_DELAY_MIN_SEC = 0.1;
+export const RECORD_DELAY_MAX_SEC = 3.0;
+export const RECORD_DELAY_REV = 2;
+
+/** Đưa giá trị delay về khoảng hợp lệ, làm tròn 0.1 s. */
+export function normalizeRecordDelay(value: number | undefined | null): number {
+  const n = typeof value === 'number' && Number.isFinite(value) ? value : RECORD_DELAY_DEFAULT_SEC;
+  const clamped = Math.max(RECORD_DELAY_MIN_SEC, Math.min(RECORD_DELAY_MAX_SEC, n));
+  return Math.round(clamped * 10) / 10;
+}

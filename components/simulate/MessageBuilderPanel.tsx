@@ -63,6 +63,7 @@ import {
   type GroupSystemEventPayload,
 } from './GroupAndEventsTab';
 import { RecordAndVoiceTab } from './RecordAndVoiceTab';
+import { normalizeRecordDelay } from '@/lib/simulate/zalo-types';
 import { RoomSettingsTab } from './RoomSettingsTab';
 
 export interface MessageUploadDraft {
@@ -623,7 +624,7 @@ export function MessageBuilderPanel({
                 className="flex-1 py-1.5 px-2.5 rounded-lg bg-[#dc2626] hover:bg-red-700 disabled:opacity-45 text-white text-[12px] font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
               >
                 <Disc className="w-3.5 h-3.5 shrink-0" />
-                <span>Record ({(settings.recordDelaySec ?? 0.5).toFixed(1)}s)</span>
+                <span>Record ({normalizeRecordDelay(settings.recordDelaySec).toFixed(1)}s)</span>
               </button>
               <button
                 type="button"
