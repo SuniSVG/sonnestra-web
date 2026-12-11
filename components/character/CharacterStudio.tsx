@@ -9,7 +9,7 @@ import { CHARACTER_IDEAS, MAX_DESCRIPTION, sanitizeEnrichedDescription } from '@
 import {
   buildViewPrompt, expressionWarning, PRIMARY_VIEW, VIEWS, VIEW_INFO, VIEW_ASPECT, type ViewId,
 } from '@/lib/character/four-views';
-import { fetchResultAsFile, uploadReferenceFiles } from '@/lib/character/references';
+import { uploadReferenceFiles } from '@/lib/character/references';
 
 const TERMINAL = ['done', 'failed', 'cancelled', 'refunded'];
 const POLL_MS = 3000;
@@ -144,8 +144,12 @@ export default function CharacterStudio() {
   const startSecondary = async (frontJobId: string) => {
     secondaryStarted.current = true;
     try {
-      const file = await fetchResultAsFile(frontJobId, 'front');
-      const [path] = await uploadReferenceFiles([file], en);
+      const res = await fetch(`/api/jobs/${frontJobId}/reference`, { method: 'POST' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data?.error?.message || v('Không dùng được ảnh chính diện làm mẫu.', 'Could not use the front view as a reference.'));
+      }
+      const path = data.path as string;
       refPathRef.current = path;
       setRefPath(path);
       for (const view of VIEWS) {

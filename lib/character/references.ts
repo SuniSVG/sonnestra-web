@@ -35,11 +35,3 @@ export async function uploadReferenceFiles(files: File[], en: boolean): Promise<
   }
   return paths;
 }
-
-/** Lấy ảnh kết quả của một job về trình duyệt dưới dạng File, để tải lại làm tham chiếu cho góc khác. */
-export async function fetchResultAsFile(jobId: string, name: string): Promise<File> {
-  const res = await fetch(`/api/videos/${jobId}`);
-  if (!res.ok) throw new Error(`Không đọc được ảnh kết quả (${res.status})`);
-  const blob = await res.blob();
-  return new File([blob], `${name}.png`, { type: blob.type || 'image/png' });
-}

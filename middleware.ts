@@ -4,6 +4,7 @@ import { publicOrigin } from '@/lib/http/origin';
 import { SUPABASE_AUTH_COOKIE } from '@/lib/supabase/config';
 import { LOCALE_COOKIE, LOCALE_HEADER } from '@/lib/i18n/config';
 import { API_V1_CORS_HEADERS, isApiV1Path } from '@/lib/api-v1/cors';
+import { isPlatformHost } from '@/lib/platform/host';
 
 /**
  * Chặn các trang cần đăng nhập ngay ở tầng máy chủ.
@@ -46,6 +47,16 @@ export async function middleware(request: NextRequest) {
     for (const [k, v] of Object.entries(API_V1_CORS_HEADERS)) res.headers.set(k, v);
     return res;
   }
+  // Tên miền platform.sonnestra.io.vn: trang gốc hiển thị trang Platform (app/platform).
+  // Các đường dẫn khác vẫn chạy bình thường trên cùng một site.
+  if (rawPath === '/' && isPlatformHost(request.headers)) {
+    const target = request.nextUrl.clone();
+    target.pathname = '/platform';
+    const response = NextResponse.rewrite(target);
+    response.headers.append('Vary', 'Host');
+    return response;
+  }
+
   const prefix = rawPath.match(LOCALE_PREFIX_RE)?.[1] as 'en' | 'vi' | undefined;
   const bare = prefix ? rawPath.slice(prefix.length + 1) || '/' : rawPath;
   const origin = publicOrigin(request);
