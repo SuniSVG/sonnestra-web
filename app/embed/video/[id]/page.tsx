@@ -21,22 +21,24 @@ async function load(segment: string): Promise<PublicVideo | null> {
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { id } = await params;
-  const en = (await getLocale()) === 'en';
+  const locale = await getLocale();
+  const en = locale !== 'vi';
   const video = await load(id);
   if (!video) return { robots: { index: false, follow: false } };
   return {
     title: `${video.title} | ${BRAND.name}`,
     robots: { index: false, follow: true },
-    alternates: { canonical: localizedUrls(videoPath(video))[en ? 'en' : 'vi'] },
+    alternates: { canonical: localizedUrls(videoPath(video))[locale] },
   };
 }
 
 export default async function EmbedVideoPage({ params }: { params: Params }) {
   const { id } = await params;
-  const en = (await getLocale()) === 'en';
+  const locale = await getLocale();
+  const en = locale !== 'vi';
   const video = await load(id);
   if (!video || !video.url) notFound();
-  const pageUrl = localizedUrls(videoPath(video))[en ? 'en' : 'vi'];
+  const pageUrl = localizedUrls(videoPath(video))[locale];
 
   return (
     <div className="fixed inset-0 bg-black">

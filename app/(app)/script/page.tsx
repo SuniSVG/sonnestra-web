@@ -21,7 +21,7 @@ interface ScriptResult {
 interface ScriptJob { id: string; status: string; result_text?: string | null; error?: string | null }
 
 function CopyBtn({ text }: { text: string }) {
-  const en = useLocale() === 'en';
+  const en = useLocale() !== 'vi';
   const [ok, setOk] = useState(false);
   return (
     <button type="button" onClick={async () => { await navigator.clipboard.writeText(text); setOk(true); setTimeout(() => setOk(false), 1500); }}
@@ -32,7 +32,7 @@ function CopyBtn({ text }: { text: string }) {
 }
 
 export default function ScriptPage() {
-  const en = useLocale() === 'en';
+  const en = useLocale() !== 'vi';
   const v = (vi: string, e: string) => (en ? e : vi);
   const [idea, setIdea] = useState('');
   const [parts, setParts] = useState(3);

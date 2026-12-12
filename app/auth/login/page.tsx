@@ -26,7 +26,7 @@ const ERROR_TEXT: Record<string, string> = {
 };
 
 export default function LoginPage() {
-  const en = useLocale() === 'en';
+  const en = useLocale() !== 'vi';
   const v = (vi: string, e: string) => (en ? e : vi);
   const [mode, setMode] = useState<Mode>('login');
   const [name, setName] = useState('');

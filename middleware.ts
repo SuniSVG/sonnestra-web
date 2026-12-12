@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { publicOrigin } from '@/lib/http/origin';
 import { SUPABASE_AUTH_COOKIE } from '@/lib/supabase/config';
-import { LOCALE_COOKIE, LOCALE_HEADER } from '@/lib/i18n/config';
+import { LOCALE_COOKIE, LOCALE_HEADER, LOCALE_PREFIX, localeFromPathPrefix, type Locale } from '@/lib/i18n/config';
 import { API_V1_CORS_HEADERS, isApiV1Path } from '@/lib/api-v1/cors';
 import { isPlatformHost } from '@/lib/platform/host';
 
@@ -24,14 +24,16 @@ const PROTECTED_PREFIXES = [
   '/image',
 ];
 
+/** Trang miễn phí mở cho khách. Nằm trong nhóm /create nên phải được loại trừ rõ ràng. */
+const FREE_PUBLIC_PREFIXES = ['/create/free'];
+
 /**
  * Ngôn ngữ nằm trong đường dẫn:
  *  - Không tiền tố (/pricing): tiếng Việt, là bản chuẩn.
- *  - /en/pricing: tiếng Anh. Bản này được viết lại (rewrite) về cùng trang, nên không cần thư mục riêng.
+ *  - /en/pricing: tiếng Anh. /zh/pricing: tiếng Trung giản thể. Hai bản này được viết lại (rewrite) về cùng trang, nên không cần thư mục riêng.
  *  - /vi/pricing: chuyển 301 về /pricing để không có hai URL cho cùng một nội dung.
  * Lý do: trước đây ngôn ngữ theo IP, nên trình thu thập dữ liệu ở Mỹ chỉ thấy bản tiếng Anh.
  */
-const LOCALE_PREFIX_RE = /^\/(en|vi)(?=\/|$)/;
 
 const LOCALE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 
@@ -57,7 +59,7 @@ export async function middleware(request: NextRequest) {
     return response;
   }
 
-  const prefix = rawPath.match(LOCALE_PREFIX_RE)?.[1] as 'en' | 'vi' | undefined;
+  const prefix = localeFromPathPrefix(rawPath);
   const bare = prefix ? rawPath.slice(prefix.length + 1) || '/' : rawPath;
   const origin = publicOrigin(request);
 
@@ -65,29 +67,30 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL(`${bare}${search}`, origin), 301);
   }
 
-  // Người đã chọn tiếng Anh mà vào đường dẫn không tiền tố (ví dụ từ liên kết nội bộ) thì chuyển sang /en.
+  // Người đã chọn tiếng Anh hoặc tiếng Trung mà vào đường dẫn không tiền tố (ví dụ từ liên kết nội bộ) thì chuyển sang đúng tiền tố.
   // Chỉ áp dụng cho yêu cầu mở trang HTML, không áp dụng cho API hay tài nguyên. Trình thu thập không có cookie nên không bị ảnh hưởng.
   const cookieLocale = request.cookies.get(LOCALE_COOKIE)?.value;
   const wantsPage = request.headers.get('accept')?.includes('text/html') ?? false;
-  if (!prefix && cookieLocale === 'en' && wantsPage && !bare.startsWith('/api/')) {
-    const redirect = NextResponse.redirect(new URL(`${bare === '/' ? '/en' : `/en${bare}`}${search}`, origin), 302);
+  if (!prefix && (cookieLocale === 'en' || cookieLocale === 'zh') && wantsPage && !bare.startsWith('/api/')) {
+    const cookiePrefix = LOCALE_PREFIX[cookieLocale];
+    const redirect = NextResponse.redirect(new URL(`${bare === '/' ? cookiePrefix : `${cookiePrefix}${bare}`}${search}`, origin), 302);
     redirect.headers.append('Vary', 'Cookie');
     return redirect;
   }
 
-  const isEn = prefix === 'en';
-  const locale = isEn ? 'en' : 'vi';
-  const publicPath = isEn ? (bare === '/' ? '/en' : `/en${bare}`) : bare;
+  const locale: Locale = prefix ?? 'vi';
+  const isPrefixed = locale !== 'vi';
+  const publicPath = isPrefixed ? (bare === '/' ? LOCALE_PREFIX[locale] : `${LOCALE_PREFIX[locale]}${bare}`) : bare;
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set(LOCALE_HEADER, locale);
 
   const passThrough = () => {
     let response: NextResponse;
-    if (isEn) {
+    if (isPrefixed) {
       const target = request.nextUrl.clone();
       target.pathname = bare;
       response = NextResponse.rewrite(target, { request: { headers: requestHeaders } });
-      response.cookies.set(LOCALE_COOKIE, 'en', {
+      response.cookies.set(LOCALE_COOKIE, locale, {
         path: '/',
         maxAge: LOCALE_COOKIE_MAX_AGE,
         sameSite: 'lax',
@@ -111,7 +114,9 @@ export async function middleware(request: NextRequest) {
   }
 
   const isProtected = PROTECTED_PREFIXES.some((p) => bare === p || bare.startsWith(`${p}/`));
-  if (!isProtected) return passThrough();
+  // Các bản miễn phí (/create/free, /create/free/image) mở cho cả khách, không cần đăng nhập
+  const isFreePublic = FREE_PUBLIC_PREFIXES.some((p) => bare === p || bare.startsWith(`${p}/`));
+  if (!isProtected || isFreePublic) return passThrough();
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;

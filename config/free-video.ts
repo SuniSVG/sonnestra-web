@@ -7,16 +7,19 @@ export const FREE_VIDEO = {
   apiName: '/generate_video',
   durationSeconds: 5,
   userDailyLimit: 2,
+  // Khách không đăng nhập: thiết bị và mạng (IP) mỗi bên có hạn mức riêng trong ngày.
+  guestDailyLimit: 1,
+  guestIpDailyLimit: 3,
   // Ngày được tính theo giờ Việt Nam (UTC+7, không có giờ mùa hè)
   utcOffsetHours: 7,
   maxImageBytes: 10 * 1024 * 1024,
   notes: [
-    'Bản miễn phí: cần đăng ký và xác nhận email để sử dụng.',
+    'Bản miễn phí: không cần đăng ký. Đăng nhập để có thêm lượt mỗi ngày.',
     'Hàng chờ có thể lâu, chất lượng thấp hơn bản chính thức và không đảm bảo ổn định.',
     'Lượt được tính khi bắt đầu tạo, kể cả khi tác vụ thất bại.',
   ],
   notesEn: [
-    'Free plan: sign-up and email confirmation are required.',
+    'Free plan: no sign-up needed. Sign in to get more uses each day.',
     'Queues can be long. Quality is lower than the paid version and stability is not guaranteed.',
     'A quota is used when generation starts, even if the job fails.',
   ],

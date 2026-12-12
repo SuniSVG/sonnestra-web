@@ -40,7 +40,7 @@ function uploadToVps(
 
 /** Đăng video công khai (tab /videos). Không gắn với job nào. */
 export default function PublicVideoUploadPanel() {
-  const en = useLocale() === 'en';
+  const en = useLocale() !== 'vi';
   const v = (vi: string, e: string) => (en ? e : vi);
 
   const [title, setTitle] = useState('');
@@ -252,7 +252,7 @@ interface MissingThumb {
  * nên nginx phải trả Access-Control-Allow-Origin cho /public/ (xem CHANGELOG-video-seo.md).
  */
 function ThumbnailBackfill({ refreshKey }: { refreshKey: number }) {
-  const en = useLocale() === 'en';
+  const en = useLocale() !== 'vi';
   const v = (vi: string, e: string) => (en ? e : vi);
   const [items, setItems] = useState<MissingThumb[] | null>(null);
   const [running, setRunning] = useState(false);

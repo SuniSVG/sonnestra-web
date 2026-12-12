@@ -27,6 +27,8 @@ import { planCommaSplit, estimateCost } from '@/lib/affiliate/plan';
 import type { VideoJob } from '@/lib/types';
 import { classifyJobCreateError, type JobFailure } from './errors';
 import { maxReferenceImages } from '@/lib/reference-limits';
+import { detectSourcePlatform, sourceCreditCost, SOURCE_MAX_ACTIVE_PER_USER, SOURCE_MAX_PER_DAY, type SourcePlatform } from '@/lib/sources/policy';
+import { getSupabaseAdmin } from '@/lib/supabase/server';
 
 /**
  * Luồng tạo tác vụ dùng chung cho POST /api/jobs (phiên trình duyệt)
@@ -63,7 +65,7 @@ export async function createJobForUser(userId: string, body: unknown, ctx: Creat
     return fail(400, 'INVALID_INPUT', issue);
   }
 
-  const { kind, prompt, duration, aspectRatio, resolution, style, pipeline, referenceImages, service, voiceover, imageService, imageSize, keyframeService, scriptOptions, lookbook, actionMode, minimalAds, music, translate, affiliate, voice, pixel } = parseResult.data;
+  const { kind, prompt, duration, aspectRatio, resolution, style, pipeline, referenceImages, service, voiceover, imageService, imageSize, keyframeService, scriptOptions, lookbook, actionMode, minimalAds, music, translate, affiliate, voice, pixel, source } = parseResult.data;
 
   // Affiliate: chia đoạn theo đúng quy tắc của VPS. Giá tính theo số giây sau khi chia (có thể bị rút ngắn).
   const affPlan = kind === 'affiliate_ads' && affiliate ? planCommaSplit(affiliate.script, affiliate.durationSec) : null;
@@ -71,7 +73,7 @@ export async function createJobForUser(userId: string, body: unknown, ctx: Creat
   // Mô tả video phải có ít nhất 10 ký tự, trừ job dịch phụ đề video (không dùng mô tả).
   // Pixel tải ảnh lên hoặc xử lý lại không cần mô tả. Chỉ chế độ vẽ mới bắt buộc mô tả.
   const pixelNeedsPrompt = kind === 'pixel' && pixel?.mode === 'generate';
-  if (kind !== 'video_translate' && kind !== 'voice' && (kind !== 'pixel' || pixelNeedsPrompt) && prompt.length < 10) {
+  if (kind !== 'video_translate' && kind !== 'voice' && kind !== 'source' && (kind !== 'pixel' || pixelNeedsPrompt) && prompt.length < 10) {
     return fail(400, 'INVALID_INPUT', 'Ý tưởng mô tả video phải có ít nhất 10 ký tự');
   }
 
@@ -91,6 +93,40 @@ export async function createJobForUser(userId: string, body: unknown, ctx: Creat
 
   if (kind === 'script' && (referenceImages.length > 0 || voiceover)) {
     return fail(400, 'INVALID_INPUT', 'Kịch bản chỉ nhận văn bản.');
+  }
+
+  // Tải nguồn: nền tảng suy ra từ URL ở máy chủ, không tin giá trị từ trình duyệt.
+  let sourcePlatform: SourcePlatform | null = null;
+  if (kind === 'source') {
+    if (!source) return fail(400, 'INVALID_INPUT', 'Thiếu thông tin nguồn cần tải.');
+    sourcePlatform = detectSourcePlatform(source.url);
+    if (!sourcePlatform) {
+      return fail(400, 'INVALID_INPUT', 'Đường dẫn không hợp lệ. Chỉ nhận liên kết https từ YouTube, Bilibili, TikTok hoặc Douyin.');
+    }
+    if (referenceImages.length > 0 || voiceover) {
+      return fail(400, 'INVALID_INPUT', 'Tải nguồn không nhận ảnh hay giọng đọc.');
+    }
+    // Miễn phí nên cần giới hạn để hàng chờ chung công bằng: số việc đang chờ/chạy và số lượt trong 24 giờ.
+    const sb = getSupabaseAdmin();
+    const { count: active } = await sb
+      .from('jobs')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', userId)
+      .eq('kind', 'source')
+      .in('status', ['queued', 'running']);
+    if ((active ?? 0) >= SOURCE_MAX_ACTIVE_PER_USER) {
+      return fail(429, 'RATE_LIMIT_EXCEEDED', `Bạn đang có ${SOURCE_MAX_ACTIVE_PER_USER} tác vụ tải nguồn chưa xong. Chờ chúng hoàn tất rồi gửi thêm.`);
+    }
+    const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    const { count: daily } = await sb
+      .from('jobs')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', userId)
+      .eq('kind', 'source')
+      .gte('created_at', since);
+    if ((daily ?? 0) >= SOURCE_MAX_PER_DAY) {
+      return fail(429, 'RATE_LIMIT_EXCEEDED', `Bạn đã dùng hết ${SOURCE_MAX_PER_DAY} lượt tải nguồn trong 24 giờ. Thử lại sau.`);
+    }
   }
 
   // Pixel hóa: kiểm tra theo chế độ. Khung gốc của job nguồn phải thuộc tài khoản này và đã hoàn tất.
@@ -190,6 +226,8 @@ export async function createJobForUser(userId: string, body: unknown, ctx: Creat
   const jobPrompt =
     kind === 'voice' && voice
       ? voice.text
+      : kind === 'source'
+        ? source?.url ?? prompt
       : kind === 'pixel'
         ? (pixel?.mode === 'upload' ? (prompt.trim() || 'Ảnh tải lên') : pixel?.mode === 'reprocess' ? (pixelSourcePrompt ?? 'Pixel') : prompt)
         : prompt;
@@ -220,7 +258,9 @@ export async function createJobForUser(userId: string, body: unknown, ctx: Creat
       ? scriptCreditCost()
         : kind === 'music'
           ? musicCreditCost(music?.duration ?? 60)
-        : kind === 'pixel' && pixel
+        : kind === 'source' && source
+      ? sourceCreditCost(source.quality)
+    : kind === 'pixel' && pixel
       ? pixelCreditCost({ mode: pixel.mode, layout: pixel.layout, frames: pixel.frames, imageService: pixel.imageService })
     : kind === 'voice'
           ? voiceCreditCost(voice?.text.length ?? 0)
@@ -256,6 +296,8 @@ export async function createJobForUser(userId: string, body: unknown, ctx: Creat
           ? { duration: '5s', aspectRatio, resolution: '720p', style, pipeline: 'text_to_video', referenceImages: [], scriptOptions: scriptOptions ?? { parts: 3, aspect: aspectRatio, lang: 'vi', secondsPerPart: 10 } }
             : kind === 'music'
               ? { duration: '5s', aspectRatio: '16:9', resolution: '720p', style, pipeline: 'text_to_video', referenceImages: [], music }
+            : kind === 'source' && source
+              ? { duration: '5s', aspectRatio: '16:9', resolution: '720p', style, pipeline: 'text_to_video', referenceImages: [], source: { url: source.url, quality: source.quality } }
             : kind === 'pixel' && pixel
               ? { duration: '5s', aspectRatio: '1:1', resolution: '720p', style, pipeline: 'text_to_video', referenceImages, pixel }
             : kind === 'voice'
@@ -289,6 +331,8 @@ export async function createJobForUser(userId: string, body: unknown, ctx: Creat
           ? scriptProviderLabel()
             : kind === 'music'
               ? musicProviderLabel()
+            : kind === 'source'
+              ? `yt-dlp-${sourcePlatform ?? 'unknown'}`
             : kind === 'pixel'
               ? pixelProviderLabel(pixel?.imageService)
             : kind === 'voice'

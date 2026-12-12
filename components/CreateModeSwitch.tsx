@@ -16,7 +16,7 @@ const MODES = [
 
 /** Hai nút chuyển đổi giữa tạo video và tạo ảnh trong phần miễn phí */
 export default function CreateModeSwitch({ active }: CreateModeSwitchProps) {
-  const en = useLocale() === 'en';
+  const en = useLocale() !== 'vi';
   return (
     <div role="tablist" aria-label={en ? 'Choose content type' : 'Chọn loại nội dung'} className="mt-6 grid grid-cols-2 gap-2 rounded-2xl bg-[#111B2E] border border-white/10 p-1.5">
       {MODES.map(({ key, href, label, labelEn, Icon }) => {

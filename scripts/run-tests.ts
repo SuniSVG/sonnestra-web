@@ -25,6 +25,8 @@ import { runPublicVideosTests } from '../tests/public-videos.test.ts';
 import { runPublicVideoRankingTests } from '../tests/public-video-ranking.test.ts';
 import { runPublicVideoDedupeTests } from '../tests/public-video-dedupe.test.ts';
 import { runPublicVideoSeoTests } from '../tests/public-video-seo.test.ts';
+import { runSeoI18nTests } from '../tests/seo-i18n.test.ts';
+import { runFreeAnonTests } from '../tests/free-anon.test.ts';
 import { runTranslationPricingTests } from '../tests/translation-pricing.test.ts';
 import { runLocalsubQwenTests } from '../tests/localsub-qwen.test.ts';
 import { runVideoTranslateJobTests } from '../tests/video-translate-job.test.ts';
@@ -84,6 +86,8 @@ async function main() {
     runPublicVideoRankingTests();
     runPublicVideoDedupeTests();
     runPublicVideoSeoTests();
+    runSeoI18nTests();
+    runFreeAnonTests();
     runTranslationPricingTests();
     runCharacterPromptTests();
     await runCharacterEnhanceTests();

@@ -1,5 +1,5 @@
 import React from 'react';
-import { withSeo } from '@/lib/seo/meta';
+import { pageSeo } from '@/lib/seo/pages';
 import Link from '@/components/i18n/LocalizedLink';
 import type { Metadata } from 'next';
 import { BRAND } from '@/config/brand';
@@ -8,17 +8,11 @@ import { getLocale } from '@/lib/i18n/server';
 import { siteOrigin } from '@/lib/seo/site';
 
 export async function generateMetadata(): Promise<Metadata> {
-  const en = (await getLocale()) === 'en';
-  return withSeo({
-    title: en ? `Cookie Policy - ${BRAND.name}` : `Chính sách cookie - ${BRAND.name}`,
-    description: en
-      ? `The cookies and browser storage ${BRAND.name} uses, their purposes, and how to change your choices.`
-      : `Danh sách cookie và bộ nhớ trình duyệt mà ${BRAND.name} sử dụng, mục đích, và cách thay đổi lựa chọn của bạn.`,
-  }, '/cookies', en);
+  return pageSeo('cookies', await getLocale());
 }
 
 export default async function CookiesPage() {
-  const en = (await getLocale()) === 'en';
+  const en = (await getLocale()) !== 'vi';
   const v = (vi: string, e: string) => (en ? e : vi);
 
   const TOC: LegalTocItem[] = [

@@ -3,7 +3,7 @@ import MinimalAdsStudio from '@/components/minimal-ads/MinimalAdsStudio';
 import { getLocale } from '@/lib/i18n/server';
 
 export async function generateMetadata(): Promise<Metadata> {
-  const en = (await getLocale()) === 'en';
+  const en = (await getLocale()) !== 'vi';
   return {
     title: 'Minimal Ads',
     description: en

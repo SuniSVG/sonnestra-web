@@ -64,7 +64,7 @@ export default function TranslatePublishPanel({
   summary: TranslateSummary | null;
   onRefresh: () => void | Promise<void>;
 }) {
-  const en = useLocale() === 'en';
+  const en = useLocale() !== 'vi';
   const v = (vi: string, e: string) => (en ? e : vi);
   const loc = en ? 'en-US' : 'vi-VN';
 

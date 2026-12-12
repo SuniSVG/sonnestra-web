@@ -1,13 +1,13 @@
 import type { Metadata } from 'next';
+import { pageSeo } from '@/lib/seo/pages';
+import { getLocale } from '@/lib/i18n/server';
 import { Download, Plug, KeyRound, Film, Mic, Music, Shield } from 'lucide-react';
 import { BRAND } from '@/config/brand';
 import { siteOrigin } from '@/lib/seo/site';
 
-export const metadata: Metadata = {
-  title: `Tích hợp MCP cho Antigravity - ${BRAND.name}`,
-  description:
-    'Kết nối SONNESTRA với Google Antigravity qua MCP: tạo video, giọng đọc VieNeu và nhạc ngay trong chat. Tải bộ cài đặt và hướng dẫn tiếng Việt.',
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return pageSeo('mcp', await getLocale());
+}
 
 const TOOLS = [
   { icon: Film, server: 'sonnestra', items: 'sonnestra_create_and_download (tạo video, chờ, tải MP4)' },

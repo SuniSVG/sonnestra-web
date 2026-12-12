@@ -63,7 +63,7 @@ interface PreviewResult {
 }
 
 export default function AdsPage({ kind }: { kind: AdsKind }) {
-  const en = useLocale() === 'en';
+  const en = useLocale() !== 'vi';
   const title = en ? TITLE[kind].en : TITLE[kind].vi;
   return (
     <div className="min-h-screen bg-[#0B1220] text-[#F8FAFC] flex flex-col">
@@ -114,7 +114,7 @@ const ASPECT_SHAPE: Record<FirstModelAspect, string> = {
 };
 
 function AdsContent({ title }: { title: string }) {
-  const en = useLocale() === 'en';
+  const en = useLocale() !== 'vi';
   const v = (vi: string, e: string) => (en ? e : vi);
   const searchParams = useSearchParams();
 

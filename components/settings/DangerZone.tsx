@@ -10,7 +10,7 @@ type Action = 'wipe' | 'account';
 
 /** Vùng nguy hiểm: xóa toàn bộ dữ liệu (giữ tài khoản) hoặc xóa tài khoản. Phải gõ đúng cụm xác nhận. */
 export default function DangerZone() {
-  const en = useLocale() === 'en';
+  const en = useLocale() !== 'vi';
   const v = (vi: string, e: string) => (en ? e : vi);
   const router = useRouter();
   const [action, setAction] = useState<Action | null>(null);

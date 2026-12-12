@@ -1,5 +1,5 @@
 import React from 'react';
-import { withSeo } from '@/lib/seo/meta';
+import { pageSeo } from '@/lib/seo/pages';
 import Link from '@/components/i18n/LocalizedLink';
 import type { Metadata } from 'next';
 import { BRAND } from '@/config/brand';
@@ -8,17 +8,11 @@ import { getLocale } from '@/lib/i18n/server';
 import { siteOrigin } from '@/lib/seo/site';
 
 export async function generateMetadata(): Promise<Metadata> {
-  const en = (await getLocale()) === 'en';
-  return withSeo({
-    title: en ? `Copyright & Takedowns - ${BRAND.name}` : `Bản quyền & gỡ nội dung - ${BRAND.name}`,
-    description: en
-      ? `The copyright notice process, counter-notices and repeat-infringer policy of ${BRAND.name}.`
-      : `Quy trình thông báo vi phạm bản quyền, phản đối và chính sách tài khoản tái phạm của ${BRAND.name}.`,
-  }, '/copyright', en);
+  return pageSeo('copyright', await getLocale());
 }
 
 export default async function CopyrightPage() {
-  const en = (await getLocale()) === 'en';
+  const en = (await getLocale()) !== 'vi';
   const v = (vi: string, e: string) => (en ? e : vi);
 
   const TOC: LegalTocItem[] = [

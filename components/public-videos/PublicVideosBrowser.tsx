@@ -31,7 +31,7 @@ export interface ListResponse {
  * để cá nhân hóa cho người đã đăng nhập.
  */
 export default function PublicVideosBrowser({ initial }: { initial?: ListResponse | null }) {
-  const en = useLocale() === 'en';
+  const en = useLocale() !== 'vi';
   const v = (vi: string, e: string) => (en ? e : vi);
 
   const [input, setInput] = useState('');

@@ -62,7 +62,7 @@ async function fetchJson<T>(url: string, signal: AbortSignal | undefined, fallba
  * và mô tả ngay trong HTML đầu tiên, để Google đọc được nội dung mà không phải chờ JavaScript.
  */
 export default function PublicVideoViewer({ initial }: { initial?: PublicVideo | null }) {
-  const en = useLocale() === 'en';
+  const en = useLocale() !== 'vi';
   const v = (vi: string, e: string) => (en ? e : vi);
   const { id: routeSegment } = useParams<{ id: string }>();
   // Đường dẫn có dạng "<slug>-<uuid>" (hoặc "<uuid>" với link cũ): API chỉ nhận UUID

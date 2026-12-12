@@ -10,7 +10,7 @@ import { useLocale } from '@/components/i18n/LocaleProvider';
 const ALL = '__all__';
 
 export default function SampleGallery() {
-  const en = useLocale() === 'en';
+  const en = useLocale() !== 'vi';
   const [activeCategory, setActiveCategory] = useState<string>(ALL);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -94,7 +94,7 @@ function SampleVideoCard({
   onCopyPrompt: () => void;
   isCopied: boolean;
 }) {
-  const en = useLocale() === 'en';
+  const en = useLocale() !== 'vi';
   const [isHovered, setIsHovered] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
 

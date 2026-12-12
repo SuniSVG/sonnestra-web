@@ -46,7 +46,7 @@ export default function ApiKeysSection() {
 
   const formatTime = (iso: string | null): string => {
     if (!iso) return t('apikeys.neverUsed');
-    return new Date(iso).toLocaleString(locale === 'en' ? 'en-US' : 'vi-VN', { dateStyle: 'short', timeStyle: 'short' });
+    return new Date(iso).toLocaleString(locale !== 'vi' ? 'en-US' : 'vi-VN', { dateStyle: 'short', timeStyle: 'short' });
   };
 
   useEffect(() => {

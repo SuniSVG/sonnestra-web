@@ -39,7 +39,7 @@ interface OrderData {
 function CheckoutContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
-  const en = useLocale() === 'en';
+  const en = useLocale() !== 'vi';
   const v = (vi: string, e: string) => (en ? e : vi);
 
   const initialPackId = searchParams.get('pack') || 'pack_creator';
@@ -534,7 +534,7 @@ function CheckoutContent() {
 }
 
 export default function CheckoutPage() {
-  const en = useLocale() === 'en';
+  const en = useLocale() !== 'vi';
   return (
     <div className="min-h-screen bg-[#0B1220] text-[#F8FAFC] flex flex-col">
       <Navbar />

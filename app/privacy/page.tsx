@@ -1,5 +1,5 @@
 import React from 'react';
-import { withSeo } from '@/lib/seo/meta';
+import { pageSeo } from '@/lib/seo/pages';
 import Link from '@/components/i18n/LocalizedLink';
 import type { Metadata } from 'next';
 import { BRAND } from '@/config/brand';
@@ -8,17 +8,11 @@ import { getLocale } from '@/lib/i18n/server';
 import { siteOrigin } from '@/lib/seo/site';
 
 export async function generateMetadata(): Promise<Metadata> {
-  const en = (await getLocale()) === 'en';
-  return withSeo({
-    title: en ? `Privacy Policy - ${BRAND.name}` : `Chính sách Bảo mật - ${BRAND.name}`,
-    description: en
-      ? 'How SONNESTRA collects, stores and shares personal data, where it is kept, who receives it and your rights.'
-      : 'Chính sách bảo mật thông tin và dữ liệu cá nhân tại SONNESTRA: dữ liệu nào được thu thập, lưu ở đâu, chia sẻ với ai và quyền của bạn.',
-  }, '/privacy', en);
+  return pageSeo('privacy', await getLocale());
 }
 
 export default async function PrivacyPage() {
-  const en = (await getLocale()) === 'en';
+  const en = (await getLocale()) !== 'vi';
   const v = (vi: string, e: string) => (en ? e : vi);
 
   const TOC: LegalTocItem[] = [

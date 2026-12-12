@@ -14,7 +14,7 @@ type Layout = 'single' | 'directions8' | 'animation';
 const SIZES = [16, 24, 32, 48, 64, 128] as const;
 
 export default function PixelAiPage() {
-  const en = useLocale() === 'en';
+  const en = useLocale() !== 'vi';
   return (
     <div className="min-h-screen bg-[#0B1220] text-[#F8FAFC] flex flex-col">
       <Navbar />
@@ -39,7 +39,7 @@ export default function PixelAiPage() {
 }
 
 function PixelAiForm() {
-  const en = useLocale() === 'en';
+  const en = useLocale() !== 'vi';
   const v = (vi: string, e: string) => (en ? e : vi);
   const router = useRouter();
 

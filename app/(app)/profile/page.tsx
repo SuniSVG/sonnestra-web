@@ -87,7 +87,7 @@ const RATIO_LABEL_EN: Record<string, string> = { '9:16': 'Portrait 9:16', '16:9'
 const SECTION_CLASS = 'glass rounded-3xl p-6 sm:p-8';
 
 export default function ProfilePage() {
-  const en = useLocale() === 'en';
+  const en = useLocale() !== 'vi';
   return (
     <AuthGate
       next="/profile"
@@ -104,7 +104,7 @@ export default function ProfilePage() {
 }
 
 function ProfileContent() {
-  const en = useLocale() === 'en';
+  const en = useLocale() !== 'vi';
   const v = (vi: string, e: string) => (en ? e : vi);
   const loc = en ? 'en-US' : 'vi-VN';
   const { user } = useSession();

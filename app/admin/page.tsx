@@ -82,7 +82,7 @@ function fmtDateTime(iso: string | null, loc: string): string {
 }
 
 export default function AdminPage() {
-  const en = useLocale() === 'en';
+  const en = useLocale() !== 'vi';
   const v = (vi: string, e: string) => (en ? e : vi);
   const loc = en ? 'en-US' : 'vi-VN';
   const [activeTab, setActiveTab] = useState<'orders' | 'payments' | 'credits' | 'keys' | 'audit' | 'films' | 'public' | 'translate'>('orders');

@@ -40,7 +40,7 @@ const STAGE_LABEL_EN: Record<string, string> = {
 type GenderFilter = 'all' | 'male' | 'female';
 
 export default function VoiceStudio() {
-  const en = useLocale() === 'en';
+  const en = useLocale() !== 'vi';
   const v = (vi: string, e: string) => (en ? e : vi);
   const localize = (message: string) => (en ? translateApiMessage(message) : message);
   const runtime = useVieneuRuntime();
@@ -341,7 +341,7 @@ function VoiceCard({
   disabled: boolean;
   onPick: () => void;
 }) {
-  const en = useLocale() === 'en';
+  const en = useLocale() !== 'vi';
   return (
     <button
       type="button"

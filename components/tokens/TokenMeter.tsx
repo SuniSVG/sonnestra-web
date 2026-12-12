@@ -20,7 +20,7 @@ export default function TokenMeter({
   plan: PlanBreakdown | null;
   permanent: number | null;
 }) {
-  const en = useLocale() === 'en';
+  const en = useLocale() !== 'vi';
   const href = plan ? '/profile#goi-token' : '/pricing#goi-thanh-vien';
   const model = tokenMeterModel(balance, plan, permanent, en);
   const fmt = (n: number) => n.toLocaleString(en ? 'en-US' : 'vi-VN');

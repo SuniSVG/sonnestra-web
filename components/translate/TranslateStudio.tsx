@@ -55,7 +55,7 @@ function fmtSeconds(s: number): string {
 
 /** Studio dịch video: trừ token theo thời lượng, nhận dạng và dịch trong trình duyệt, xuất SRT hoặc video có phụ đề. */
 export default function TranslateStudio() {
-  const en = useLocale() === 'en';
+  const en = useLocale() !== 'vi';
   const v = (vi: string, e: string) => (en ? e : vi);
 
   const [file, setFile] = useState<File | null>(null);

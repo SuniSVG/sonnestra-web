@@ -1,5 +1,5 @@
 import React from 'react';
-import { withSeo } from '@/lib/seo/meta';
+import { pageSeo } from '@/lib/seo/pages';
 import Link from '@/components/i18n/LocalizedLink';
 import type { Metadata } from 'next';
 import { BRAND } from '@/config/brand';
@@ -8,17 +8,11 @@ import { getLocale } from '@/lib/i18n/server';
 import { siteOrigin } from '@/lib/seo/site';
 
 export async function generateMetadata(): Promise<Metadata> {
-  const en = (await getLocale()) === 'en';
-  return withSeo({
-    title: en ? `AI-Generated Content Disclosure - ${BRAND.name}` : `Minh bạch nội dung do AI tạo - ${BRAND.name}`,
-    description: en
-      ? `How ${BRAND.name} and its users disclose, label and use AI-generated video, images and voices.`
-      : `Cách ${BRAND.name} và người dùng công bố, gắn nhãn và sử dụng video, ảnh và giọng nói do AI tạo.`,
-  }, '/ai-disclosure', en);
+  return pageSeo('aiDisclosure', await getLocale());
 }
 
 export default async function AiDisclosurePage() {
-  const en = (await getLocale()) === 'en';
+  const en = (await getLocale()) !== 'vi';
   const v = (vi: string, e: string) => (en ? e : vi);
 
   const TOC: LegalTocItem[] = [

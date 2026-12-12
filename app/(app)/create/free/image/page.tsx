@@ -4,7 +4,6 @@ import React, { useCallback, useEffect, useState } from 'react';
 import Link from '@/components/i18n/LocalizedLink';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
-import AuthGate from '@/components/AuthGate';
 import { useLocale } from '@/components/i18n/LocaleProvider';
 import CreateModeSwitch from '@/components/CreateModeSwitch';
 import { FREE_IMAGE } from '@/config/free-image';
@@ -18,7 +17,7 @@ interface Quota {
 }
 
 function FreeImageContent() {
-  const en = useLocale() === 'en';
+  const en = useLocale() !== 'vi';
   const v = (vi: string, e: string) => (en ? e : vi);
   const notes = en ? FREE_IMAGE.notesEn : FREE_IMAGE.notes;
   const [quota, setQuota] = useState<Quota | null>(null);
@@ -168,22 +167,12 @@ function FreeImageContent() {
 }
 
 export default function FreeImagePage() {
-  const en = useLocale() === 'en';
+  const en = useLocale() !== 'vi';
   return (
     <div className="min-h-screen bg-[#0B1220] text-[#F8FAFC] flex flex-col">
       <Navbar />
       <main className="flex-1">
-        <AuthGate
-          next="/create/free/image"
-          title={en ? 'Sign in to create a free image' : 'Đăng nhập để tạo ảnh miễn phí'}
-          description={
-            en
-              ? 'The free plan is for registered accounts with a confirmed email. Sign in or create an account to start.'
-              : 'Bản miễn phí dành cho tài khoản đã đăng ký và xác nhận email. Đăng nhập hoặc tạo tài khoản để bắt đầu.'
-          }
-        >
-          <FreeImageContent />
-        </AuthGate>
+        <FreeImageContent />
       </main>
       <Footer />
     </div>

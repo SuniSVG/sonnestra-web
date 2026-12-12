@@ -9,7 +9,7 @@ import { ArrowLeft, Film } from 'lucide-react';
 
 /** Giao diện 404. Là client component vì dùng hook useLocale; trang server chỉ giữ metadata. */
 export default function NotFoundView() {
-  const en = useLocale() === 'en';
+  const en = useLocale() !== 'vi';
   const v = (vi: string, e: string) => (en ? e : vi);
   return (
     <div className="min-h-screen bg-[#0B1220] text-[#F8FAFC] flex flex-col">

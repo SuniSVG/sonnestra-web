@@ -31,7 +31,7 @@ const emptySlots = (): Record<ViewId, Slot> => ({ front: { status: 'idle' }, lef
  * góc chính diện làm mẫu cho ba góc còn lại (hoặc ảnh người dùng tải lên làm mẫu cho cả bốn).
  */
 export default function CharacterStudio() {
-  const en = useLocale() === 'en';
+  const en = useLocale() !== 'vi';
   const v = (vi: string, e: string) => (en ? e : vi);
   const perImage = imageCreditCost();
 

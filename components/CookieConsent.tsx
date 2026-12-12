@@ -29,7 +29,7 @@ function readStoredChoice(): Choice | null {
 
 /** Banner đồng ý cookie. Chỉ hiện khi người dùng chưa chọn; lựa chọn được ghi nhớ trên trình duyệt. */
 export default function CookieConsent() {
-  const en = useLocale() === 'en';
+  const en = useLocale() !== 'vi';
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {

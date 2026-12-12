@@ -49,7 +49,7 @@ const SUGGESTIONS: Array<{ vi: string; en: string }> = [
 ];
 
 export default function ImagePage() {
-  const en = useLocale() === 'en';
+  const en = useLocale() !== 'vi';
   const v = (vi: string, e: string) => (en ? e : vi);
   return (
     <>
@@ -66,7 +66,7 @@ export default function ImagePage() {
 }
 
 function ImageGenerator() {
-  const en = useLocale() === 'en';
+  const en = useLocale() !== 'vi';
   const v = (vi: string, e: string) => (en ? e : vi);
   const [prompt, setPrompt] = useState('');
   // Nhận prompt từ studio trang chủ (?prompt=...), chỉ đọc sau khi mount để tránh lệch hydrate

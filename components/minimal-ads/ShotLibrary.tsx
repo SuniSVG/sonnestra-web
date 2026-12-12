@@ -12,7 +12,7 @@ const field =
 
 /** Thư viện tổng: mọi shot của mọi video Minimal Ads đã xong, lọc được theo giọng, mẫu và tỉ lệ. */
 export default function ShotLibrary({ jobs }: { jobs: VideoJob[] }) {
-  const en = useLocale() === 'en';
+  const en = useLocale() !== 'vi';
   const v = (vi: string, e: string) => (en ? e : vi);
   const [filter, setFilter] = useState<LibraryFilter>({ query: '', voice: '', template: '', aspectRatio: '' });
 

@@ -6,7 +6,7 @@ import { useLocale } from '@/components/i18n/LocaleProvider';
 import { FAQ_ITEMS_VI, FAQ_ITEMS_EN } from '@/config/faq';
 
 export default function FaqSection() {
-  const en = useLocale() === 'en';
+  const en = useLocale() !== 'vi';
   const items = en ? FAQ_ITEMS_EN : FAQ_ITEMS_VI;
   const [openIndex, setOpenIndex] = useState<number | null>(0);
 

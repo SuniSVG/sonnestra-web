@@ -46,7 +46,7 @@ function rankOrders(payment: UnmatchedPayment, orders: OpenOrder[]) {
 }
 
 export default function UnmatchedPaymentsPanel() {
-  const en = useLocale() === 'en';
+  const en = useLocale() !== 'vi';
   const v = (vi: string, e: string) => (en ? e : vi);
   const loc = en ? 'en-US' : 'vi-VN';
   const [payments, setPayments] = useState<UnmatchedPayment[]>([]);

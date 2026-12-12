@@ -1,11 +1,12 @@
 import { listSitemapVideos } from '@/lib/public-videos/db';
 import { languageAlternates, localizedUrls } from '@/lib/seo/meta';
+import { LOCALES } from '@/lib/i18n/config';
 import { metaDescription, videoPath, videoEmbedPath } from '@/lib/public-videos/contract';
 import { siteOrigin } from '@/lib/seo/site';
 
 /**
  * Video sitemap (https://developers.google.com/search/docs/appearance/video): mỗi video công khai có
- * hai trang (vi, en), mỗi trang khai báo video:video và hreflang. Video chưa có ảnh bìa hoặc chưa có
+ * ba trang (vi, en, zh), mỗi trang khai báo video:video và hreflang. Video chưa có ảnh bìa hoặc chưa có
  * link file bị bỏ qua, vì Google không nhận mục video thiếu thumbnail_loc.
  * Làm mới mỗi giờ; video mới đăng sẽ xuất hiện trong vòng một giờ.
  */
@@ -38,7 +39,8 @@ export async function GET() {
           ? `\n      <video:duration>${Math.round(video.durationSeconds)}</video:duration>`
           : '';
       const description = metaDescription(video.description, 2048) || video.title;
-      for (const loc of [urls.vi, urls.en]) {
+      for (const locale of LOCALES) {
+        const loc = urls[locale];
         entries += `  <url>
     <loc>${xml(loc)}</loc>
 ${alternates}

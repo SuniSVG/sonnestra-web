@@ -18,7 +18,7 @@ interface AuthMenuProps {
 export default function AuthMenu({ variant = 'desktop', onNavigate }: AuthMenuProps) {
   const router = useRouter();
   const lp = useLocalizePath();
-  const en = useLocale() === 'en';
+  const en = useLocale() !== 'vi';
   const { user, loading } = useSession();
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);

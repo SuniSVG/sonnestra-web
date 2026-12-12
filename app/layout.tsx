@@ -6,6 +6,8 @@ import CookieConsent from '@/components/CookieConsent';
 import { SiteAnalytics } from '@/components/SiteAnalytics';
 import { LocaleProvider } from '@/components/i18n/LocaleProvider';
 import { getLocale } from '@/lib/i18n/server';
+import { HTML_LANG, OG_LOCALE, LOCALES, type Locale } from '@/lib/i18n/config';
+import { PAGE_SEO } from '@/lib/seo/pages';
 import './globals.css';
 
 const manrope = Manrope({ subsets: ['latin', 'vietnamese'], variable: '--font-heading', display: 'swap' });
@@ -14,33 +16,28 @@ import { BRAND } from '@/config/brand';
 import { CREDIT_PACKS } from '@/config/pricing';
 import { env } from '@/lib/env';
 
-const SITE_COPY = {
-  vi: {
-    title: `${BRAND.name} - Nền tảng Tạo Video AI Chuyên nghiệp`,
-    description:
-      'Nền tảng tạo video AI chuyên nghiệp dành cho nhà sáng tạo nội dung, doanh nghiệp thương mại điện tử và agency marketing Việt Nam.',
-    keywords: ['video ai', 'tạo video bằng ai', 'ai video việt nam', 'video tiktok ai', 'sonnestra', 'quảng cáo short video'],
-    appDescription:
-      'Nền tảng tạo video ngắn AI chuẩn điện ảnh cho nhà sáng tạo nội dung và doanh nghiệp thương mại điện tử tại Việt Nam.',
-  },
-  en: {
-    title: `${BRAND.name} - Professional AI Video Creation Platform`,
-    description:
-      'Professional AI video platform for content creators, e-commerce brands and marketing agencies. Create cinematic short videos, images and lookbooks from text prompts and reference images.',
-    keywords: ['AI video generator', 'AI video creation', 'short video AI', 'AI video for marketing', 'SONNESTRA'],
-    appDescription:
-      'Cinematic AI short-video platform for content creators and e-commerce businesses in Vietnam and beyond.',
-  },
-} as const;
+/** Mô tả ứng dụng (dùng trong JSON-LD SoftwareApplication), theo ba ngôn ngữ. */
+const APP_DESCRIPTION: Record<Locale, string> = {
+  vi: 'Nền tảng tạo video ngắn AI chuẩn điện ảnh cho nhà sáng tạo nội dung và doanh nghiệp thương mại điện tử tại Việt Nam.',
+  en: 'Cinematic AI short-video platform for content creators and e-commerce businesses in Vietnam and beyond.',
+  zh: '面向内容创作者和电商企业的电影级 AI 短视频平台，服务越南及更多地区。',
+};
 
+/** Ngôn ngữ dạng BCP 47 cho schema.org inLanguage. */
+const INLANGUAGE: Record<Locale, string> = { vi: 'vi-VN', en: 'en-US', zh: 'zh-CN' };
+
+/**
+ * Metadata mặc định của site. Mỗi trang con tự khai báo metadata riêng (canonical, hreflang, OG)
+ * nên ở đây chỉ đặt giá trị dự phòng, không khai báo canonical để tránh mọi trang trỏ về trang chủ.
+ */
 export async function generateMetadata(): Promise<Metadata> {
-  const en = (await getLocale()) === 'en';
-  const copy = en ? SITE_COPY.en : SITE_COPY.vi;
+  const locale = await getLocale();
+  const home = PAGE_SEO.home;
   return {
     metadataBase: new URL(env.APP_URL),
-    title: copy.title,
-    description: copy.description,
-    keywords: [...copy.keywords],
+    title: home.title[locale],
+    description: home.description[locale],
+    keywords: [...home.keywords[locale]],
     applicationName: BRAND.name,
     authors: [{ name: BRAND.companyName }],
     icons: {
@@ -56,17 +53,17 @@ export async function generateMetadata(): Promise<Metadata> {
       googleBot: { index: true, follow: true, 'max-image-preview': 'large', 'max-snippet': -1, 'max-video-preview': -1 },
     },
     openGraph: {
-      title: copy.title,
-      description: copy.description,
+      title: home.title[locale],
+      description: home.description[locale],
       type: 'website',
-      locale: en ? 'en_US' : 'vi_VN',
-      alternateLocale: en ? ['vi_VN'] : ['en_US'],
+      locale: OG_LOCALE[locale],
+      alternateLocale: LOCALES.filter((l) => l !== locale).map((l) => OG_LOCALE[l]),
       siteName: BRAND.name,
     },
     twitter: {
       card: 'summary_large_image',
-      title: copy.title,
-      description: copy.description,
+      title: home.title[locale],
+      description: home.description[locale],
     },
   };
 }
@@ -78,7 +75,6 @@ export default async function RootLayout({
 }) {
   const locale = await getLocale();
 
-  const copy = locale === 'en' ? SITE_COPY.en : SITE_COPY.vi;
   const base = env.APP_URL.replace(/\/$/, '');
   const lowestPrice = Math.min(...CREDIT_PACKS.map((p) => p.priceVnd));
   const jsonLd = {
@@ -105,8 +101,8 @@ export default async function RootLayout({
         url: base,
         name: BRAND.name,
         alternateName: 'Sonnestra',
-        description: copy.description,
-        inLanguage: locale === 'en' ? 'en-US' : 'vi-VN',
+        description: PAGE_SEO.home.description[locale],
+        inLanguage: INLANGUAGE[locale],
         publisher: { '@id': `${base}/#organization` },
       },
       {
@@ -115,13 +111,13 @@ export default async function RootLayout({
         url: base,
         operatingSystem: 'Web',
         applicationCategory: 'MultimediaApplication',
-        inLanguage: locale === 'en' ? 'en-US' : 'vi-VN',
+        inLanguage: INLANGUAGE[locale],
         offers: {
           '@type': 'Offer',
           price: String(lowestPrice),
           priceCurrency: 'VND',
         },
-        description: copy.appDescription,
+        description: APP_DESCRIPTION[locale],
         publisher: { '@id': `${base}/#organization` },
       },
     ],
@@ -129,7 +125,7 @@ export default async function RootLayout({
 
   return (
     // translate="no": trình duyệt không tự dịch chữ Việt, tránh thay đổi DOM làm lệch hydration
-    <html lang={locale} translate="no" className={`scroll-smooth ${manrope.variable} ${inter.variable}`}>
+    <html lang={HTML_LANG[locale]} translate="no" className={`scroll-smooth ${manrope.variable} ${inter.variable}`}>
       <head>
         <meta name="google" content="notranslate" />
         {/* Khởi tạo dataLayer trước khi GTM tải (mã từ Google Tag Manager) */}

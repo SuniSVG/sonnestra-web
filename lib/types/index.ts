@@ -62,6 +62,8 @@ export interface JobOptions {
   /** Model dựng khung đầu cho video có ảnh tham chiếu. */
   keyframeService?: 'flux' | 'minimax';
   /** Nâng cấp prompt bằng Qwen3.5-Omni (1 token). Chỉ true khi đã trừ token. */
+  /** Tải nguồn bằng yt-dlp (kind source). */
+  source?: { url: string; quality: '720p' | '1080p' | 'audio' };
   /** Tuỳ chọn pixel hóa (kind pixel). */
   pixel?: {
     mode: 'generate' | 'upload' | 'reprocess';
@@ -112,7 +114,7 @@ export interface VideoJob {
   user_id: string;
   status: JobStatus;
   /** 'video' (job cũ) hoặc 'image'. */
-  kind?: 'video' | 'image' | 'script' | 'minimal_ads' | 'music' | 'video_translate' | 'affiliate_ads' | 'voice' | 'pixel';
+  kind?: 'video' | 'image' | 'script' | 'minimal_ads' | 'music' | 'video_translate' | 'affiliate_ads' | 'voice' | 'pixel' | 'source';
   result_text?: string | null;
   prompt: string;
   options: JobOptions;

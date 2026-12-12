@@ -1,13 +1,13 @@
 import type { Metadata } from 'next';
+import { pageSeo } from '@/lib/seo/pages';
+import { getLocale } from '@/lib/i18n/server';
 import { Film, Camera, Mic, Music, Languages, MessageSquare, Plug, Download, ArrowRight, Check } from 'lucide-react';
 import { BRAND } from '@/config/brand';
 import { siteOrigin } from '@/lib/seo/site';
 
-export const metadata: Metadata = {
-  title: `SONNESTRA Platform - Video, giọng đọc, nhạc và MCP cho AI`,
-  description:
-    'SONNESTRA Platform: tạo video AI, giọng đọc VieNeu tiếng Việt, nhạc MiniMax, ảnh, quảng cáo ngắn và tích hợp MCP cho Antigravity.',
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return pageSeo('platform', await getLocale());
+}
 
 const TOOLS = [
   { icon: Film, title: 'Tạo video AI', desc: 'Biến mô tả và ảnh tham chiếu thành video ngắn chuẩn điện ảnh.', path: '/create' },

@@ -29,7 +29,7 @@ export default function ReleaseCard({
   index: number;
   dateLabel: string;
 }) {
-  const en = useLocale() === 'en';
+  const en = useLocale() !== 'vi';
   const latest = index === 0;
   const [open, setOpen] = useState(latest);
   const panelId = `release-${release.version.replace(/[^a-zA-Z0-9-]/g, '')}`;

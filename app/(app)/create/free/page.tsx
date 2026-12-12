@@ -5,7 +5,6 @@ import Link from '@/components/i18n/LocalizedLink';
 import Navbar from '@/components/Navbar';
 import CreateModeSwitch from '@/components/CreateModeSwitch';
 import Footer from '@/components/Footer';
-import AuthGate from '@/components/AuthGate';
 import { useLocale } from '@/components/i18n/LocaleProvider';
 import { FREE_VIDEO } from '@/config/free-video';
 import { generateFreeVideo } from '@/lib/free-video/generate';
@@ -20,7 +19,7 @@ interface Quota {
 const PROMPT_MAX = 500;
 
 function FreeVideoContent() {
-  const en = useLocale() === 'en';
+  const en = useLocale() !== 'vi';
   const v = (vi: string, e: string) => (en ? e : vi);
   const notes = en ? FREE_VIDEO.notesEn : FREE_VIDEO.notes;
   const [quota, setQuota] = useState<Quota | null>(null);
@@ -210,22 +209,12 @@ function FreeVideoContent() {
 }
 
 export default function FreeVideoPage() {
-  const en = useLocale() === 'en';
+  const en = useLocale() !== 'vi';
   return (
     <div className="min-h-screen bg-[#0B1220] text-[#F8FAFC] flex flex-col">
       <Navbar />
       <main className="flex-1">
-        <AuthGate
-          next="/create/free"
-          title={en ? 'Sign in to create a free video' : 'Đăng nhập để tạo video miễn phí'}
-          description={
-            en
-              ? 'The free plan is for registered accounts with a confirmed email. Sign in or create an account to start.'
-              : 'Bản miễn phí dành cho tài khoản đã đăng ký và xác nhận email. Đăng nhập hoặc tạo tài khoản để bắt đầu.'
-          }
-        >
-          <FreeVideoContent />
-        </AuthGate>
+        <FreeVideoContent />
       </main>
       <Footer />
     </div>

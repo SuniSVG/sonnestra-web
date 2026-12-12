@@ -40,7 +40,7 @@ function freshHistory(width: number, height: number, name?: string): History<Pix
  * Phần AI tạo ảnh sẽ được gắn vào nút "Tạo bằng AI" ở thanh trên, hiện còn khóa.
  */
 export default function PixelStudio() {
-  const en = useLocale() === 'en';
+  const en = useLocale() !== 'vi';
   const v = (vi: string, e: string) => (en ? e : vi);
 
   const [hist, setHist] = useState<History<PixelDocument>>(() => freshHistory(DEFAULT_SIZE, DEFAULT_SIZE, v('Dự án mới', 'New project')));

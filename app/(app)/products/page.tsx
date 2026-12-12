@@ -1,5 +1,5 @@
 import React, { type CSSProperties } from 'react';
-import { withSeo } from '@/lib/seo/meta';
+import { pageSeo } from '@/lib/seo/pages';
 import Link from '@/components/i18n/LocalizedLink';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
@@ -118,19 +118,12 @@ const IMAGE_MODELS_EN = [
 ];
 
 export async function generateMetadata(): Promise<Metadata> {
-  const en = (await getLocale()) === 'en';
-  return withSeo({
-    robots: { index: true, follow: true, googleBot: { index: true, follow: true, 'max-image-preview': 'large', 'max-snippet': -1, 'max-video-preview': -1 } },
-    title: en ? 'Products - SONNESTRA' : 'Sản phẩm - SONNESTRA',
-    description: en
-      ? 'SONNESTRA video engines, image generation and support tools, with their credit costs.'
-      : 'Các động cơ tạo video, tạo ảnh và công cụ hỗ trợ của SONNESTRA kèm mức credit.',
-  }, '/products', en);
+  return pageSeo('products', await getLocale());
 }
 
 export default async function ProductsPage() {
   const locale = await getLocale();
-  const en = locale === 'en';
+  const en = locale !== 'vi';
   const v = (vi: string, e: string) => (en ? e : vi);
   const engines = en
     ? VIDEO_ENGINES.map((e) => ({ ...e, ...ENGINE_EN[e.service] }))

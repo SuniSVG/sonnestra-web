@@ -146,8 +146,18 @@ export const pixelOptionsSchema = z.object({
   sourceJobId: z.string().uuid('Mã job nguồn không hợp lệ').optional(),
 });
 
+/** Tải nguồn (kind source): bắt buộc người dùng xác nhận quyền tải và sử dụng nội dung. Nền tảng do máy chủ suy ra từ URL. */
+export const sourceOptionsSchema = z.object({
+  url: z.string().trim().min(10, 'Đường dẫn quá ngắn').max(500, 'Đường dẫn quá dài'),
+  quality: z.enum(['720p', '1080p', 'audio']).default('720p'),
+  ownershipConfirmed: z.literal(true, {
+    errorMap: () => ({ message: 'Bạn cần xác nhận đây là nội dung của bạn hoặc bạn có quyền tải và sử dụng.' }),
+  }),
+});
+
 export const createJobSchema = z.object({
-  kind: z.enum(['video', 'image', 'script', 'minimal_ads', 'music', 'video_translate', 'affiliate_ads', 'voice', 'pixel']).default('video'),
+  kind: z.enum(['video', 'image', 'script', 'minimal_ads', 'music', 'video_translate', 'affiliate_ads', 'voice', 'pixel', 'source']).default('video'),
+  source: sourceOptionsSchema.optional(),
   pixel: pixelOptionsSchema.optional(),
   voice: voiceOptionsSchema.optional(),
   minimalAds: minimalAdsSchema.optional(),

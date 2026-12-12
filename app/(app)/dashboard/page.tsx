@@ -28,7 +28,7 @@ import {
 export default function DashboardPage() {
   const router = useRouter();
   const lp = useLocalizePath();
-  const en = useLocale() === 'en';
+  const en = useLocale() !== 'vi';
   const v = (vi: string, e: string) => (en ? e : vi);
   const dateLocale = en ? 'en-US' : 'vi-VN';
   const [balance, setBalance] = useState<number>(100);

@@ -32,7 +32,7 @@ function Tile({
 
 /** Tổng quan gói và token trên trang hồ sơ. */
 export default function PlanOverview({ breakdown }: { breakdown: TokenBreakdown | null }) {
-  const en = useLocale() === 'en';
+  const en = useLocale() !== 'vi';
   const v = (vi: string, e: string) => (en ? e : vi);
   const nf = (n: number) => n.toLocaleString(en ? 'en-US' : 'vi-VN');
   const loc = en ? 'en-US' : 'vi-VN';

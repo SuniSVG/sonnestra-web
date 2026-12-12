@@ -82,7 +82,7 @@ function Toggle({ checked, onChange, children, disabled, hint }: { checked: bool
 }
 
 export default function MinimalAdsStudio() {
-  const en = useLocale() === 'en';
+  const en = useLocale() !== 'vi';
   const v = (vi: string, e: string) => (en ? e : vi);
 
   // Ảnh sản phẩm và các câu

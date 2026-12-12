@@ -1,5 +1,5 @@
 import React from 'react';
-import { withSeo } from '@/lib/seo/meta';
+import { pageSeo } from '@/lib/seo/pages';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import ReleaseCard from '@/components/updates/ReleaseCard';
@@ -10,14 +10,7 @@ import Breadcrumbs from '@/components/seo/Breadcrumbs';
 import { siteOrigin } from '@/lib/seo/site';
 
 export async function generateMetadata(): Promise<Metadata> {
-  const en = (await getLocale()) === 'en';
-  return withSeo({
-    robots: { index: true, follow: true, googleBot: { index: true, follow: true, 'max-image-preview': 'large', 'max-snippet': -1, 'max-video-preview': -1 } },
-    title: en ? 'Updates - SONNESTRA' : 'Cập nhật - SONNESTRA',
-    description: en
-      ? 'Change history and new features of SONNESTRA.'
-      : 'Lịch sử thay đổi và tính năng mới của SONNESTRA.',
-  }, '/updates', en);
+  return pageSeo('updates', await getLocale());
 }
 
 // Định dạng cố định (không dùng toLocaleDateString) để server và trình duyệt cho cùng một kết quả
@@ -28,7 +21,7 @@ function formatDate(date: string | undefined, en: boolean) {
 }
 
 export default async function UpdatesPage() {
-  const en = (await getLocale()) === 'en';
+  const en = (await getLocale()) !== 'vi';
 
   return (
     <div className="min-h-screen bg-[#0B101A] text-[#F1F5F9] flex flex-col">

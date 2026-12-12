@@ -8,8 +8,7 @@ export interface FreeVideoQuota {
   remaining: number;
 }
 
-export function toQuota(used: number): FreeVideoQuota {
-  const limit = FREE_VIDEO.userDailyLimit;
+export function toQuota(used: number, limit: number = FREE_VIDEO.userDailyLimit): FreeVideoQuota {
   return { used, limit, remaining: Math.max(0, limit - used) };
 }
 

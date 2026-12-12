@@ -8,8 +8,7 @@ export interface FreeImageQuota {
   remaining: number;
 }
 
-export function toImageQuota(used: number): FreeImageQuota {
-  const limit = FREE_IMAGE.userDailyLimit;
+export function toImageQuota(used: number, limit: number = FREE_IMAGE.userDailyLimit): FreeImageQuota {
   return { used, limit, remaining: Math.max(0, limit - used) };
 }
 

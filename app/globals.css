@@ -444,11 +444,11 @@ body {
 }
 
 body {
-  font-family: var(--font-body, system-ui), -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  font-family: var(--font-body, system-ui), -apple-system, 'Segoe UI', Roboto, Arial, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
 }
 
 h1, h2, h3, h4, h5, h6 {
-  font-family: var(--font-heading, system-ui), -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  font-family: var(--font-heading, system-ui), -apple-system, 'Segoe UI', Roboto, Arial, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
   letter-spacing: -0.02em;
 }
 

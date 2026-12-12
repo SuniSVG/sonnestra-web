@@ -33,7 +33,7 @@ export default function JobDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
-  const en = useLocale() === 'en';
+  const en = useLocale() !== 'vi';
   const v = (vi: string, e: string) => (en ? e : vi);
   const loc = en ? 'en-US' : 'vi-VN';
   const [job, setJob] = useState<VideoJob | null>(null);
@@ -296,7 +296,7 @@ export default function JobDetailPage({
                 {job.status === 'done' && downloadUrl && !dual && (
                   <a
                     href={downloadUrl}
-                    download={job.kind === 'image' ? `sonnestra_anh_${job.id}.png` : job.kind === 'music' ? `sonnestra_nhac_${job.id}.${(downloadUrl ?? '').split('?')[0].endsWith('.wav') ? 'wav' : 'mp3'}` : job.kind === 'pixel' ? `sonnestra_pixel_${job.id}.png` : job.kind === 'voice' ? `sonnestra_giong_${job.id}.wav` : `sonnestra_video_${job.id}.mp4`}
+                    download={job.kind === 'source' ? `sonnestra_nguon_${job.id}.${(downloadUrl ?? '').split('?')[0].endsWith('.mp3') ? 'mp3' : 'mp4'}` : job.kind === 'image' ? `sonnestra_anh_${job.id}.png` : job.kind === 'music' ? `sonnestra_nhac_${job.id}.${(downloadUrl ?? '').split('?')[0].endsWith('.wav') ? 'wav' : 'mp3'}` : job.kind === 'pixel' ? `sonnestra_pixel_${job.id}.png` : job.kind === 'voice' ? `sonnestra_giong_${job.id}.wav` : `sonnestra_video_${job.id}.mp4`}
                     target="_blank"
                     rel="noreferrer"
                     className="flex-1 bg-[#FF9F1C] hover:bg-[#FFB347] text-[#0B1220] py-3 px-4 rounded-xl font-bold text-xs sm:text-sm transition-all shadow-md flex items-center justify-center gap-2"

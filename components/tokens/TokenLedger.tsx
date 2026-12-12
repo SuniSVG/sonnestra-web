@@ -5,7 +5,7 @@ import { useLocale } from '@/components/i18n/LocaleProvider';
 
 /** Lịch sử biến động token gần đây (sổ cái). */
 export default function TokenLedger({ entries }: { entries: TokenLedgerEntry[] | null }) {
-  const en = useLocale() === 'en';
+  const en = useLocale() !== 'vi';
   const v = (vi: string, e: string) => (en ? e : vi);
   const loc = en ? 'en-US' : 'vi-VN';
   return (

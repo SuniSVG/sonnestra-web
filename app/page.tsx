@@ -2,26 +2,14 @@ import type { Metadata } from 'next';
 import HomeView from '@/components/HomeView';
 import { getLocale } from '@/lib/i18n/server';
 import { FAQ_ITEMS_EN, FAQ_ITEMS_VI } from '@/config/faq';
-import { withSeo } from '@/lib/seo/meta';
+import { pageSeo } from '@/lib/seo/pages';
 
 export async function generateMetadata(): Promise<Metadata> {
-  const en = (await getLocale()) === 'en';
-  return withSeo(
-    {
-      title: en
-        ? 'SONNESTRA - AI Cinematic Video Creation for Creators & Brands'
-        : 'SONNESTRA - Tạo Video AI Chuẩn Điện Ảnh cho Nhà Sáng Tạo & Thương Hiệu',
-      description: en
-        ? 'Turn text prompts and reference images into cinematic AI videos. Pay per credit, with automatic bank-transfer top-ups and no monthly fee.'
-        : 'Biến mô tả và ảnh tham chiếu thành video AI chuẩn điện ảnh. Tính phí theo credit, nạp qua chuyển khoản tự động, không phí duy trì.',
-    },
-    '/',
-    en
-  );
+  return pageSeo('home', await getLocale());
 }
 
 export default async function HomePage() {
-  const en = (await getLocale()) === 'en';
+  const en = (await getLocale()) !== 'vi';
   const faq = en ? FAQ_ITEMS_EN : FAQ_ITEMS_VI;
   // Dữ liệu có cấu trúc FAQPage: chỉ nội dung hiển thị thật trên trang, không thêm câu hỏi ẩn.
   const faqJsonLd = {

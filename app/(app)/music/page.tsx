@@ -14,7 +14,7 @@ type Mode = 'simple' | 'studio';
 const SECTION_TAGS = ['intro', 'verse', 'pre-chorus', 'chorus', 'post-chorus', 'bridge', 'instrumental', 'solo', 'outro'];
 
 export default function MusicPage() {
-  const en = useLocale() === 'en';
+  const en = useLocale() !== 'vi';
   return (
     <div className="min-h-screen bg-[#0B1220] text-[#F8FAFC] flex flex-col">
       <Navbar />
@@ -39,7 +39,7 @@ export default function MusicPage() {
 }
 
 function MusicContent() {
-  const en = useLocale() === 'en';
+  const en = useLocale() !== 'vi';
   const v = (vi: string, e: string) => (en ? e : vi);
   const router = useRouter();
   const searchParams = useSearchParams();

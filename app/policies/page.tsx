@@ -1,5 +1,5 @@
 import React from 'react';
-import { withSeo } from '@/lib/seo/meta';
+import { pageSeo } from '@/lib/seo/pages';
 import Link from '@/components/i18n/LocalizedLink';
 import type { Metadata } from 'next';
 import { BRAND } from '@/config/brand';
@@ -8,17 +8,11 @@ import Footer from '@/components/Footer';
 import { getLocale } from '@/lib/i18n/server';
 
 export async function generateMetadata(): Promise<Metadata> {
-  const en = (await getLocale()) === 'en';
-  return withSeo({
-    title: en ? `Policy center - ${BRAND.name}` : `Trung tâm chính sách - ${BRAND.name}`,
-    description: en
-      ? `Summary of the terms, privacy, refund, content, copyright, cookie and security policies of ${BRAND.name}.`
-      : `Tổng hợp điều khoản, quyền riêng tư, hoàn tiền, nội dung, bản quyền, cookie và bảo mật của ${BRAND.name}.`,
-  }, '/policies', en);
+  return pageSeo('policies', await getLocale());
 }
 
 export default async function PoliciesPage() {
-  const en = (await getLocale()) === 'en';
+  const en = (await getLocale()) !== 'vi';
   const v = (vi: string, e: string) => (en ? e : vi);
 
   const POLICIES = [

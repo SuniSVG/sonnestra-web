@@ -20,6 +20,7 @@ import {
   type PublicVideo,
 } from '@/lib/public-videos/contract';
 import { BRAND } from '@/config/brand';
+import { LOCALE_PREFIX, type Locale } from '@/lib/i18n/config';
 
 type Params = Promise<{ id: string }>;
 type Search = Promise<Record<string, string | string[] | undefined>>;
@@ -31,23 +32,26 @@ const loadVideo = cache(async (segment: string): Promise<PublicVideo | null> => 
   return getPublicVideo(id, null);
 });
 
-function describe(video: PublicVideo, en: boolean): string {
-  return (
-    metaDescription(video.description) ||
-    (en
-      ? `Watch "${video.title}", an AI video made with ${BRAND.name}. Create a video like this from text or an image in minutes.`
-      : `Xem "${video.title}", video AI tạo bằng ${BRAND.name}. Tạo video tương tự từ văn bản hoặc hình ảnh chỉ trong vài phút.`)
-  );
+function describe(video: PublicVideo, locale: Locale): string {
+  const fallback: Record<Locale, string> = {
+    vi: `Xem "${video.title}", video AI tạo bằng ${BRAND.name}. Tạo video tương tự từ văn bản hoặc hình ảnh chỉ trong vài phút.`,
+    en: `Watch "${video.title}", an AI video made with ${BRAND.name}. Create a video like this from text or an image in minutes.`,
+    zh: `观看《${video.title}》，这是使用 ${BRAND.name} 制作的 AI 视频。只需几分钟，即可通过文字或图片生成类似视频。`,
+  };
+  return metaDescription(video.description) || fallback[locale];
 }
+
+const TITLE_SUFFIX: Record<Locale, string> = { vi: 'Video AI', en: 'AI video', zh: 'AI 视频' };
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { id } = await params;
-  const en = (await getLocale()) === 'en';
+  const locale = await getLocale();
+  const en = locale !== 'vi';
   const video = await loadVideo(id);
   if (!video) return { title: en ? 'Video not found' : 'Không tìm thấy video', robots: { index: false, follow: true } };
 
-  const description = describe(video, en);
-  const pageUrl = localizedUrls(videoPath(video))[en ? 'en' : 'vi'];
+  const description = describe(video, locale);
+  const pageUrl = localizedUrls(videoPath(video))[locale];
   return withSeo(
     {
       robots: {
@@ -55,7 +59,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
         follow: true,
         googleBot: { index: true, follow: true, 'max-image-preview': 'large', 'max-snippet': -1, 'max-video-preview': -1 },
       },
-      title: `${video.title} - ${en ? 'AI video' : 'Video AI'} | ${BRAND.name}`,
+      title: `${video.title} - ${TITLE_SUFFIX[locale]} | ${BRAND.name}`,
       description,
       openGraph: {
         type: 'video.other',
@@ -73,13 +77,14 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
       },
     },
     videoPath(video),
-    en
+    locale
   );
 }
 
 export default async function PublicVideoPage({ params, searchParams }: { params: Params; searchParams: Search }) {
   const { id } = await params;
-  const en = (await getLocale()) === 'en';
+  const locale = await getLocale();
+  const en = locale !== 'vi';
   const v = (vi: string, e: string) => (en ? e : vi);
 
   const video = await loadVideo(id);
@@ -93,7 +98,7 @@ export default async function PublicVideoPage({ params, searchParams }: { params
       if (typeof val === 'string') sp.set(k, val);
     }
     const qs = sp.toString();
-    permanentRedirect(`${en ? '/en' : ''}${videoPath(video)}${qs ? `?${qs}` : ''}`);
+    permanentRedirect(`${LOCALE_PREFIX[locale]}${videoPath(video)}${qs ? `?${qs}` : ''}`);
   }
 
   let related: PublicVideo[] = [];
@@ -103,9 +108,9 @@ export default async function PublicVideoPage({ params, searchParams }: { params
     console.error('[videos/id] không tải được video liên quan:', err instanceof Error ? err.message : err);
   }
 
-  const pageUrl = localizedUrls(videoPath(video))[en ? 'en' : 'vi'];
+  const pageUrl = localizedUrls(videoPath(video))[locale];
   const videoLd = videoObjectJsonLd(video, pageUrl, en);
-  const crumbs = breadcrumbJsonLd(siteOrigin(), en, [
+  const crumbs = breadcrumbJsonLd(siteOrigin(), locale, [
     { label: en ? 'Videos' : 'Video', path: '/videos' },
     { label: video.title, path: videoPath(video) },
   ]);

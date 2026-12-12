@@ -5,7 +5,7 @@ Tách hẳn khỏi `/api/*` đang phục vụ giao diện: API nội bộ dùng 
 `/api/v1` chỉ nhận API key.
 
 ## Bật tính năng
-1. Chạy migration `supabase/migrations/024_api_keys.sql`, `039_voice_kind.sql` (job giọng đọc) và `040_pixel_kind.sql` (job pixel) trong Supabase SQL Editor.
+1. Chạy migration `supabase/migrations/024_api_keys.sql`, `039_voice_kind.sql` (job giọng đọc) và `040_pixel_kind.sql` (job pixel) và `041_source_kind.sql` (job nguồn) trong Supabase SQL Editor.
 2. Deploy lại web. Không cần đổi biến môi trường, không cần đổi gì trên VPS.
 
 ## Tạo API key
@@ -63,6 +63,29 @@ Authorization: Bearer snk_...
 - `POST /api/v1/jobs` trả `{ "data": { "job", "credit_cost", "credit_balance" } }` (snake_case).
 
 ## Tạo tác vụ
+
+### Tải nguồn (`kind: source`)
+
+Tải video từ YouTube, Bilibili, TikTok hoặc Douyin bằng yt-dlp. Nền tảng được suy ra từ URL ở máy chủ. Chỉ chấp nhận https, đúng tên miền trong danh sách hỗ trợ, và không có khoảng trắng hay thông tin đăng nhập trong URL.
+
+```json
+{
+  "kind": "source",
+  "prompt": "https://www.youtube.com/watch?v=VIDEO_ID",
+  "source": { "url": "https://www.youtube.com/watch?v=VIDEO_ID", "quality": "720p", "ownershipConfirmed": true }
+}
+```
+
+- `source.quality`: `720p` (mặc định), `1080p` hoặc `audio` (MP3).
+- `source.ownershipConfirmed`: bắt buộc `true`. Bạn xác nhận đây là nội dung của mình hoặc bạn có quyền tải và sử dụng. Thiếu trường này thì tác vụ bị từ chối.
+- Mỗi video tối đa 10 phút và 150 MB. Video riêng tư hoặc cần đăng nhập sẽ không tải được.
+- Không có `referenceImages` hay `voiceover`.
+
+Miễn phí, không trừ credit. Tất cả tác vụ nguồn đi qua một hàng chờ chung cho toàn hệ thống, xử lý lần lượt theo thứ tự gửi (mặc định một tác vụ tại một thời điểm). Mỗi tài khoản tối đa 2 tác vụ đang chờ/chạy và 20 lượt trong 24 giờ, vượt quá sẽ nhận lỗi 429 `RATE_LIMIT_EXCEEDED`.
+
+Chỉ tải nội dung bạn có quyền sử dụng. Điều khoản của từng nền tảng vẫn áp dụng.
+
+Cần migration `041_source_kind.sql`.
 
 ### Pixel hóa ảnh AI (`kind: pixel`)
 
@@ -137,7 +160,7 @@ File tải về có thể là `mp3` hoặc `wav`.
 
 | Trường | Ý nghĩa |
 |---|---|
-| `kind` | `video` (mặc định), `image`, `script`, `music`, `voice`, `pixel` (xem các mục bên dưới) |
+| `kind` | `video` (mặc định), `image`, `script`, `music`, `voice`, `pixel`, `source` (xem các mục bên dưới) |
 | `prompt` | Mô tả, 10 đến 1000 ký tự. Bắt buộc |
 | `duration` | Thời lượng video, ví dụ `5s` (mặc định) |
 | `aspectRatio` | `9:16` (mặc định), `16:9`, `1:1` |

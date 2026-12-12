@@ -1,5 +1,5 @@
 import React from 'react';
-import { withSeo } from '@/lib/seo/meta';
+import { pageSeo } from '@/lib/seo/pages';
 import Link from '@/components/i18n/LocalizedLink';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
@@ -26,16 +26,7 @@ import Breadcrumbs from '@/components/seo/Breadcrumbs';
 import { siteOrigin } from '@/lib/seo/site';
 
 export async function generateMetadata(): Promise<Metadata> {
-  const en = (await getLocale()) === 'en';
-  return withSeo({
-    robots: { index: true, follow: true, googleBot: { index: true, follow: true, 'max-image-preview': 'large', 'max-snippet': -1, 'max-video-preview': -1 } },
-    title: en
-      ? 'Credit Packs & Membership Pricing - SONNESTRA AI Video'
-      : 'Bảng giá Gói Credit & Gói Tháng - SONNESTRA AI Video',
-    description: en
-      ? 'Transparent AI video credit pricing with automatic bank transfer payments through SePay and no maintenance fees.'
-      : 'Bảng giá nạp credit tạo video AI minh bạch, thanh toán chuyển khoản ngân hàng SePay tự động, không phí duy trì.',
-  }, '/pricing', en);
+  return pageSeo('pricing', await getLocale());
 }
 
 /** Nhãn thời lượng bằng tiếng Anh (VN dùng durationLabel từ config). */
@@ -47,7 +38,8 @@ function durationText(d: VideoDuration, en: boolean) {
 }
 
 export default async function PricingPage() {
-  const en = (await getLocale()) === 'en';
+  const locale = await getLocale();
+  const en = locale !== 'vi';
   const v = (vi: string, e: string) => (en ? e : vi);
   const nf = (n: number) => n.toLocaleString(en ? 'en-US' : 'vi-VN');
 
@@ -56,7 +48,7 @@ export default async function PricingPage() {
 
   // Dữ liệu có cấu trúc cho từng gói: giá VND, mô tả và địa chỉ đúng ngôn ngữ.
   // Dùng Offer thay cho Product vì chưa có đánh giá thật (aggregateRating/review); không tự bịa đánh giá.
-  const pricingUrl = localizedUrls('/pricing')[en ? 'en' : 'vi'];
+  const pricingUrl = localizedUrls('/pricing')[locale];
   const pricingJsonLd = {
     '@context': 'https://schema.org',
     '@type': 'ItemList',

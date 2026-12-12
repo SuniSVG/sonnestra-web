@@ -11,14 +11,17 @@ export const FREE_IMAGE = {
   steps: 9,
   promptMax: 500,
   userDailyLimit: 5,
+  // Khách không đăng nhập: thiết bị và mạng (IP) mỗi bên có hạn mức riêng trong ngày.
+  guestDailyLimit: 3,
+  guestIpDailyLimit: 9,
   notes: [
-    'Bản miễn phí: cần đăng ký và xác nhận email để sử dụng.',
+    'Bản miễn phí: không cần đăng ký. Đăng nhập để có thêm lượt mỗi ngày.',
     'Chỉ tạo ảnh từ mô tả bằng chữ, kích thước 1024 x 1024 px.',
     'Hàng chờ có thể lâu, chất lượng và độ ổn định không được đảm bảo.',
     'Lượt được tính khi bắt đầu tạo, kể cả khi tác vụ thất bại.',
   ],
   notesEn: [
-    'Free plan: sign-up and email confirmation are required.',
+    'Free plan: no sign-up needed. Sign in to get more uses each day.',
     'Text-to-image only, at 1024 x 1024 px.',
     'Queues can be long, and quality and stability are not guaranteed.',
     'A quota is used when generation starts, even if the job fails.',

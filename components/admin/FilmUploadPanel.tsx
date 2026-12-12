@@ -51,7 +51,7 @@ function uploadToVps(
 }
 
 export default function FilmUploadPanel() {
-  const en = useLocale() === 'en';
+  const en = useLocale() !== 'vi';
   const v = (vi: string, e: string) => (en ? e : vi);
 
   const [jobId, setJobId] = useState('');

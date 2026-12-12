@@ -75,7 +75,7 @@ const STATUS_LABEL: Record<string, string> = {
 export default function StudioHome() {
   const router = useRouter();
   const lp = useLocalizePath();
-  const en = useLocale() === 'en';
+  const en = useLocale() !== 'vi';
   const v = (vi: string, e: string) => (en ? e : vi);
   const [kind, setKind] = useState<Kind>('video');
   const [prompt, setPrompt] = useState('');

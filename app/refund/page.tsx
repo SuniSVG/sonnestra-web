@@ -1,5 +1,5 @@
 import React from 'react';
-import { withSeo } from '@/lib/seo/meta';
+import { pageSeo } from '@/lib/seo/pages';
 import Link from '@/components/i18n/LocalizedLink';
 import type { Metadata } from 'next';
 import { BRAND } from '@/config/brand';
@@ -8,19 +8,11 @@ import { getLocale } from '@/lib/i18n/server';
 import { siteOrigin } from '@/lib/seo/site';
 
 export async function generateMetadata(): Promise<Metadata> {
-  const en = (await getLocale()) === 'en';
-  return withSeo({
-    title: en
-      ? `Refund & Credit Reservation Policy - ${BRAND.name}`
-      : `Chính sách Hoàn tiền & Bảo lưu Credit - ${BRAND.name}`,
-    description: en
-      ? 'Automatic credit refunds when a job fails, VND refund conditions, handling of unmatched transfers and the complaint process at SONNESTRA.'
-      : 'Hoàn credit tự động khi tác vụ lỗi, điều kiện hoàn tiền VND, cách xử lý giao dịch chưa khớp và quy trình khiếu nại tại SONNESTRA.',
-  }, '/refund', en);
+  return pageSeo('refund', await getLocale());
 }
 
 export default async function RefundPage() {
-  const en = (await getLocale()) === 'en';
+  const en = (await getLocale()) !== 'vi';
   const v = (vi: string, e: string) => (en ? e : vi);
 
   const TOC: LegalTocItem[] = [

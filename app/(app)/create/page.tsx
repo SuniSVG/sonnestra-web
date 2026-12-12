@@ -35,7 +35,7 @@ import {
 
 function CreateVideoContent() {
   const searchParams = useSearchParams();
-  const en = useLocale() === 'en';
+  const en = useLocale() !== 'vi';
   const v = (vi: string, e: string) => (en ? e : vi);
   const nf = (n: number) => n.toLocaleString(en ? 'en-US' : 'vi-VN');
   const loc = en ? 'en-US' : 'vi-VN';
@@ -1023,7 +1023,7 @@ function CreateVideoContent() {
 }
 
 export default function CreateVideoPage() {
-  const en = useLocale() === 'en';
+  const en = useLocale() !== 'vi';
   return (
     <div className="min-h-screen bg-[#0B1220] text-[#F8FAFC] flex flex-col">
       <Navbar />

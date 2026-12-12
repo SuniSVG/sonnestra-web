@@ -1,5 +1,5 @@
 import React from 'react';
-import { withSeo } from '@/lib/seo/meta';
+import { pageSeo } from '@/lib/seo/pages';
 import Link from '@/components/i18n/LocalizedLink';
 import type { Metadata } from 'next';
 import { BRAND } from '@/config/brand';
@@ -8,17 +8,11 @@ import { getLocale } from '@/lib/i18n/server';
 import { siteOrigin } from '@/lib/seo/site';
 
 export async function generateMetadata(): Promise<Metadata> {
-  const en = (await getLocale()) === 'en';
-  return withSeo({
-    title: en ? `AI Content Standards - ${BRAND.name}` : `Tiêu chuẩn Nội dung AI - ${BRAND.name}`,
-    description: en
-      ? `Content rules, ethical boundaries and the violation process when creating AI-generated videos at ${BRAND.name}.`
-      : 'Quy tắc nội dung, ranh giới đạo đức và quy trình xử lý vi phạm khi tạo video bằng trí tuệ nhân tạo tại SONNESTRA.',
-  }, '/content-policy', en);
+  return pageSeo('contentPolicy', await getLocale());
 }
 
 export default async function ContentPolicyPage() {
-  const en = (await getLocale()) === 'en';
+  const en = (await getLocale()) !== 'vi';
   const v = (vi: string, e: string) => (en ? e : vi);
 
   const TOC: LegalTocItem[] = [

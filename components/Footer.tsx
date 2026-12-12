@@ -38,6 +38,9 @@ export default function Footer() {
                 <Link href="/pricing" className={linkClass}>{t('footer.linkPricing')}</Link>
               </li>
               <li>
+                <Link href="/services" className={linkClass}>{t('footer.linkServices')}</Link>
+              </li>
+              <li>
                 <Link href="/dashboard" className={linkClass}>{t('footer.linkHistory')}</Link>
               </li>
               <li>

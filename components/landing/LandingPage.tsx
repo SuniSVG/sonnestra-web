@@ -86,7 +86,7 @@ const HOW_PERKS_EN = [
 ];
 
 export default function LandingPage() {
-  const en = useLocale() === 'en';
+  const en = useLocale() !== 'vi';
   const v = (vi: string, e: string) => (en ? e : vi);
   const steps = en ? HOW_STEPS.map((s, i) => ({ ...s, ...HOW_TEXT_EN[i] })) : HOW_STEPS;
   const perks = en ? HOW_PERKS.map((p, i) => ({ ...p, ...HOW_PERKS_EN[i] })) : HOW_PERKS;
