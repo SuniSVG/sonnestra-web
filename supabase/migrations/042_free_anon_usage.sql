@@ -58,4 +58,4 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.claim_free_anon_slot(TEXT, TEXT, TIMESTAMPTZ, INT, INT, INT) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.claim_free_anon_slot(TEXT, TEXT, TEXT, TIMESTAMPTZ, INT, INT) FROM PUBLIC, anon, authenticated;
