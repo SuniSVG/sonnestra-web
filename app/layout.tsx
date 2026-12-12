@@ -39,6 +39,10 @@ export async function generateMetadata(): Promise<Metadata> {
     description: home.description[locale],
     keywords: [...home.keywords[locale]],
     applicationName: BRAND.name,
+    other: {
+      copyright: `© ${new Date().getFullYear()} ${BRAND.companyName}. Bản quyền được bảo lưu. Không được sử dụng nội dung để huấn luyện AI hoặc thu thập hàng loạt.`,
+      rights: 'All rights reserved',
+    },
     authors: [{ name: BRAND.companyName }],
     icons: {
       icon: [

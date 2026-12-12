@@ -5,6 +5,7 @@ import Link from '@/components/i18n/LocalizedLink';
 import { ShieldCheck, Mail, Phone, MapPin } from 'lucide-react';
 import { BRAND } from '@/config/brand';
 import { LocaleSwitch, useT } from '@/components/i18n/LocaleProvider';
+import { PROVENANCE_MARK } from '@/lib/provenance';
 
 export default function Footer() {
   const t = useT();
@@ -104,7 +105,7 @@ export default function Footer() {
 
         <div className="pt-8 border-t border-[#26324D] flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
           <div className="flex flex-col sm:flex-row items-center gap-4">
-            <p>{t('footer.copyright', { name: BRAND.name, company: BRAND.companyName })}</p>
+            <p>{t('footer.copyright', { name: BRAND.name, company: BRAND.companyName })}<span aria-hidden="true" className="sr-only">{PROVENANCE_MARK}</span></p>
             <LocaleSwitch />
           </div>
           <div className="flex items-center gap-4 text-xs">

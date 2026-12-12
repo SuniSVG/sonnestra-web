@@ -4,7 +4,7 @@ export const BRAND = {
   domain: 'sonnestra.io.vn',
   supportEmail: 'hotro@sonnestra.io.vn',
   hotline: '1900 6868',
-  companyName: 'CÔNG TY TNHH CÔNG NGHỆ SONNESTRA',
+  companyName: 'HỘ KINH DOANH RAVISHTON',
   address: 'Tầng 12, Tòa nhà Innovation, Quận Cầu Giấy, Hà Nội, Việt Nam',
   bankTransfer: {
     bankName: 'MBBank (Ngân hàng Quân Đội)',
