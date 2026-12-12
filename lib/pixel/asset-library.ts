@@ -3,7 +3,7 @@
  * theo CC0 1.0 (miễn bản quyền). Được sinh bằng công cụ vẽ hình học có viền và đổ bóng tự động,
  * không lấy từ gói bên thứ ba. Mỗi asset là lưới 16×16 (ô nền 16×16): '.' là trong suốt.
  */
-type AssetCategory = 'item' | 'creature' | 'nature' | 'tile';
+export type AssetCategory = 'item' | 'creature' | 'nature' | 'tile' | 'character' | 'outfit' | 'equipment' | 'background';
 
 export interface LibraryAssetDef { id: string; name: { vi: string; en: string }; category: AssetCategory; rows: readonly string[] }
 

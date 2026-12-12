@@ -8,6 +8,7 @@
 import { addLayer, cloneCel, setCel } from './document';
 import { putPixel, hexToRgba } from './raster';
 import { LIBRARY_ASSETS } from './asset-library';
+import { LIBRARY_ASSETS_EXT } from './asset-library-ext';
 import type { PixelBuffer, PixelDocument } from './types';
 
 export const ASSET_LICENSE = 'CC0-1.0';
@@ -54,7 +55,7 @@ export const ASSET_PALETTE: Record<string, string> = {
   v: '#CBD5E1', // thép nhạt
 };
 
-export type AssetCategory = 'item' | 'creature' | 'nature' | 'tile' | 'imported';
+export type AssetCategory = 'item' | 'creature' | 'nature' | 'tile' | 'character' | 'outfit' | 'equipment' | 'background' | 'imported';
 
 export interface PixelAsset {
   id: string;
@@ -79,6 +80,10 @@ export const ASSET_CATEGORIES: Record<AssetCategory, { vi: string; en: string }>
   creature: { vi: 'Sinh vật', en: 'Creatures' },
   nature: { vi: 'Thiên nhiên', en: 'Nature' },
   tile: { vi: 'Ô nền', en: 'Tiles' },
+  character: { vi: 'Nhân vật', en: 'Characters' },
+  outfit: { vi: 'Trang phục', en: 'Outfits' },
+  equipment: { vi: 'Trang bị', en: 'Equipment' },
+  background: { vi: 'Bối cảnh', en: 'Backgrounds' },
   imported: { vi: 'Đã nhập', en: 'Imported' },
 };
 
@@ -233,8 +238,8 @@ const CORE_ASSETS: ReadonlyArray<Omit<PixelAsset, 'license'>> = [
   },
 ];
 
-/** Toàn bộ asset có sẵn: bộ gốc cộng thư viện Assets Helper (44 asset). */
-const BUILTIN_ASSETS: ReadonlyArray<Omit<PixelAsset, 'license'>> = [...CORE_ASSETS, ...LIBRARY_ASSETS];
+/** Toàn bộ asset có sẵn: bộ gốc, thư viện Assets Helper và 100 asset mở rộng (nhân vật, trang phục, trang bị, bối cảnh). */
+const BUILTIN_ASSETS: ReadonlyArray<Omit<PixelAsset, 'license'>> = [...CORE_ASSETS, ...LIBRARY_ASSETS, ...LIBRARY_ASSETS_EXT];
 
 /** Asset có sẵn lấy giấy phép CC0 mặc định. */
 export function builtinAsset(a: Omit<PixelAsset, 'license'>): PixelAsset {
