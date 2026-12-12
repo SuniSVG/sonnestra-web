@@ -344,3 +344,17 @@ export function musicCreditCost(seconds: number): number {
 export function musicProviderLabel(): string {
   return 'minimax-music-3';
 }
+
+/* ───────────── Giọng đọc VieNeu (job kind voice) ───────────── */
+
+/** Mỗi 500 ký tự (làm tròn lên) tốn 1 token, tối thiểu 1. GIÁ TẠM, chưa được chủ sở hữu duyệt. */
+export const VOICE_CHARS_PER_TOKEN = 500;
+export const VOICE_MAX_CHARS = 1000;
+export function voiceCreditCost(chars: number): number {
+  const n = Math.min(VOICE_MAX_CHARS, Math.max(0, Math.floor(Number(chars) || 0)));
+  return Math.max(1, Math.ceil(n / VOICE_CHARS_PER_TOKEN));
+}
+/** Nhãn provider cho job giọng đọc. */
+export function voiceProviderLabel(): string {
+  return 'vieneu-tts-v3-turbo';
+}

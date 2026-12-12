@@ -115,8 +115,26 @@ export const affiliateOptionsSchema = z.object({
   image: z.string().regex(REFERENCE_PATH_RE, 'Đường dẫn ảnh người mẫu không hợp lệ'),
 });
 
+/** Giọng đọc VieNeu độc lập (kind voice). Giọng để trống thì dùng giọng mặc định của VPS. */
+export const voiceOptionsSchema = z.object({
+  text: z
+    .string()
+    .trim()
+    .min(1, 'Nội dung đọc không được để trống')
+    .max(1000, 'Nội dung đọc tối đa 1000 ký tự'),
+  voice: z
+    .string()
+    .trim()
+    .max(60)
+    .refine((v) => v === '' || VIENEU_VOICE_IDS.includes(v), 'Giọng đọc không có trong danh sách VieNeu')
+    .optional(),
+  gender: z.enum(['nu', 'nam']).optional(),
+  speed: z.number().min(0.5).max(2).optional(),
+});
+
 export const createJobSchema = z.object({
-  kind: z.enum(['video', 'image', 'script', 'minimal_ads', 'music', 'video_translate', 'affiliate_ads']).default('video'),
+  kind: z.enum(['video', 'image', 'script', 'minimal_ads', 'music', 'video_translate', 'affiliate_ads', 'voice']).default('video'),
+  voice: voiceOptionsSchema.optional(),
   minimalAds: minimalAdsSchema.optional(),
   affiliate: affiliateOptionsSchema.optional(),
   translate: translateOptionsSchema.optional(),

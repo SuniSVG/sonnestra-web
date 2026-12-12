@@ -5,7 +5,7 @@ Tách hẳn khỏi `/api/*` đang phục vụ giao diện: API nội bộ dùng 
 `/api/v1` chỉ nhận API key.
 
 ## Bật tính năng
-1. Chạy migration `supabase/migrations/024_api_keys.sql` trong Supabase SQL Editor.
+1. Chạy migration `supabase/migrations/024_api_keys.sql` (và `039_voice_kind.sql` để bật job giọng đọc) trong Supabase SQL Editor.
 2. Deploy lại web. Không cần đổi biến môi trường, không cần đổi gì trên VPS.
 
 ## Tạo API key
@@ -53,6 +53,7 @@ Authorization: Bearer snk_...
 | POST | `/api/v1/uploads/reference` | Tải ảnh tham chiếu (byte thô, PNG/JPEG/WebP, tối đa 4 MB). Trả 201 `{ path }` |
 | GET | `/api/v1/prompts` | Thư viện prompt mẫu đang bật. Trả `{ rows: [...] }` |
 | GET | `/api/v1/script-prompts` | Prompt kịch bản đang bật (`pkey`, `version`, `body`). Trả `{ rows: [...] }` |
+| GET | `/api/v1/voices` | Danh sách 25 giọng VieNeu dùng cho job `voice`. Trả `{ data: { voices: [{ id }] } }` |
 
 #### Hình dạng phản hồi chính
 
@@ -63,11 +64,43 @@ Authorization: Bearer snk_...
 
 ## Tạo tác vụ
 
+### Giọng đọc VieNeu (`kind: voice`)
+
+Tạo một file WAV từ văn bản. Credit tính theo số ký tự: cứ 500 ký tự (làm tròn lên) là 1 token, tối thiểu 1.
+
+```json
+{ "kind": "voice", "voice": { "text": "Xin chào, đây là giọng đọc thử nghiệm.", "voice": "Hải Đăng", "speed": 1 } }
+```
+
+- `voice.text`: 1 đến 1000 ký tự. Bắt buộc.
+- `voice.voice`: id giọng lấy từ `GET /api/v1/voices`. Bỏ trống để dùng giọng mặc định.
+- `voice.gender`: `nu` hoặc `nam`, dùng khi không chọn `voice`.
+- `voice.speed`: 0.5 đến 2.0, mặc định 1.
+
+File tải về có định dạng `wav`. Job không nhận `referenceImages` hay `voiceover`.
+
+### Nhạc (`kind: music`)
+
+Tạo bài nhạc bằng MiniMax-Music3. Trường `prompt` là mô tả bài hát, tối thiểu 10 ký tự.
+
+```json
+{ "kind": "music", "prompt": "Bài nhạc acoustic nhẹ nhàng về buổi sáng Hà Nội",
+  "music": { "mode": "simple", "description": "Bài nhạc acoustic nhẹ nhàng về buổi sáng Hà Nội", "duration": 30, "instrumental": false } }
+```
+
+- `music.duration`: 5 đến 300 giây. Credit tính theo thời lượng, mỗi 30 giây (làm tròn lên) là 1 token.
+- `music.mode`: `simple` (chỉ cần mô tả) hoặc `studio` (kèm `lyrics`, `vocals`, `arrangement`).
+- `music.instrumental`: `true` để không hát.
+- `music.description` là bắt buộc ở cả hai chế độ, tối thiểu 10 ký tự.
+
+File tải về có thể là `mp3` hoặc `wav`.
+
+
 `POST /api/v1/jobs` nhận cùng body với `POST /api/jobs` trên web. Các trường chính:
 
 | Trường | Ý nghĩa |
 |---|---|
-| `kind` | `video` (mặc định), `image`, `prompt`, `script` |
+| `kind` | `video` (mặc định), `image`, `script`, `music`, `voice` (xem các mục bên dưới) |
 | `prompt` | Mô tả, 10 đến 1000 ký tự. Bắt buộc |
 | `duration` | Thời lượng video, ví dụ `5s` (mặc định) |
 | `aspectRatio` | `9:16` (mặc định), `16:9`, `1:1` |

@@ -15,6 +15,8 @@ import {
   minimalAdsProviderLabel,
   musicCreditCost,
   musicProviderLabel,
+  voiceCreditCost,
+  voiceProviderLabel,
   videoTranslateCreditCost,
   videoTranslateProviderLabel,
 } from '@/config/pricing';
@@ -59,13 +61,13 @@ export async function createJobForUser(userId: string, body: unknown, ctx: Creat
     return fail(400, 'INVALID_INPUT', issue);
   }
 
-  const { kind, prompt, duration, aspectRatio, resolution, style, pipeline, referenceImages, service, voiceover, imageService, imageSize, keyframeService, scriptOptions, lookbook, actionMode, minimalAds, music, translate, affiliate } = parseResult.data;
+  const { kind, prompt, duration, aspectRatio, resolution, style, pipeline, referenceImages, service, voiceover, imageService, imageSize, keyframeService, scriptOptions, lookbook, actionMode, minimalAds, music, translate, affiliate, voice } = parseResult.data;
 
   // Affiliate: chia đoạn theo đúng quy tắc của VPS. Giá tính theo số giây sau khi chia (có thể bị rút ngắn).
   const affPlan = kind === 'affiliate_ads' && affiliate ? planCommaSplit(affiliate.script, affiliate.durationSec) : null;
 
   // Mô tả video phải có ít nhất 10 ký tự, trừ job dịch phụ đề video (không dùng mô tả).
-  if (kind !== 'video_translate' && prompt.length < 10) {
+  if (kind !== 'video_translate' && kind !== 'voice' && prompt.length < 10) {
     return fail(400, 'INVALID_INPUT', 'Ý tưởng mô tả video phải có ít nhất 10 ký tự');
   }
 
@@ -85,6 +87,14 @@ export async function createJobForUser(userId: string, body: unknown, ctx: Creat
 
   if (kind === 'script' && (referenceImages.length > 0 || voiceover)) {
     return fail(400, 'INVALID_INPUT', 'Kịch bản chỉ nhận văn bản.');
+  }
+
+  // Giọng đọc VieNeu: nội dung nằm trong voice. Không nhận ảnh tham chiếu hay giọng đọc kiểu video.
+  if (kind === 'voice') {
+    if (!voice) return fail(400, 'INVALID_INPUT', 'Thiếu nội dung giọng đọc.');
+    if (referenceImages.length > 0 || voiceover) {
+      return fail(400, 'INVALID_INPUT', 'Giọng đọc không nhận ảnh hay voiceover.');
+    }
   }
 
   // Tạo nhạc: nội dung nằm trong music. Không nhận ảnh tham chiếu hay giọng đọc.
@@ -171,6 +181,8 @@ export async function createJobForUser(userId: string, body: unknown, ctx: Creat
       ? scriptCreditCost()
         : kind === 'music'
           ? musicCreditCost(music?.duration ?? 60)
+        : kind === 'voice'
+          ? voiceCreditCost(voice?.text.length ?? 0)
         : kind === 'image'
           ? imageCreditCostFor(imageService)
           : videoCreditCost(service, duration, resolution);
@@ -190,7 +202,7 @@ export async function createJobForUser(userId: string, body: unknown, ctx: Creat
     // 4. Trừ credit và đưa job vào hàng đợi (status: queued) trong 1 transaction Postgres
     const { job, newBalance } = await debitAndCreateJob(
       userId,
-      prompt,
+      kind === 'voice' && voice ? voice.text : prompt,
       lookbook
         ? { duration: '5s', aspectRatio: lookbook.aspectRatio, resolution: '720p', style, pipeline: 'text_to_video', referenceImages: [], imageService: 'flux', lookbook }
         : kind === 'affiliate_ads' && affiliate
@@ -203,6 +215,8 @@ export async function createJobForUser(userId: string, body: unknown, ctx: Creat
           ? { duration: '5s', aspectRatio, resolution: '720p', style, pipeline: 'text_to_video', referenceImages: [], scriptOptions: scriptOptions ?? { parts: 3, aspect: aspectRatio, lang: 'vi', secondsPerPart: 10 } }
             : kind === 'music'
               ? { duration: '5s', aspectRatio: '16:9', resolution: '720p', style, pipeline: 'text_to_video', referenceImages: [], music }
+            : kind === 'voice'
+              ? { duration: '5s', aspectRatio: '16:9', resolution: '720p', style, pipeline: 'text_to_video', referenceImages: [], voice }
             : kind === 'image'
               ? { duration: '5s', aspectRatio, resolution: '720p', style, pipeline: 'text_to_video', referenceImages, imageService, ...(imageSize ? { imageSize } : {}) }
               : {
@@ -232,6 +246,8 @@ export async function createJobForUser(userId: string, body: unknown, ctx: Creat
           ? scriptProviderLabel()
             : kind === 'music'
               ? musicProviderLabel()
+            : kind === 'voice'
+              ? voiceProviderLabel()
             : kind === 'image'
               ? (imageService === 'qwen' ? 'qwen-image-2.1' : imageService === 'minimax' ? 'minimax-h3-image' : imageProviderLabel())
               : providerLabel(service),

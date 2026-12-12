@@ -62,6 +62,8 @@ export interface JobOptions {
   /** Model dựng khung đầu cho video có ảnh tham chiếu. */
   keyframeService?: 'flux' | 'minimax';
   /** Nâng cấp prompt bằng Qwen3.5-Omni (1 token). Chỉ true khi đã trừ token. */
+  /** Tuỳ chọn giọng đọc VieNeu (kind voice). */
+  voice?: { text: string; voice?: string; gender?: 'nu' | 'nam'; speed?: number };
   /** Tuỳ chọn tạo nhạc (MiniMax-Music3). */
   music?: {
     mode: 'simple' | 'studio';
@@ -97,7 +99,7 @@ export interface VideoJob {
   user_id: string;
   status: JobStatus;
   /** 'video' (job cũ) hoặc 'image'. */
-  kind?: 'video' | 'image' | 'script' | 'minimal_ads' | 'music' | 'video_translate' | 'affiliate_ads';
+  kind?: 'video' | 'image' | 'script' | 'minimal_ads' | 'music' | 'video_translate' | 'affiliate_ads' | 'voice';
   result_text?: string | null;
   prompt: string;
   options: JobOptions;
