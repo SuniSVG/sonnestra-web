@@ -42,6 +42,10 @@ const GROUPS: NavGroup[] = [
     items: [{ href: '/', labelKey: 'nav.home', icon: Home }],
   },
   {
+    defaultOpen: true,
+    items: [{ href: '/pixel', labelKey: 'nav.pixel', icon: Grid3x3, isNew: true }],
+  },
+  {
     labelKey: 'nav.groupCreate',
     defaultOpen: true,
     items: [
@@ -53,7 +57,6 @@ const GROUPS: NavGroup[] = [
       { href: '/affiliate', labelKey: 'nav.affiliate', icon: Megaphone, isNew: true },
       { href: '/music', labelKey: 'nav.music', icon: Music, isNew: true },
       { href: '/translate', labelKey: 'nav.translate', icon: Languages, isNew: true },
-      { href: '/pixel', labelKey: 'nav.pixel', icon: Grid3x3, isNew: true },
       { href: '/character', labelKey: 'nav.character', icon: User, isNew: true },
       { href: '/create/free', labelKey: 'nav.freeTrial', icon: Gift },
     ],

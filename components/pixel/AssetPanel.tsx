@@ -3,6 +3,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { Library, Upload } from 'lucide-react';
 import { ASSETS, ASSET_CATEGORIES, ASSET_LICENSE, assetSize, assetToBuffer, type AssetCategory, type PixelAsset } from '@/lib/pixel/assets';
+import { flattenOverChecker } from '@/lib/pixel/raster';
 import { IMPORT_ACCEPT, IMPORT_MAX_SIDE } from '@/lib/pixel/import';
 import PixelPreview from './PixelPreview';
 
@@ -40,7 +41,8 @@ export default function AssetPanel({ en, disabled, imported, onPlace, onImport }
 
       <div className="grid grid-cols-3 gap-1.5">
         {list.map((asset) => {
-          const { buf, width, height } = assetToBuffer(asset);
+          const { buf: raw, width, height } = assetToBuffer(asset);
+          const buf = flattenOverChecker(raw, width, height);
           const size = assetSize(asset);
           const label = en ? asset.name.en : asset.name.vi;
           return (
@@ -55,10 +57,7 @@ export default function AssetPanel({ en, disabled, imported, onPlace, onImport }
             >
               <span
                 className="flex h-12 w-full items-center justify-center"
-                style={{
-                  backgroundImage: 'conic-gradient(#1E293B 25%, #0F172A 0 50%, #1E293B 0 75%, #0F172A 0)',
-                  backgroundSize: '8px 8px',
-                }}
+                style={{ backgroundColor: '#0F172A' }}
               >
                 <PixelPreview buf={buf} width={width} height={height} size={40} />
                 <span className="sr-only">{size.width}×{size.height}</span>

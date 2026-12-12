@@ -182,3 +182,26 @@ export function bufferChanged(a: PixelBuffer, b: PixelBuffer): boolean {
   }
   return false;
 }
+
+const CHECKER_A: readonly [number, number, number] = [30, 41, 59]; // #1E293B
+const CHECKER_B: readonly [number, number, number] = [15, 23, 42]; // #0F172A
+
+/**
+ * Trải phần trong suốt lên nền caro, tính theo từng điểm ảnh. Ô caro nằm đúng trên lưới pixel
+ * nên luôn thẳng hàng với mọi mức phóng to. Chỉ dùng để hiển thị, không ghi vào dữ liệu.
+ */
+export function flattenOverChecker(buf: PixelBuffer, w: number, h: number): PixelBuffer {
+  const out = createBuffer(w, h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      const bg = (x + y) % 2 === 0 ? CHECKER_A : CHECKER_B;
+      const a = buf[i + 3] / 255;
+      out[i] = buf[i] * a + bg[0] * (1 - a);
+      out[i + 1] = buf[i + 1] * a + bg[1] * (1 - a);
+      out[i + 2] = buf[i + 2] * a + bg[2] * (1 - a);
+      out[i + 3] = 255;
+    }
+  }
+  return out;
+}

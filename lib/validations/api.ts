@@ -132,8 +132,23 @@ export const voiceOptionsSchema = z.object({
   speed: z.number().min(0.5).max(2).optional(),
 });
 
+/** Pixel hóa ảnh AI (kind pixel). generate: vẽ khung rồi pixel hóa; upload: ảnh của người dùng; reprocess: khung gốc của job trước. */
+export const pixelOptionsSchema = z.object({
+  mode: z.enum(['generate', 'upload', 'reprocess']).default('generate'),
+  cellSize: z.union([z.literal(16), z.literal(24), z.literal(32), z.literal(48), z.literal(64), z.literal(128)]).default(32),
+  colors: z.number().int().min(8, 'Số màu tối thiểu là 8').max(32, 'Số màu tối đa là 32').default(16),
+  removeBg: z.boolean().default(true),
+  cleanup: z.boolean().default(true),
+  layout: z.enum(['single', 'directions8', 'animation']).default('single'),
+  frames: z.number().int().min(1).max(8).optional(),
+  view: z.enum(['side', 'front', 'three_quarter']).default('side'),
+  imageService: z.enum(['flux', 'minimax']).default('flux'),
+  sourceJobId: z.string().uuid('Mã job nguồn không hợp lệ').optional(),
+});
+
 export const createJobSchema = z.object({
-  kind: z.enum(['video', 'image', 'script', 'minimal_ads', 'music', 'video_translate', 'affiliate_ads', 'voice']).default('video'),
+  kind: z.enum(['video', 'image', 'script', 'minimal_ads', 'music', 'video_translate', 'affiliate_ads', 'voice', 'pixel']).default('video'),
+  pixel: pixelOptionsSchema.optional(),
   voice: voiceOptionsSchema.optional(),
   minimalAds: minimalAdsSchema.optional(),
   affiliate: affiliateOptionsSchema.optional(),

@@ -1,5 +1,6 @@
 'use client';
 
+import { flattenOverChecker } from '@/lib/pixel/raster';
 import React, { useEffect, useMemo, useRef } from 'react';
 import { ChevronLeft, ChevronRight, Copy, Pause, Play, Plus, Trash2 } from 'lucide-react';
 import { compositeFrame } from '@/lib/pixel/document';
@@ -118,7 +119,7 @@ function FrameThumb({
     if (c.height !== doc.height) c.height = doc.height;
     const ctx = c.getContext('2d');
     if (!ctx) return;
-    ctx.putImageData(new ImageData(img, doc.width, doc.height), 0, 0);
+    ctx.putImageData(new ImageData(flattenOverChecker(img, doc.width, doc.height), doc.width, doc.height), 0, 0);
   }, [img, doc.width, doc.height]);
 
   return (
@@ -135,8 +136,7 @@ function FrameThumb({
         style={{
           width: thumbW,
           height: thumbH,
-          backgroundImage: 'conic-gradient(#1E293B 25%, #0F172A 0 50%, #1E293B 0 75%, #0F172A 0)',
-          backgroundSize: '8px 8px',
+          backgroundColor: '#0F172A',
         }}
       >
         <canvas ref={ref} width={doc.width} height={doc.height} style={{ width: thumbW, height: thumbH, imageRendering: 'pixelated', display: 'block' }} />

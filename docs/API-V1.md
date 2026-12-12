@@ -5,7 +5,7 @@ Tách hẳn khỏi `/api/*` đang phục vụ giao diện: API nội bộ dùng 
 `/api/v1` chỉ nhận API key.
 
 ## Bật tính năng
-1. Chạy migration `supabase/migrations/024_api_keys.sql` (và `039_voice_kind.sql` để bật job giọng đọc) trong Supabase SQL Editor.
+1. Chạy migration `supabase/migrations/024_api_keys.sql`, `039_voice_kind.sql` (job giọng đọc) và `040_pixel_kind.sql` (job pixel) trong Supabase SQL Editor.
 2. Deploy lại web. Không cần đổi biến môi trường, không cần đổi gì trên VPS.
 
 ## Tạo API key
@@ -64,9 +64,46 @@ Authorization: Bearer snk_...
 
 ## Tạo tác vụ
 
+### Pixel hóa ảnh AI (`kind: pixel`)
+
+Biến ảnh thành pixel art thật: vẽ ảnh độ phân giải cao, xóa nền, cắt sát nhân vật, thu nhỏ bằng box filter (không dùng bilinear), giảm bảng màu và làm sạch pixel rời. Alpha chỉ có 0 hoặc 255, không khử răng cưa.
+
+Ba chế độ `pixel.mode`:
+
+- `generate` (mặc định): vẽ bằng FLUX 3 Klein (`imageService: "flux"`) hoặc MiniMax H3 Image (`"minimax"`). Cần `prompt` từ 10 ký tự.
+- `upload`: pixel hóa một ảnh của bạn đã tải lên `POST /api/v1/uploads/reference`. Truyền đúng một storage key trong `referenceImages`. Không gọi model vẽ.
+- `reprocess`: đổi kích thước hoặc số màu trên khung gốc của một job pixel đã xong. Truyền `pixel.sourceJobId`. Không vẽ lại.
+
+```json
+{
+  "kind": "pixel",
+  "prompt": "hiệp sĩ mặc giáp bạc, cầm kiếm ngắn, áo choàng đỏ",
+  "pixel": {
+    "mode": "generate",
+    "cellSize": 32,
+    "colors": 16,
+    "removeBg": true,
+    "cleanup": true,
+    "layout": "directions8",
+    "view": "side",
+    "imageService": "flux"
+  }
+}
+```
+
+- `pixel.cellSize`: 16, 24, 32, 48, 64 hoặc 128 px. Mặc định 32.
+- `pixel.colors`: 8 đến 32 màu. Mặc định 16.
+- `pixel.layout`: `single` (một khung), `directions8` (sheet 4×2, 8 hướng) hoặc `animation` (dãy khung, kèm `pixel.frames` từ 1 đến 8). Chỉ chế độ `generate` nhận `directions8` và `animation`.
+- `pixel.view`: `side`, `front` hoặc `three_quarter`.
+- Khung sau dùng khung đầu làm ảnh tham chiếu để giữ nhân vật nhất quán. Mỗi khung là một lần vẽ, nên sheet tốn credit theo số khung.
+
+Kết quả là file PNG ở đúng kích thước đã chọn (không phóng to). `result_text` là JSON có `width`, `height`, `colorsUsed`, `bgMethod`, `layout` và `raw` (khung gốc, dùng cho `reprocess`).
+
+Chi phí: `generate` = số khung × giá ảnh. `upload` và `reprocess` = mỗi lần 1 credit (giá tạm).
+
 ### Giọng đọc VieNeu (`kind: voice`)
 
-Tạo một file WAV từ văn bản. Credit tính theo số ký tự: cứ 500 ký tự (làm tròn lên) là 1 token, tối thiểu 1.
+Tạo một file WAV từ văn bản. Cần migration `039_voice_kind.sql`. Credit tính theo số ký tự: cứ 500 ký tự (làm tròn lên) là 1 token, tối thiểu 1.
 
 ```json
 { "kind": "voice", "voice": { "text": "Xin chào, đây là giọng đọc thử nghiệm.", "voice": "Hải Đăng", "speed": 1 } }
@@ -100,7 +137,7 @@ File tải về có thể là `mp3` hoặc `wav`.
 
 | Trường | Ý nghĩa |
 |---|---|
-| `kind` | `video` (mặc định), `image`, `script`, `music`, `voice` (xem các mục bên dưới) |
+| `kind` | `video` (mặc định), `image`, `script`, `music`, `voice`, `pixel` (xem các mục bên dưới) |
 | `prompt` | Mô tả, 10 đến 1000 ký tự. Bắt buộc |
 | `duration` | Thời lượng video, ví dụ `5s` (mặc định) |
 | `aspectRatio` | `9:16` (mặc định), `16:9`, `1:1` |

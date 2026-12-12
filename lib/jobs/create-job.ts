@@ -17,10 +17,12 @@ import {
   musicProviderLabel,
   voiceCreditCost,
   voiceProviderLabel,
+  pixelCreditCost,
+  pixelProviderLabel,
   videoTranslateCreditCost,
   videoTranslateProviderLabel,
 } from '@/config/pricing';
-import { debitAndCreateJob, getUserCreditBalance } from '@/lib/db';
+import { debitAndCreateJob, getUserCreditBalance, getJobById } from '@/lib/db';
 import { planCommaSplit, estimateCost } from '@/lib/affiliate/plan';
 import type { VideoJob } from '@/lib/types';
 import { classifyJobCreateError, type JobFailure } from './errors';
@@ -61,13 +63,15 @@ export async function createJobForUser(userId: string, body: unknown, ctx: Creat
     return fail(400, 'INVALID_INPUT', issue);
   }
 
-  const { kind, prompt, duration, aspectRatio, resolution, style, pipeline, referenceImages, service, voiceover, imageService, imageSize, keyframeService, scriptOptions, lookbook, actionMode, minimalAds, music, translate, affiliate, voice } = parseResult.data;
+  const { kind, prompt, duration, aspectRatio, resolution, style, pipeline, referenceImages, service, voiceover, imageService, imageSize, keyframeService, scriptOptions, lookbook, actionMode, minimalAds, music, translate, affiliate, voice, pixel } = parseResult.data;
 
   // Affiliate: chia đoạn theo đúng quy tắc của VPS. Giá tính theo số giây sau khi chia (có thể bị rút ngắn).
   const affPlan = kind === 'affiliate_ads' && affiliate ? planCommaSplit(affiliate.script, affiliate.durationSec) : null;
 
   // Mô tả video phải có ít nhất 10 ký tự, trừ job dịch phụ đề video (không dùng mô tả).
-  if (kind !== 'video_translate' && kind !== 'voice' && prompt.length < 10) {
+  // Pixel tải ảnh lên hoặc xử lý lại không cần mô tả. Chỉ chế độ vẽ mới bắt buộc mô tả.
+  const pixelNeedsPrompt = kind === 'pixel' && pixel?.mode === 'generate';
+  if (kind !== 'video_translate' && kind !== 'voice' && (kind !== 'pixel' || pixelNeedsPrompt) && prompt.length < 10) {
     return fail(400, 'INVALID_INPUT', 'Ý tưởng mô tả video phải có ít nhất 10 ký tự');
   }
 
@@ -87,6 +91,33 @@ export async function createJobForUser(userId: string, body: unknown, ctx: Creat
 
   if (kind === 'script' && (referenceImages.length > 0 || voiceover)) {
     return fail(400, 'INVALID_INPUT', 'Kịch bản chỉ nhận văn bản.');
+  }
+
+  // Pixel hóa: kiểm tra theo chế độ. Khung gốc của job nguồn phải thuộc tài khoản này và đã hoàn tất.
+  let pixelSourcePrompt: string | null = null;
+  if (kind === 'pixel') {
+    if (!pixel) return fail(400, 'INVALID_INPUT', 'Thiếu tuỳ chọn pixel.');
+    if (pixel.mode === 'generate' && prompt.trim().length < 10) {
+      return fail(400, 'INVALID_INPUT', 'Mô tả nhân vật phải có ít nhất 10 ký tự.');
+    }
+    if (pixel.mode === 'upload') {
+      if (referenceImages.length !== 1) return fail(400, 'INVALID_INPUT', 'Tải ảnh lên cần đúng một ảnh.');
+    }
+    if (pixel.mode === 'reprocess') {
+      if (!pixel.sourceJobId) return fail(400, 'INVALID_INPUT', 'Thiếu job nguồn để xử lý lại.');
+      if (referenceImages.length > 0) return fail(400, 'INVALID_INPUT', 'Xử lý lại không nhận ảnh mới.');
+      const src = await getJobById(pixel.sourceJobId);
+      if (!src || src.user_id !== userId || src.kind !== 'pixel' || src.status !== 'done') {
+        return fail(404, 'NOT_FOUND', 'Không tìm thấy job pixel đã hoàn tất để xử lý lại.');
+      }
+      pixelSourcePrompt = src.prompt;
+    }
+    if (pixel.mode !== 'generate' && pixel.layout !== 'single') {
+      return fail(400, 'INVALID_INPUT', 'Tải ảnh lên và xử lý lại chỉ dùng bố cục một khung.');
+    }
+    if (pixel.mode === 'generate' && pixel.layout === 'animation' && !pixel.frames) {
+      return fail(400, 'INVALID_INPUT', 'Hoạt ảnh cần số khung (1 đến 8).');
+    }
   }
 
   // Giọng đọc VieNeu: nội dung nằm trong voice. Không nhận ảnh tham chiếu hay giọng đọc kiểu video.
@@ -145,7 +176,7 @@ export async function createJobForUser(userId: string, body: unknown, ctx: Creat
   }
 
   // Số ảnh tham chiếu theo dịch vụ (Pika 9, Wan/LTX 8, FLUX ảnh 3, MiniMax ảnh 8)
-  const maxRefs = maxReferenceImages({ kind, service, imageService, keyframeService });
+  const maxRefs = maxReferenceImages({ kind, service, imageService: kind === 'pixel' ? (pixel?.imageService ?? 'flux') : imageService, keyframeService });
   if (referenceImages.length > maxRefs) {
     return fail(400, 'INVALID_INPUT', `Lựa chọn này nhận tối đa ${maxRefs} ảnh tham chiếu.`);
   }
@@ -154,6 +185,14 @@ export async function createJobForUser(userId: string, body: unknown, ctx: Creat
   if (referenceImages.some((p) => !p.startsWith(`${userId}/`))) {
     return fail(400, 'INVALID_INPUT', 'Ảnh tham chiếu không thuộc tài khoản này.');
   }
+
+  // Nội dung lưu trong cột prompt: mô tả (generate), tên mặc định (upload), hoặc mô tả của job nguồn (reprocess).
+  const jobPrompt =
+    kind === 'voice' && voice
+      ? voice.text
+      : kind === 'pixel'
+        ? (pixel?.mode === 'upload' ? (prompt.trim() || 'Ảnh tải lên') : pixel?.mode === 'reprocess' ? (pixelSourcePrompt ?? 'Pixel') : prompt)
+        : prompt;
 
   // 2. Chi phí tính ở phía server theo dịch vụ. Pika luôn 768p nên được tính như 720p,
   //    người dùng không thể chọn 1080p cho Pika để trả giá cao hơn hoặc thấp hơn thực tế.
@@ -181,7 +220,9 @@ export async function createJobForUser(userId: string, body: unknown, ctx: Creat
       ? scriptCreditCost()
         : kind === 'music'
           ? musicCreditCost(music?.duration ?? 60)
-        : kind === 'voice'
+        : kind === 'pixel' && pixel
+      ? pixelCreditCost({ mode: pixel.mode, layout: pixel.layout, frames: pixel.frames, imageService: pixel.imageService })
+    : kind === 'voice'
           ? voiceCreditCost(voice?.text.length ?? 0)
         : kind === 'image'
           ? imageCreditCostFor(imageService)
@@ -202,7 +243,7 @@ export async function createJobForUser(userId: string, body: unknown, ctx: Creat
     // 4. Trừ credit và đưa job vào hàng đợi (status: queued) trong 1 transaction Postgres
     const { job, newBalance } = await debitAndCreateJob(
       userId,
-      kind === 'voice' && voice ? voice.text : prompt,
+      jobPrompt,
       lookbook
         ? { duration: '5s', aspectRatio: lookbook.aspectRatio, resolution: '720p', style, pipeline: 'text_to_video', referenceImages: [], imageService: 'flux', lookbook }
         : kind === 'affiliate_ads' && affiliate
@@ -215,6 +256,8 @@ export async function createJobForUser(userId: string, body: unknown, ctx: Creat
           ? { duration: '5s', aspectRatio, resolution: '720p', style, pipeline: 'text_to_video', referenceImages: [], scriptOptions: scriptOptions ?? { parts: 3, aspect: aspectRatio, lang: 'vi', secondsPerPart: 10 } }
             : kind === 'music'
               ? { duration: '5s', aspectRatio: '16:9', resolution: '720p', style, pipeline: 'text_to_video', referenceImages: [], music }
+            : kind === 'pixel' && pixel
+              ? { duration: '5s', aspectRatio: '1:1', resolution: '720p', style, pipeline: 'text_to_video', referenceImages, pixel }
             : kind === 'voice'
               ? { duration: '5s', aspectRatio: '16:9', resolution: '720p', style, pipeline: 'text_to_video', referenceImages: [], voice }
             : kind === 'image'
@@ -246,6 +289,8 @@ export async function createJobForUser(userId: string, body: unknown, ctx: Creat
           ? scriptProviderLabel()
             : kind === 'music'
               ? musicProviderLabel()
+            : kind === 'pixel'
+              ? pixelProviderLabel(pixel?.imageService)
             : kind === 'voice'
               ? voiceProviderLabel()
             : kind === 'image'

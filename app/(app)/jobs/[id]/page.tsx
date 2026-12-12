@@ -7,6 +7,7 @@ import { jobStatusView } from '@/lib/jobs/status-view';
 import Footer from '@/components/Footer';
 import { useLocale } from '@/components/i18n/LocaleProvider';
 import type { VideoJob } from '@/lib/types';
+import PixelJobPanel from '@/components/pixel/PixelJobPanel';
 import {
   Music,
   Download,
@@ -201,6 +202,10 @@ export default function JobDetailPage({
                 </div>
               )}
 
+              {job.kind === 'pixel' && job.status === 'done' && downloadUrl && (
+                <PixelJobPanel job={job} downloadUrl={downloadUrl} en={en} />
+              )}
+
               {(job.kind === 'music' || job.kind === 'voice') && (
                 <div className="bg-[#121B2E] border border-[#26324D] rounded-2xl p-6 sm:p-8 shadow-xl space-y-5">
                   <div className="flex items-center gap-3">
@@ -232,7 +237,7 @@ export default function JobDetailPage({
                 </div>
               )}
 
-              {!dual && job.kind !== 'music' && job.kind !== 'voice' && (
+              {!dual && job.kind !== 'music' && job.kind !== 'voice' && job.kind !== 'pixel' && (
               <div className="bg-[#121B2E] border border-[#26324D] rounded-2xl p-3 sm:p-4 shadow-xl">
                 <div
                   className={`relative bg-black rounded-xl overflow-hidden mx-auto flex items-center justify-center ${
@@ -291,18 +296,18 @@ export default function JobDetailPage({
                 {job.status === 'done' && downloadUrl && !dual && (
                   <a
                     href={downloadUrl}
-                    download={job.kind === 'image' ? `sonnestra_anh_${job.id}.png` : job.kind === 'music' ? `sonnestra_nhac_${job.id}.${(downloadUrl ?? '').split('?')[0].endsWith('.wav') ? 'wav' : 'mp3'}` : job.kind === 'voice' ? `sonnestra_giong_${job.id}.wav` : `sonnestra_video_${job.id}.mp4`}
+                    download={job.kind === 'image' ? `sonnestra_anh_${job.id}.png` : job.kind === 'music' ? `sonnestra_nhac_${job.id}.${(downloadUrl ?? '').split('?')[0].endsWith('.wav') ? 'wav' : 'mp3'}` : job.kind === 'pixel' ? `sonnestra_pixel_${job.id}.png` : job.kind === 'voice' ? `sonnestra_giong_${job.id}.wav` : `sonnestra_video_${job.id}.mp4`}
                     target="_blank"
                     rel="noreferrer"
                     className="flex-1 bg-[#FF9F1C] hover:bg-[#FFB347] text-[#0B1220] py-3 px-4 rounded-xl font-bold text-xs sm:text-sm transition-all shadow-md flex items-center justify-center gap-2"
                   >
                     <Download className="w-4 h-4" />
-                    <span>{job.kind === 'image' ? v('Tải ảnh về máy (PNG)', 'Download image (PNG)') : job.kind === 'music' ? v('Tải nhạc về máy', 'Download music') : job.kind === 'voice' ? v('Tải giọng đọc về máy (WAV)', 'Download voice (WAV)') : v('Tải video về máy (MP4)', 'Download video (MP4)')}</span>
+                    <span>{job.kind === 'image' ? v('Tải ảnh về máy (PNG)', 'Download image (PNG)') : job.kind === 'music' ? v('Tải nhạc về máy', 'Download music') : job.kind === 'pixel' ? v('Tải ảnh pixel (PNG)', 'Download pixel art (PNG)') : job.kind === 'voice' ? v('Tải giọng đọc về máy (WAV)', 'Download voice (WAV)') : v('Tải video về máy (MP4)', 'Download video (MP4)')}</span>
                   </a>
                 )}
 
                 <Link
-                  href={job.kind === 'music' ? `/music?prompt=${encodeURIComponent(job.prompt)}` : job.kind === 'voice' ? '/voice' : `/create?prompt=${encodeURIComponent(job.prompt)}&ratio=${job.options.aspectRatio}`}
+                  href={job.kind === 'music' ? `/music?prompt=${encodeURIComponent(job.prompt)}` : job.kind === 'pixel' ? '/pixel-ai' : job.kind === 'voice' ? '/voice' : `/create?prompt=${encodeURIComponent(job.prompt)}&ratio=${job.options.aspectRatio}`}
                   className="bg-[#121B2E] hover:bg-[#1A2540] border border-[#26324D] text-[#F8FAFC] py-3 px-4 rounded-xl font-semibold text-xs transition-colors flex items-center gap-2"
                   title={v('Tạo phiên bản mới từ câu lệnh này', 'Create a new version from this prompt')}
                 >
@@ -369,7 +374,7 @@ export default function JobDetailPage({
                 <MusicSpecs job={job} v={v} />
               )}
 
-              {job.kind !== 'music' && job.kind !== 'voice' && (
+              {job.kind !== 'music' && job.kind !== 'voice' && job.kind !== 'pixel' && (
               <div className="space-y-3 border-t border-[#1A2540] pt-4 text-xs">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-[#94A3B8] block">
                   {v('Thông số kết xuất', 'Render settings')}

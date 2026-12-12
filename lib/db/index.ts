@@ -351,7 +351,7 @@ export async function debitAndCreateJob(
   options: JobOptions,
   creditCost: number,
   provider: string = 'wan2.2',
-  kind: 'video' | 'image' | 'script' | 'minimal_ads' | 'music' | 'video_translate' | 'affiliate_ads' | 'voice' = 'video'
+  kind: 'video' | 'image' | 'script' | 'minimal_ads' | 'music' | 'video_translate' | 'affiliate_ads' | 'voice' | 'pixel' = 'video'
 ): Promise<{ job: VideoJob; newBalance: number }> {
   const supabase = getSupabaseAdmin();
 

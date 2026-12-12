@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { compositeFrame, getCel } from '@/lib/pixel/document';
 import {
-  bufferChanged, compositeLayers, createBuffer, drawLine, drawRect, floodFill, getPixel,
+  bufferChanged, compositeLayers, createBuffer, drawLine, drawRect, floodFill, flattenOverChecker, getPixel,
   hexToRgba, putPixel, rgbaToHex, TRANSPARENT,
 } from '@/lib/pixel/raster';
 import type { PixelBuffer, PixelDocument, PixelTool, Rgba } from '@/lib/pixel/types';
@@ -68,7 +68,7 @@ export default function PixelCanvas(props: PixelCanvasProps) {
     if (c.height !== doc.height) c.height = doc.height;
     const ctx = c.getContext('2d');
     if (!ctx) return;
-    ctx.putImageData(new ImageData(display, doc.width, doc.height), 0, 0);
+    ctx.putImageData(new ImageData(flattenOverChecker(display, doc.width, doc.height), doc.width, doc.height), 0, 0);
   }, [display, doc.width, doc.height]);
 
   const pixelAt = (e: React.PointerEvent<HTMLCanvasElement>): [number, number] => {
@@ -161,8 +161,7 @@ export default function PixelCanvas(props: PixelCanvasProps) {
       style={{
         width: w * zoom,
         height: h * zoom,
-        backgroundImage: 'conic-gradient(#1E293B 25%, #0F172A 0 50%, #1E293B 0 75%, #0F172A 0)',
-        backgroundSize: '16px 16px',
+        backgroundColor: '#0F172A',
         boxShadow: '0 0 0 1px rgba(255,255,255,0.1)',
       }}
     >

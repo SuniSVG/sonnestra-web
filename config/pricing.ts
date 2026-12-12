@@ -345,6 +345,37 @@ export function musicProviderLabel(): string {
   return 'minimax-music-3';
 }
 
+/* ───────────── Pixel hóa (job kind pixel) ───────────── */
+
+/** Tải ảnh lên rồi pixel hóa, không gọi model vẽ. GIÁ TẠM, chưa được chủ sở hữu duyệt. */
+export const PIXEL_UPLOAD_CREDIT_COST = 1;
+/** Đổi kích thước/số màu trên khung gốc đã có. GIÁ TẠM, chưa được chủ sở hữu duyệt. */
+export const PIXEL_REPROCESS_CREDIT_COST = 1;
+export const PIXEL_MAX_ANIMATION_FRAMES = 8;
+
+/** Số khung cần vẽ theo bố cục. */
+export function pixelFrameCount(layout: 'single' | 'directions8' | 'animation' | undefined, frames?: number): number {
+  if (layout === 'directions8') return 8;
+  if (layout === 'animation') return Math.min(PIXEL_MAX_ANIMATION_FRAMES, Math.max(1, Math.floor(frames ?? 4)));
+  return 1;
+}
+
+/** Chi phí job pixel: mỗi khung vẽ tốn giá ảnh tương ứng; tải lên và xử lý lại tốn giá cố định. */
+export function pixelCreditCost(input: {
+  mode: 'generate' | 'upload' | 'reprocess';
+  layout?: 'single' | 'directions8' | 'animation';
+  frames?: number;
+  imageService?: 'flux' | 'minimax';
+}): number {
+  if (input.mode === 'upload') return PIXEL_UPLOAD_CREDIT_COST;
+  if (input.mode === 'reprocess') return PIXEL_REPROCESS_CREDIT_COST;
+  return pixelFrameCount(input.layout, input.frames) * imageCreditCostFor(input.imageService);
+}
+
+export function pixelProviderLabel(imageService?: 'flux' | 'minimax'): string {
+  return imageService === 'minimax' ? 'minimax-h3-image' : imageProviderLabel();
+}
+
 /* ───────────── Giọng đọc VieNeu (job kind voice) ───────────── */
 
 /** Mỗi 500 ký tự (làm tròn lên) tốn 1 token, tối thiểu 1. GIÁ TẠM, chưa được chủ sở hữu duyệt. */

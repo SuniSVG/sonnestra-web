@@ -21,6 +21,7 @@ import LayerPanel from './LayerPanel';
 import FrameTimeline from './FrameTimeline';
 import MotionPanel from './MotionPanel';
 import AssetPanel, { type AssetPlaceMode } from './AssetPanel';
+import AssetHelper from './AssetHelper';
 import { insertMotionFrames, type MotionPresetId } from '@/lib/pixel/motion';
 import { centreOf, insertAssetAsLayer, stampAsset, type PixelAsset } from '@/lib/pixel/assets';
 import { decodeImageFile, importedAsset } from '@/lib/pixel/import';
@@ -346,6 +347,12 @@ export default function PixelStudio() {
   const displayFrameId = playing && playFrame ? playFrame : frameId;
   const frameIndex = doc.frames.findIndex((f) => f.id === frameId);
 
+  const [tab, setTab] = useState<'library' | 'editor'>('library');
+  const handleLibraryPlace = (asset: PixelAsset, placeMode: AssetPlaceMode) => {
+    handlePlaceAsset(asset, placeMode);
+    setTab('editor');
+  };
+
   return (
     <div className="flex w-full flex-col bg-[#0B1220] text-[#F8FAFC] md:h-[calc(100dvh-3.5rem)]">
       {/* Thanh trên */}
@@ -353,8 +360,8 @@ export default function PixelStudio() {
         <div className="flex items-center gap-2">
           <Grid3x3 className="h-5 w-5 text-[#FF9F1C]" />
           <div className="leading-tight">
-            <h1 className="text-sm font-extrabold">Pixel Forge</h1>
-            <p className="text-[10px] text-[#94A3B8]">{v('Vẽ từng khung, ghép lớp theo pixel', 'Frame-by-frame pixel art with layers')}</p>
+            <h1 className="text-sm font-extrabold">Assets Helper</h1>
+            <p className="text-[10px] text-[#94A3B8]">{v('Thư viện asset và trình vẽ pixel · Pixel Forge', 'Asset library and pixel editor · Pixel Forge')}</p>
           </div>
         </div>
 
@@ -492,6 +499,24 @@ export default function PixelStudio() {
       </header>
 
       {/* Thân: công cụ | vùng vẽ + timeline | lớp */}
+      <div role="tablist" className="flex gap-1 border-b border-white/10 bg-[#111B2E] px-3">
+        {(['library', 'editor'] as const).map((tb) => (
+          <button
+            key={tb}
+            type="button"
+            role="tab"
+            aria-selected={tab === tb}
+            onClick={() => setTab(tb)}
+            className={`-mb-px border-b-2 px-4 py-2.5 text-sm font-bold transition ${tab === tb ? 'border-[#FF9F1C] text-[#FF9F1C]' : 'border-transparent text-[#94A3B8] hover:text-[#F8FAFC]'}`}
+          >
+            {tb === 'library' ? v('Thư viện asset', 'Asset library') : v('Trình vẽ', 'Editor')}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'library' ? (
+        <AssetHelper en={en} disabled={playing} imported={imported} onPlace={handleLibraryPlace} onImport={handleImport} />
+      ) : (
       <div className="flex min-h-0 flex-1 flex-col md:flex-row">
         <div className="max-h-56 shrink-0 overflow-y-auto border-b border-white/10 bg-[#111B2E] md:max-h-none md:w-60 md:border-b-0 md:border-r">
           <ToolPanel
@@ -581,6 +606,7 @@ export default function PixelStudio() {
           />
         </div>
       </div>
+      )}
     </div>
   );
 }

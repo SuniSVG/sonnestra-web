@@ -7,6 +7,7 @@
  */
 import { addLayer, cloneCel, setCel } from './document';
 import { putPixel, hexToRgba } from './raster';
+import { LIBRARY_ASSETS } from './asset-library';
 import type { PixelBuffer, PixelDocument } from './types';
 
 export const ASSET_LICENSE = 'CC0-1.0';
@@ -29,6 +30,28 @@ export const ASSET_PALETTE: Record<string, string> = {
   P: '#5B3A8C', // tím sẫm
   p: '#B38AE6', // tím nhạt
   n: '#8A4B2B', // nâu
+  c: '#8FE3F0', // xanh ngọc nhạt
+  C: '#1BA3B8', // xanh ngọc sẫm
+  M: '#D6457A', // hồng đậm
+  m: '#F4A3C0', // hồng nhạt
+  O: '#F97316', // cam
+  F: '#E9C48B', // cát
+  f: '#C29A5B', // cát sẫm
+  D: '#2E2A3A', // xanh than, viền tối
+  E: '#D9D4C7', // xương, trắng ngà
+  e: '#8B8478', // xám nâu
+  T: '#2F9E8F', // xanh cổ vịt
+  t: '#9AE6D8', // xanh bạc hà
+  L: '#65A30D', // xanh lá đậm
+  l: '#D9F99D', // xanh lá nhạt
+  X: '#7F1D1D', // đỏ thẫm
+  x: '#F9B4B4', // hồng đỏ nhạt
+  U: '#1E1B4B', // chàm đậm
+  u: '#4C51BF', // chàm
+  Q: '#0E7490', // xanh nước sâu
+  q: '#22D3EE', // xanh nước sáng
+  A: '#FFF7D1', // kem
+  v: '#CBD5E1', // thép nhạt
 };
 
 export type AssetCategory = 'item' | 'creature' | 'nature' | 'tile' | 'imported';
@@ -59,7 +82,7 @@ export const ASSET_CATEGORIES: Record<AssetCategory, { vi: string; en: string }>
   imported: { vi: 'Đã nhập', en: 'Imported' },
 };
 
-const BUILTIN_ASSETS: ReadonlyArray<Omit<PixelAsset, 'license'>> = [
+const CORE_ASSETS: ReadonlyArray<Omit<PixelAsset, 'license'>> = [
   {
     id: 'heart', name: { vi: 'Trái tim', en: 'Heart' }, category: 'item',
     rows: [
@@ -209,6 +232,9 @@ const BUILTIN_ASSETS: ReadonlyArray<Omit<PixelAsset, 'license'>> = [
     ],
   },
 ];
+
+/** Toàn bộ asset có sẵn: bộ gốc cộng thư viện Assets Helper (44 asset). */
+const BUILTIN_ASSETS: ReadonlyArray<Omit<PixelAsset, 'license'>> = [...CORE_ASSETS, ...LIBRARY_ASSETS];
 
 /** Asset có sẵn lấy giấy phép CC0 mặc định. */
 export function builtinAsset(a: Omit<PixelAsset, 'license'>): PixelAsset {
