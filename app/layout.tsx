@@ -13,7 +13,7 @@ import './globals.css';
 const manrope = Manrope({ subsets: ['latin', 'vietnamese'], variable: '--font-heading', display: 'swap' });
 const inter = Inter({ subsets: ['latin', 'vietnamese'], variable: '--font-body', display: 'swap' });
 /** Chữ Hán cho bản tiếng Trung. Chỉ tải các ký tự thực sự xuất hiện (tách theo unicode-range). */
-const notoSc = Noto_Sans_SC({ subsets: ['chinese-simplified'], weight: ['400', '500', '700'], variable: '--font-cjk', display: 'swap', preload: false });
+const notoSc = Noto_Sans_SC({ weight: ['400', '500', '700'], variable: '--font-cjk', display: 'swap', preload: false });
 import { BRAND } from '@/config/brand';
 import { CREDIT_PACKS } from '@/config/pricing';
 import { env } from '@/lib/env';
