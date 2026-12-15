@@ -16,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
       keywords: en ? [...PAGE.keywords.en] : [...PAGE.keywords.vi],
     },
     PAGE.path,
-    en
+    en ? 'en' : 'vi'
   );
 }
 
