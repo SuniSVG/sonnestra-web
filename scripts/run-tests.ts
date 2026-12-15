@@ -1,3 +1,4 @@
+import { runTestFlowBridgeTests } from '../tests/test-flow-bridge.test.ts';
 import { runValidationTests } from '../tests/validations.test.ts';
 import { runCreditDebitTests } from '../tests/credit-debit.test.ts';
 import { runSepayWebhookTests } from '../tests/sepay-webhook.test.ts';
@@ -91,6 +92,7 @@ async function main() {
     runTranslationPricingTests();
     runCharacterPromptTests();
     await runCharacterEnhanceTests();
+    runTestFlowBridgeTests();
 
     console.log('========================================');
     console.log('✅ ALL TEST SUITES PASSED SUCCESSFULLY');
