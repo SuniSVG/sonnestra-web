@@ -11,7 +11,7 @@ export async function generateMetadata(): Promise<Metadata> {
     description: en
       ? 'Contact SONNESTRA support about credits, technical issues or business partnerships.'
       : 'Liên hệ SONNESTRA về credit, sự cố kỹ thuật hoặc hợp tác doanh nghiệp.',
-  }, '/contact', en);
+  }, '/contact', en ? 'en' : 'vi');
 }
 
 export default async function ContactLayout({ children }: { children: React.ReactNode }) {
