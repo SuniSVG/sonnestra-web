@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+﻿import type { Metadata } from 'next';
 import KeywordLanding from '@/components/seo/KeywordLanding';
 import { KEYWORD_PAGES } from '@/config/seo-keywords';
 import { getLocale } from '@/lib/i18n/server';
@@ -16,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
       keywords: en ? [...PAGE.keywords.en] : [...PAGE.keywords.vi],
     },
     PAGE.path,
-    en
+    en ? 'en' : 'vi'
   );
 }
 
