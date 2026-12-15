@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation';
 import { stripLocalePrefix } from '@/components/i18n/LocalizedLink';
 import {
   Home, Video, Image as ImageIcon, Mic, FileText, Gift, LayoutGrid, Megaphone, Clapperboard, Tag, Sparkles,
-  User, Settings, PlayCircle, Menu, X, ChevronsLeft, ChevronsRight, ChevronDown, type LucideIcon, Languages, Music, Grid3x3, Share2,
+  User, Settings, PlayCircle, Menu, X, ChevronsLeft, ChevronsRight, ChevronDown, type LucideIcon, Languages, Music, Grid3x3, Share2, Eraser, ImageDown,
   MessageCircle, MessagesSquare, Hash, AtSign,
 } from 'lucide-react';
 import { BRAND } from '@/config/brand';
@@ -81,6 +81,14 @@ const GROUPS: NavGroup[] = [
     items: [
       { href: '/dashboard', labelKey: 'nav.myJobs', icon: LayoutGrid },
       { href: '/videos', labelKey: 'nav.publicVideos', icon: PlayCircle },
+    ],
+  },
+  {
+    labelKey: 'nav.groupTools',
+    defaultOpen: true,
+    items: [
+      { href: '/watermark', labelKey: 'nav.watermark', icon: Eraser, isNew: true },
+      { href: '/image-compressor', labelKey: 'nav.imageCompressor', icon: ImageDown },
     ],
   },
   {

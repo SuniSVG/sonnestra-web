@@ -1,6 +1,6 @@
 {
   "name": "sonnestra-web",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -26,6 +26,7 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "lucide-react": "^0.553.0",
+    "mediabunny": "^1.46.0",
     "motion": "^12.23.24",
     "next": "^15.4.9",
     "onnxruntime-web": "1.31.1",
