@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+﻿import type { Metadata } from 'next';
 import { Inter, Manrope } from 'next/font/google';
 import Script from 'next/script';
 import { GoogleTagManager } from '@next/third-parties/google';
@@ -16,19 +16,19 @@ import { BRAND } from '@/config/brand';
 import { CREDIT_PACKS } from '@/config/pricing';
 import { env } from '@/lib/env';
 
-/** Mô tả ứng dụng (dùng trong JSON-LD SoftwareApplication), theo ba ngôn ngữ. */
+/** MĂ´ táº£ á»©ng dá»¥ng (dĂ¹ng trong JSON-LD SoftwareApplication), theo ba ngĂ´n ngá»¯. */
 const APP_DESCRIPTION: Record<Locale, string> = {
-  vi: 'Nền tảng tạo video ngắn AI chuẩn điện ảnh cho nhà sáng tạo nội dung và doanh nghiệp thương mại điện tử tại Việt Nam.',
+  vi: 'Ná»n táº£ng táº¡o video ngáº¯n AI chuáº©n Ä‘iá»‡n áº£nh cho nhĂ  sĂ¡ng táº¡o ná»™i dung vĂ  doanh nghiá»‡p thÆ°Æ¡ng máº¡i Ä‘iá»‡n tá»­ táº¡i Viá»‡t Nam.',
   en: 'Cinematic AI short-video platform for content creators and e-commerce businesses in Vietnam and beyond.',
-  zh: '面向内容创作者和电商企业的电影级 AI 短视频平台，服务越南及更多地区。',
+  zh: 'é¢å‘å†…å®¹åˆ›ä½œè€…å’Œç”µå•†ä¼ä¸ç„ç”µå½±çº§ AI çŸ­è§†é¢‘å¹³å°ï¼Œæœå¡è¶å—åæ›´å¤åœ°åŒºă€‚',
 };
 
-/** Ngôn ngữ dạng BCP 47 cho schema.org inLanguage. */
+/** NgĂ´n ngá»¯ dáº¡ng BCP 47 cho schema.org inLanguage. */
 const INLANGUAGE: Record<Locale, string> = { vi: 'vi-VN', en: 'en-US', zh: 'zh-CN' };
 
 /**
- * Metadata mặc định của site. Mỗi trang con tự khai báo metadata riêng (canonical, hreflang, OG)
- * nên ở đây chỉ đặt giá trị dự phòng, không khai báo canonical để tránh mọi trang trỏ về trang chủ.
+ * Metadata máº·c Ä‘á»‹nh cá»§a site. Má»—i trang con tá»± khai bĂ¡o metadata riĂªng (canonical, hreflang, OG)
+ * nĂªn á»Ÿ Ä‘Ă¢y chá»‰ Ä‘áº·t giĂ¡ trá»‹ dá»± phĂ²ng, khĂ´ng khai bĂ¡o canonical Ä‘á»ƒ trĂ¡nh má»i trang trá» vá» trang chá»§.
  */
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
@@ -40,7 +40,7 @@ export async function generateMetadata(): Promise<Metadata> {
     keywords: [...home.keywords[locale]],
     applicationName: BRAND.name,
     other: {
-      copyright: `© ${new Date().getFullYear()} ${BRAND.companyName}. Bản quyền được bảo lưu. Không được sử dụng nội dung để huấn luyện AI hoặc thu thập hàng loạt.`,
+      copyright: `Â© ${new Date().getFullYear()} ${BRAND.companyName}. Báº£n quyá»n Ä‘Æ°á»£c báº£o lÆ°u. KhĂ´ng Ä‘Æ°á»£c sá»­ dá»¥ng ná»™i dung Ä‘á»ƒ huáº¥n luyá»‡n AI hoáº·c thu tháº­p hĂ ng loáº¡t.`,
       rights: 'All rights reserved',
     },
     authors: [{ name: BRAND.companyName }],
@@ -128,11 +128,11 @@ export default async function RootLayout({
   };
 
   return (
-    // translate="no": trình duyệt không tự dịch chữ Việt, tránh thay đổi DOM làm lệch hydration
+    // translate="no": trĂ¬nh duyá»‡t khĂ´ng tá»± dá»‹ch chá»¯ Viá»‡t, trĂ¡nh thay Ä‘á»•i DOM lĂ m lá»‡ch hydration
     <html lang={HTML_LANG[locale]} translate="no" className={`scroll-smooth ${manrope.variable} ${inter.variable}`}>
       <head>
         <meta name="google" content="notranslate" />
-        {/* Khởi tạo dataLayer trước khi GTM tải (mã từ Google Tag Manager) */}
+        {/* Khá»Ÿi táº¡o dataLayer trÆ°á»›c khi GTM táº£i (mĂ£ tá»« Google Tag Manager) */}
         <Script id="gtm-init" strategy="beforeInteractive">
           {`window.dataLayer = window.dataLayer || [];
 function gtag(){dataLayer.push(arguments);}
@@ -141,9 +141,9 @@ gtag('js', new Date());`}
         </Script>
       </head>
       <body suppressHydrationWarning className="bg-[#0B1220] text-[#F8FAFC] antialiased">
-        {/* Google Tag Manager GTM-THN2FC77: component chính thức, xử lý đúng script và noscript */}
+        {/* Google Tag Manager GTM-THN2FC77: component chĂ­nh thá»©c, xá»­ lĂ½ Ä‘Ăºng script vĂ  noscript */}
         <GoogleTagManager gtmId="GTM-THN2FC77" />
-        {/* JSON-LD dạng thẻ script thường để có sẵn trong HTML trả về; escape "<" để tránh phá cú pháp */}
+        {/* JSON-LD dáº¡ng tháº» script thÆ°á»ng Ä‘á»ƒ cĂ³ sáºµn trong HTML tráº£ vá»; escape "<" Ä‘á»ƒ trĂ¡nh phĂ¡ cĂº phĂ¡p */}
         <script
           id="json-ld-schema"
           type="application/ld+json"
@@ -156,3 +156,4 @@ gtag('js', new Date());`}
     </html>
   );
 }
+
