@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { Video, Image as ImageIcon, Music, Megaphone, ArrowRight, Sparkles } from 'lucide-react';
 import type { VideoJob } from '@/lib/types';
 import { useLocale } from '@/components/i18n/LocaleProvider';
+import { pick } from '@/lib/i18n/pick';
 
 type Kind = 'video' | 'image' | 'music' | 'affiliate';
 
@@ -75,8 +76,8 @@ const STATUS_LABEL: Record<string, string> = {
 export default function StudioHome() {
   const router = useRouter();
   const lp = useLocalizePath();
-  const en = useLocale() !== 'vi';
-  const v = (vi: string, e: string) => (en ? e : vi);
+  const locale = useLocale();
+  const v = (vi: string, e: string) => (pick(locale, { en: e, vi: vi }));
   const [kind, setKind] = useState<Kind>('video');
   const [prompt, setPrompt] = useState('');
   const [jobs, setJobs] = useState<VideoJob[]>([]);
@@ -115,8 +116,8 @@ export default function StudioHome() {
           {(
             [
               { value: 'video', label: 'Video', icon: Video },
-              { value: 'image', label: en ? 'Image' : 'Ảnh', icon: ImageIcon },
-              { value: 'music', label: en ? 'Music' : 'Nhạc', icon: Music },
+              { value: 'image', label: pick(locale, { en: 'Image', vi: 'Ảnh' }), icon: ImageIcon },
+              { value: 'music', label: pick(locale, { en: 'Music', vi: 'Nhạc' }), icon: Music },
               { value: 'affiliate', label: 'Affiliate Ads', icon: Megaphone },
             ] as const
           ).map((t) => {
@@ -158,7 +159,7 @@ export default function StudioHome() {
 
         <div className="flex flex-wrap gap-2">
           {(kind === 'music' ? MUSIC_SUGGESTIONS : kind === 'affiliate' ? AFFILIATE_SUGGESTIONS : SUGGESTIONS).map((item) => {
-            const s = en ? item.en : item.vi;
+            const s = pick(locale, { en: item.en, vi: item.vi });
             return (
               <button
                 key={item.vi}
@@ -212,7 +213,7 @@ export default function StudioHome() {
                   className="surface card-interactive flex items-center justify-between gap-3 px-4 py-3"
                 >
                   <span className="truncate text-sm text-[#CBD5E1]">{j.prompt}</span>
-                  <span className="shrink-0 text-[11px] text-[#94A3B8]">{(en ? STATUS_LABEL_EN : STATUS_LABEL)[j.status] ?? j.status}</span>
+                  <span className="shrink-0 text-[11px] text-[#94A3B8]">{(pick(locale, { en: STATUS_LABEL_EN, vi: STATUS_LABEL }))[j.status] ?? j.status}</span>
                 </Link>
               </li>
             ))}

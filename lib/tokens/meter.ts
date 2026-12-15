@@ -1,4 +1,5 @@
 import type { PlanBreakdown } from './types';
+import type { Locale } from '@/lib/i18n/config';
 
 /**
  * Logic hiển thị khối token trên thanh điều hướng. Thuần (không React, không DOM) để kiểm thử được.
@@ -34,17 +35,17 @@ export interface TokenMeterModel {
 /**
  * permanent = null khi chưa có chi tiết từ máy chủ (chỉ có số dư tạm từ trang): không hiện
  * dòng chi tiết để tránh hiển thị số 0 sai.
- * en = true: trả về nội dung tiếng Anh. Mặc định là tiếng Việt (giữ nguyên hành vi cũ).
+ * locale khác 'vi' (en, zh): trả về nội dung tiếng Anh. Mặc định là tiếng Việt (giữ nguyên hành vi cũ).
  */
 export function tokenMeterModel(
   balance: number,
   plan: PlanBreakdown | null,
   permanent: number | null,
-  en = false
+  locale: Locale = 'vi'
 ): TokenMeterModel {
-  const f = en ? en_ : vi;
+  const f = locale !== 'vi' ? en_ : vi;
   if (!plan) {
-    return en
+    return locale !== 'vi'
       ? {
           detail: permanent === null ? '' : `Top-up ${f(permanent)}`,
           percent: null,
@@ -58,7 +59,7 @@ export function tokenMeterModel(
   }
   const cap = planCapacity(plan);
   const percent = planPercent(plan);
-  if (en) {
+  if (locale !== 'vi') {
     const top = permanent === null ? '' : ` · Top-up ${f(permanent)}`;
     return {
       detail: `Plan ${f(plan.period_remaining)}/${f(cap)}${top}`,

@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useLocale } from '@/components/i18n/LocaleProvider';
 import { RefreshCw, Trash2, Upload } from 'lucide-react';
+import { pick } from '@/lib/i18n/pick';
 
 interface FilmFile {
   file: string;
@@ -51,8 +52,9 @@ function uploadToVps(
 }
 
 export default function FilmUploadPanel() {
-  const en = useLocale() !== 'vi';
-  const v = (vi: string, e: string) => (en ? e : vi);
+  const locale = useLocale();
+  const en = locale !== 'vi';
+  const v = (vi: string, e: string) => (pick(locale, { en: e, vi: vi }));
 
   const [jobId, setJobId] = useState('');
   const [nodeId, setNodeId] = useState('video-1');
@@ -327,7 +329,7 @@ export default function FilmUploadPanel() {
               </option>
               {pendingJobs?.map((j) => (
                 <option key={j.id} value={j.id}>
-                  {new Date(j.createdAt).toLocaleString(en ? 'en-US' : 'vi-VN')} · {j.status === 'running' ? v('đang dựng', 'running') : v('chờ dựng', 'queued')} · {j.id.slice(0, 8)}
+                  {new Date(j.createdAt).toLocaleString(pick(locale, { en: 'en-US', vi: 'vi-VN' }))} · {j.status === 'running' ? v('đang dựng', 'running') : v('chờ dựng', 'queued')} · {j.id.slice(0, 8)}
                 </option>
               ))}
             </select>
@@ -412,7 +414,7 @@ export default function FilmUploadPanel() {
                 <span className="text-[#F8FAFC] break-all">{f.file}</span>
                 <div className="flex items-center gap-3">
                   <span className="text-xs text-[#94A3B8]">
-                    {(f.bytes / (1024 * 1024)).toFixed(1)} MB · {new Date(f.modifiedAt).toLocaleString(en ? 'en-US' : 'vi-VN')}
+                    {(f.bytes / (1024 * 1024)).toFixed(1)} MB · {new Date(f.modifiedAt).toLocaleString(pick(locale, { en: 'en-US', vi: 'vi-VN' }))}
                   </span>
                   <button
                     onClick={() => handleDelete(f.file)}

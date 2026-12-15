@@ -8,6 +8,7 @@ import { MAX_TEXT_CHARS } from '@/lib/vieneu/constants';
 import { useVieneuRuntime, useVoiceCatalog, useG2pInstalled, formatBytes } from './useVoiceRuntime';
 import { translateApiMessage } from '@/lib/i18n/api-error-translator';
 import { useLocale } from '@/components/i18n/LocaleProvider';
+import { pick } from '@/lib/i18n/pick';
 
 const SAMPLE_TEXTS = [
   'Chào các bạn, hôm nay mình sẽ giới thiệu sản phẩm mới của cửa hàng.',
@@ -40,9 +41,9 @@ const STAGE_LABEL_EN: Record<string, string> = {
 type GenderFilter = 'all' | 'male' | 'female';
 
 export default function VoiceStudio() {
-  const en = useLocale() !== 'vi';
-  const v = (vi: string, e: string) => (en ? e : vi);
-  const localize = (message: string) => (en ? translateApiMessage(message) : message);
+  const locale = useLocale();
+  const v = (vi: string, e: string) => (pick(locale, { en: e, vi: vi }));
+  const localize = (message: string) => (pick(locale, { en: translateApiMessage(message), vi: message }));
   const runtime = useVieneuRuntime();
   const { catalog, error: catalogError } = useVoiceCatalog();
   const g2pInstalled = useG2pInstalled();
@@ -122,7 +123,7 @@ export default function VoiceStudio() {
 
   const stageText =
     runtime.status === 'loading'
-      ? (en ? STAGE_LABEL_EN : STAGE_LABEL)[runtime.stage] ?? v('Đang tải', 'Loading')
+      ? (pick(locale, { en: STAGE_LABEL_EN, vi: STAGE_LABEL }))[runtime.stage] ?? v('Đang tải', 'Loading')
       : null;
   const pct = runtime.total > 0 ? Math.min(100, Math.round((runtime.loaded / runtime.total) * 100)) : null;
 
@@ -200,8 +201,8 @@ export default function VoiceStudio() {
               <span className="font-semibold">{selected ? selected.id : '—'}</span>
               {selected && (
                 <span className="text-[#64748B]">
-                  {' '}· {(en ? GENDER_LABEL_EN : GENDER_LABEL)[selected.gender]} · {selected.region} ·{' '}
-                  {(en ? STYLE_LABEL_EN : STYLE_LABEL)[selected.style] ?? selected.style}
+                  {' '}· {(pick(locale, { en: GENDER_LABEL_EN, vi: GENDER_LABEL }))[selected.gender]} · {selected.region} ·{' '}
+                  {(pick(locale, { en: STYLE_LABEL_EN, vi: STYLE_LABEL }))[selected.style] ?? selected.style}
                 </span>
               )}
             </div>
@@ -311,7 +312,7 @@ export default function VoiceStudio() {
                 >
                   {g === 'all'
                     ? `${v('Tất cả', 'All')} (${voices.length})`
-                    : (en ? GENDER_LABEL_EN : GENDER_LABEL)[g]}
+                    : (pick(locale, { en: GENDER_LABEL_EN, vi: GENDER_LABEL }))[g]}
                 </button>
               ))}
             </div>
@@ -341,7 +342,7 @@ function VoiceCard({
   disabled: boolean;
   onPick: () => void;
 }) {
-  const en = useLocale() !== 'vi';
+  const locale = useLocale();
   return (
     <button
       type="button"
@@ -355,12 +356,12 @@ function VoiceCard({
       <div className="flex items-center justify-between gap-2">
         <span className="font-semibold text-sm truncate">{voice.id}</span>
         {voice.featured !== null && (
-          <Star className="w-3.5 h-3.5 shrink-0 text-[#FACC15]" aria-label={en ? 'Featured voice' : 'Giọng nổi bật'} />
+          <Star className="w-3.5 h-3.5 shrink-0 text-[#FACC15]" aria-label={pick(locale, { en: 'Featured voice', vi: 'Giọng nổi bật' })} />
         )}
       </div>
       <div className="mt-1 text-[11px] text-[#94A3B8]">
-        {(en ? GENDER_LABEL_EN : GENDER_LABEL)[voice.gender]} · {voice.region} ·{' '}
-        {(en ? STYLE_LABEL_EN : STYLE_LABEL)[voice.style] ?? voice.style}
+        {(pick(locale, { en: GENDER_LABEL_EN, vi: GENDER_LABEL }))[voice.gender]} · {voice.region} ·{' '}
+        {(pick(locale, { en: STYLE_LABEL_EN, vi: STYLE_LABEL }))[voice.style] ?? voice.style}
       </div>
     </button>
   );

@@ -24,7 +24,7 @@ export type SourceQuality = (typeof SOURCE_QUALITIES)[number];
 /** Tải nguồn miễn phí. Thay cho việc trừ credit là hàng chờ chung và giới hạn chống lạm dụng bên dưới. */
 export const SOURCE_FREE = true;
 export const SOURCE_MAX_ACTIVE_PER_USER = 2;
-export const SOURCE_MAX_PER_DAY = 20;
+export const SOURCE_MAX_PER_DAY = 50;
 
 export function sourceCreditCost(_quality: SourceQuality): number {
   return SOURCE_FREE ? 0 : 2;

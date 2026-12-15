@@ -7,6 +7,7 @@ import Footer from '@/components/Footer';
 import AuthGate from '@/components/AuthGate';
 import { useLocale } from '@/components/i18n/LocaleProvider';
 import { musicCreditCost, MUSIC_MIN_SECONDS, MUSIC_MAX_SECONDS } from '@/config/pricing';
+import { pick } from '@/lib/i18n/pick';
 
 type Mode = 'simple' | 'studio';
 
@@ -14,19 +15,17 @@ type Mode = 'simple' | 'studio';
 const SECTION_TAGS = ['intro', 'verse', 'pre-chorus', 'chorus', 'post-chorus', 'bridge', 'instrumental', 'solo', 'outro'];
 
 export default function MusicPage() {
-  const en = useLocale() !== 'vi';
+  const locale = useLocale();
   return (
     <div className="min-h-screen bg-[#0B1220] text-[#F8FAFC] flex flex-col">
       <Navbar />
       <main className="flex-1">
-        <Suspense fallback={<div className="p-12 text-center text-[#94A3B8]">{en ? 'Loading...' : 'Đang tải...'}</div>}>
+        <Suspense fallback={<div className="p-12 text-center text-[#94A3B8]">{pick(locale, { en: 'Loading...', vi: 'Đang tải...' })}</div>}>
           <AuthGate
             next="/music"
-            title={en ? 'Sign in to create music' : 'Đăng nhập để tạo nhạc'}
+            title={pick(locale, { en: 'Sign in to create music', vi: 'Đăng nhập để tạo nhạc' })}
             description={
-              en
-                ? 'Songs are created with MiniMax-Music3 and tokens are deducted from your account. Sign in to start.'
-                : 'Bài nhạc được tạo bằng MiniMax-Music3 và trừ token trên tài khoản của bạn. Đăng nhập để bắt đầu.'
+              pick(locale, { en: 'Songs are created with MiniMax-Music3 and tokens are deducted from your account. Sign in to start.', vi: 'Bài nhạc được tạo bằng MiniMax-Music3 và trừ token trên tài khoản của bạn. Đăng nhập để bắt đầu.' })
             }
           >
             <MusicContent />
@@ -39,8 +38,8 @@ export default function MusicPage() {
 }
 
 function MusicContent() {
-  const en = useLocale() !== 'vi';
-  const v = (vi: string, e: string) => (en ? e : vi);
+  const locale = useLocale();
+  const v = (vi: string, e: string) => (pick(locale, { en: e, vi: vi }));
   const router = useRouter();
   const searchParams = useSearchParams();
   // Nhận mô tả từ màn Studio (/music?prompt=...)

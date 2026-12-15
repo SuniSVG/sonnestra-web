@@ -15,6 +15,7 @@ import { getTranslatorProvider } from '@/lib/localsub/translators/registry';
 import { aiWorkerClient } from '@/lib/localsub/worker-client';
 import { renderVideoWithFFmpeg } from '@/lib/localsub/ffmpeg-renderer';
 import type { SubtitleCue } from '@/lib/localsub/types';
+import { pick } from '@/lib/i18n/pick';
 
 type Stage = 'idle' | 'debiting' | 'extracting' | 'transcribing' | 'translating' | 'done' | 'error' | 'cancelled';
 
@@ -55,8 +56,9 @@ function fmtSeconds(s: number): string {
 
 /** Studio dịch video: trừ token theo thời lượng, nhận dạng và dịch trong trình duyệt, xuất SRT hoặc video có phụ đề. */
 export default function TranslateStudio() {
-  const en = useLocale() !== 'vi';
-  const v = (vi: string, e: string) => (en ? e : vi);
+  const locale = useLocale();
+  const en = locale !== 'vi';
+  const v = (vi: string, e: string) => (pick(locale, { en: e, vi: vi }));
 
   const [file, setFile] = useState<File | null>(null);
   const [duration, setDuration] = useState<number | null>(null);
@@ -383,7 +385,7 @@ export default function TranslateStudio() {
               <span className="mb-1 block text-[#94A3B8]">{v('Bộ dịch', 'Translator')}</span>
               <select value={translatorId} onChange={(e) => setTranslatorId(e.target.value as (typeof TRANSLATORS)[number]['id'])} disabled={busy} className="w-full rounded-lg border border-[#26324D] bg-[#0B1220] px-3 py-2">
                 {TRANSLATORS.map((t) => (
-                  <option key={t.id} value={t.id}>{en ? t.labelEn : t.label}</option>
+                  <option key={t.id} value={t.id}>{pick(locale, { en: t.labelEn, vi: t.label })}</option>
                 ))}
               </select>
             </label>

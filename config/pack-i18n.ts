@@ -1,4 +1,6 @@
 import type { CreditPack } from '@/config/pricing';
+import type { Locale } from '@/lib/i18n/config';
+import { pick } from '@/lib/i18n/pick';
 
 /**
  * Bản dịch tiếng Anh của tên, mô tả và đặc tính từng gói.
@@ -56,14 +58,39 @@ const PACK_EN: Record<string, { name: string; description: string; features?: st
   },
 };
 
-export function packName(pack: CreditPack, en: boolean): string {
-  return en ? PACK_EN[pack.id]?.name ?? pack.name : pack.name;
+
+/** Bản tiếng Trung giản thể: tên, mô tả và đặc tính. Thiếu thì rơi về tiếng Anh. */
+const PACK_ZH: Record<string, { name: string; description: string; features?: string[] }> = {
+  pack_trial: {
+    name: '试用包',
+    description: '新用户首次体验，每个账户限购一次。',
+    features: ['30 个 credit 用于生成视频', '足够生成 3 段 5 秒视频（720p）', '同时支持文生视频与图生视频', '每个账户限购一次', '系统错误时自动退还 credit'],
+  },
+  pack_topup: {
+    name: '快速充值',
+    description: '按需灵活加购，适合少量快速充值。',
+    features: ['60 个 credit 立即可用', '可生成 6 段 5 秒视频或 3 个 10 秒视频（720p）', '完整支持 16:9、9:16、1:1', '视频存储在高速 VPS 服务器上', 'credit 永不过期'],
+  },
+  pack_boost: {
+    name: '强力充值',
+    description: '充值更多，每分钟成本更低，适合经常使用的用户。',
+    features: ['120 个 credit 立即可用', '可生成 12 段 5 秒视频或 6 个 10 秒视频（720p）', '完整支持 16:9、9:16、1:1', '视频存储在高速 VPS 服务器上', 'credit 永不过期'],
+  },
+  member_starter: { name: '入门会员', description: '注册赠送 80 个主 token，每天恢复 20 个 token。' },
+  member_creator: { name: '创作会员', description: '注册赠送 200 个主 token，每天恢复 40 个 token。' },
+  member_agency: { name: '企业会员', description: '注册赠送 500 个主 token，每天恢复 80 个 token。' },
+  member_bulk: { name: '生产会员', description: '注册赠送 1,333 个主 token，每天恢复 150 个 token。' },
+};
+
+/** Thứ tự dự phòng: bản của ngôn ngữ đang dùng → tiếng Anh → tiếng Việt. */
+export function packName(pack: CreditPack, locale: Locale): string {
+  return pick(locale, { vi: pack.name, en: PACK_EN[pack.id]?.name ?? pack.name, zh: PACK_ZH[pack.id]?.name ?? PACK_EN[pack.id]?.name ?? pack.name });
 }
 
-export function packDescription(pack: CreditPack, en: boolean): string {
-  return en ? PACK_EN[pack.id]?.description ?? pack.description : pack.description;
+export function packDescription(pack: CreditPack, locale: Locale): string {
+  return pick(locale, { vi: pack.description, en: PACK_EN[pack.id]?.description ?? pack.description, zh: PACK_ZH[pack.id]?.description ?? PACK_EN[pack.id]?.description ?? pack.description });
 }
 
-export function packFeatures(pack: CreditPack, en: boolean): string[] {
-  return en ? PACK_EN[pack.id]?.features ?? pack.features : pack.features;
+export function packFeatures(pack: CreditPack, locale: Locale): string[] {
+  return pick(locale, { vi: pack.features, en: PACK_EN[pack.id]?.features ?? pack.features, zh: PACK_ZH[pack.id]?.features ?? PACK_EN[pack.id]?.features ?? pack.features });
 }

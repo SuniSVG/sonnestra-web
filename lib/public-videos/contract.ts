@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { Locale } from '@/lib/i18n/config';
 
 /**
  * Hợp đồng dữ liệu cho tab Video công khai. Dùng chung cho API, trang và kiểm thử.
@@ -140,9 +141,11 @@ export function formatDuration(seconds: number | null): string {
 }
 
 /** Số đếm gọn: dưới 1000 hiện đủ, từ 1000 trở lên rút gọn (1,2 N / 1.2K). */
-export function formatCount(n: number, en: boolean): string {
+const INTL_LOCALE: Record<Locale, string> = { vi: 'vi-VN', en: 'en-US', zh: 'zh-CN' };
+
+export function formatCount(n: number, locale: Locale): string {
   if (!Number.isFinite(n) || n < 1000) return String(Math.max(0, Math.floor(n || 0)));
-  return new Intl.NumberFormat(en ? 'en-US' : 'vi-VN', { notation: 'compact', maximumFractionDigits: 1 }).format(n);
+  return new Intl.NumberFormat(INTL_LOCALE[locale], { notation: 'compact', maximumFractionDigits: 1 }).format(n);
 }
 
 /** Lấy thông điệp lỗi từ phản hồi API có dạng { error: { message } }. */

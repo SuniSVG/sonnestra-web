@@ -9,6 +9,7 @@ import {
   type RemoveStatus,
 } from '@/lib/gemini-watermark/remove';
 import { Download, Eraser, Lock, Trash2, Upload, X } from 'lucide-react';
+import { pick } from '@/lib/i18n/pick';
 
 const MAX_FILES = 20;
 const MAX_IMAGE_BYTES = 30 * 1024 * 1024;
@@ -55,8 +56,8 @@ function outputName(name: string, kind: MediaKind): string {
 }
 
 export default function GeminiWatermarkRemover() {
-  const en = useLocale() !== 'vi';
-  const v = (vi: string, e: string) => (en ? e : vi);
+  const locale = useLocale();
+  const v = (vi: string, e: string) => (pick(locale, { en: e, vi: vi }));
 
   const [items, setItems] = useState<Item[]>([]);
   const [message, setMessage] = useState<string | null>(null);

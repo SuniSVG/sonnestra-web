@@ -6,11 +6,12 @@ import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import { useLocale } from '@/components/i18n/LocaleProvider';
 import { ArrowLeft, Film } from 'lucide-react';
+import { pick } from '@/lib/i18n/pick';
 
 /** Giao diện 404. Là client component vì dùng hook useLocale; trang server chỉ giữ metadata. */
 export default function NotFoundView() {
-  const en = useLocale() !== 'vi';
-  const v = (vi: string, e: string) => (en ? e : vi);
+  const locale = useLocale();
+  const v = (vi: string, e: string) => (pick(locale, { en: e, vi: vi }));
   return (
     <div className="min-h-screen bg-[#0B1220] text-[#F8FAFC] flex flex-col">
       <Navbar />

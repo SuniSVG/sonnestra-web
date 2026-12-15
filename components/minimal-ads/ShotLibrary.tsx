@@ -6,14 +6,15 @@ import type { VideoJob } from '@/lib/types';
 import { MINIMAL_ASPECTS, MINIMAL_TEMPLATES, type MinimalAspect, type MinimalTemplate } from '@/lib/minimal-ads/contract';
 import { buildShotLibrary, filterShotLibrary, type LibraryFilter } from '@/lib/minimal-ads/library';
 import ShotCard from './ShotCard';
+import { pick } from '@/lib/i18n/pick';
 
 const field =
   'w-full bg-[#0B1220] border border-[#26324D] rounded-xl px-3 py-2 text-sm text-[#F8FAFC] placeholder:text-[#475569] focus:outline-none focus:border-[#FF9F1C]';
 
 /** Thư viện tổng: mọi shot của mọi video Minimal Ads đã xong, lọc được theo giọng, mẫu và tỉ lệ. */
 export default function ShotLibrary({ jobs }: { jobs: VideoJob[] }) {
-  const en = useLocale() !== 'vi';
-  const v = (vi: string, e: string) => (en ? e : vi);
+  const locale = useLocale();
+  const v = (vi: string, e: string) => (pick(locale, { en: e, vi: vi }));
   const [filter, setFilter] = useState<LibraryFilter>({ query: '', voice: '', template: '', aspectRatio: '' });
 
   const all = useMemo(() => buildShotLibrary(jobs), [jobs]);
@@ -72,9 +73,9 @@ export default function ShotLibrary({ jobs }: { jobs: VideoJob[] }) {
               line={s.line}
               aspectRatio={s.aspectRatio}
               chart={s.kind === 'chart'}
-              meta={[s.voice, templateName[s.template], new Date(s.createdAt).toLocaleDateString(en ? 'en-US' : 'vi-VN')]}
+              meta={[s.voice, templateName[s.template], new Date(s.createdAt).toLocaleDateString(pick(locale, { en: 'en-US', vi: 'vi-VN' }))]}
               detailHref={`/jobs/${s.jobId}`}
-              en={en}
+              locale={locale}
             />
           ))}
         </div>

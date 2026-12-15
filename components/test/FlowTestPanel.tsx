@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { removeGeminiWatermarkFromVideo, supportsVideoRemoval } from '@/lib/gemini-watermark/remove';
 
 // Danh sách phải khớp với sonnestra-mcp (src/flow/labels.ts)
 const VIDEO_MODELS: Record<string, string> = {
@@ -258,6 +259,78 @@ export default function FlowTestPanel() {
   );
 }
 
+type CleanState = 'working' | 'clean' | 'original';
+
+/**
+ * Phát video đã tạo. Ngay khi tải xong, tự xóa logo sao Gemini trên trình duyệt.
+ * Trong lúc xử lý vẫn phát bản gốc. Nếu không thấy logo hoặc trình duyệt không hỗ trợ, giữ nguyên bản gốc.
+ */
+function CleanedVideo({ name, src }: { name: string; src: string }) {
+  const [state, setState] = useState<CleanState>('working');
+  const [progress, setProgress] = useState(0);
+  const [cleanUrl, setCleanUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!supportsVideoRemoval()) {
+      setState('original');
+      return;
+    }
+    const ac = new AbortController();
+    let objectUrl: string | null = null;
+    setState('working');
+    setProgress(0);
+
+    (async () => {
+      try {
+        const res = await fetch(src, { signal: ac.signal });
+        if (!res.ok) throw new Error('fetch failed');
+        const blob = await res.blob();
+        const file = new File([blob], name, { type: blob.type || 'video/mp4' });
+        const result = await removeGeminiWatermarkFromVideo(file, {
+          signal: ac.signal,
+          onProgress: (p) => setProgress(p.progress),
+        });
+        if (ac.signal.aborted) return;
+        if (result.status === 'removed') {
+          objectUrl = URL.createObjectURL(result.blob);
+          setCleanUrl(objectUrl);
+          setState('clean');
+        } else {
+          setState('original');
+        }
+      } catch {
+        if (!ac.signal.aborted) setState('original');
+      }
+    })();
+
+    return () => {
+      ac.abort();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      setCleanUrl(null);
+    };
+  }, [src, name]);
+
+  const cleanName = name.replace(/\.[^.]+$/, '') + '_no-logo.mp4';
+  const playSrc = state === 'clean' && cleanUrl ? cleanUrl : src;
+
+  return (
+    <div className="mt-2">
+      <video controls preload="metadata" src={playSrc} className="max-h-[420px] w-full rounded-lg bg-black" />
+      <p className="mt-1 text-xs text-zinc-500">
+        {state === 'working' && `Đang xóa logo Gemini... ${Math.round(progress * 100)}%`}
+        {state === 'clean' && 'Đã xóa logo Gemini.'}
+        {state === 'original' && 'Không thấy logo Gemini (hoặc trình duyệt không hỗ trợ), giữ nguyên video gốc.'}
+      </p>
+      <div className="mt-1 flex flex-wrap gap-3">
+        {state === 'clean' && cleanUrl && (
+          <a className="text-xs underline" href={cleanUrl} download={cleanName}>Tải {cleanName}</a>
+        )}
+        <a className="text-xs underline" href={src} download={name}>Tải {name} (bản gốc)</a>
+      </div>
+    </div>
+  );
+}
+
 function JobRow({ job }: { job: Job }) {
   const files: JobFile[] = (job.result?.files ?? []).map((f) => ({ name: baseName(f) }));
   const statusLabel = { running: 'đang chạy', completed: 'xong', failed: 'lỗi' }[job.status];
@@ -282,10 +355,11 @@ function JobRow({ job }: { job: Job }) {
       )}
       {files.map((f) =>
         /\.(mp4|webm)$/i.test(f.name) ? (
-          <div key={f.name} className="mt-2">
-            <video controls preload="metadata" src={`/api/test-flow/files/${encodeURIComponent(f.name)}`} className="max-h-[420px] w-full rounded-lg bg-black" />
-            <a className="text-xs underline" href={`/api/test-flow/files/${encodeURIComponent(f.name)}`} download={f.name}>Tải {f.name}</a>
-          </div>
+          <CleanedVideo
+            key={f.name}
+            name={f.name}
+            src={`/api/test-flow/files/${encodeURIComponent(f.name)}`}
+          />
         ) : (
           <div key={f.name} className="mt-2">
             {/* eslint-disable-next-line @next/next/no-img-element */}

@@ -81,7 +81,7 @@ Tải video từ YouTube, Bilibili, TikTok hoặc Douyin bằng yt-dlp. Nền t�
 - Mỗi video tối đa 10 phút và 150 MB. Video riêng tư hoặc cần đăng nhập sẽ không tải được.
 - Không có `referenceImages` hay `voiceover`.
 
-Miễn phí, không trừ credit. Tất cả tác vụ nguồn đi qua một hàng chờ chung cho toàn hệ thống, xử lý lần lượt theo thứ tự gửi (mặc định một tác vụ tại một thời điểm). Mỗi tài khoản tối đa 2 tác vụ đang chờ/chạy và 20 lượt trong 24 giờ, vượt quá sẽ nhận lỗi 429 `RATE_LIMIT_EXCEEDED`.
+Miễn phí, không trừ credit. Tất cả tác vụ nguồn đi qua một hàng chờ chung cho toàn hệ thống, xử lý lần lượt theo thứ tự gửi (mặc định một tác vụ tại một thời điểm). Mỗi tài khoản tối đa 2 tác vụ đang chờ/chạy và 50 lượt trong 24 giờ, vượt quá sẽ nhận lỗi 429 `RATE_LIMIT_EXCEEDED`.
 
 Chỉ tải nội dung bạn có quyền sử dụng. Điều khoản của từng nền tảng vẫn áp dụng.
 

@@ -1,3 +1,4 @@
+import type { Locale } from '@/lib/i18n/config';
 /** Kiểu dữ liệu token dùng chung giữa máy chủ và giao diện (không import module máy chủ). */
 
 export interface PlanBreakdown {
@@ -57,8 +58,8 @@ const LEDGER_LABEL_EN: Record<string, string> = {
   film_refund: 'Refund for failed film rendering',
 };
 
-export function ledgerLabel(reason: string, en = false): string {
-  if (en) {
+export function ledgerLabel(reason: string, locale: Locale = 'vi'): string {
+  if (locale !== 'vi') {
     if (LEDGER_LABEL_EN[reason]) return LEDGER_LABEL_EN[reason];
     if (reason.startsWith('job_')) return 'Refund for a failed job';
     return reason;

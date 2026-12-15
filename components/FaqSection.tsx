@@ -3,11 +3,12 @@
 import React, { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { useLocale } from '@/components/i18n/LocaleProvider';
-import { FAQ_ITEMS_VI, FAQ_ITEMS_EN } from '@/config/faq';
+import { FAQ_ITEMS_VI, FAQ_ITEMS_EN, FAQ_ITEMS_ZH } from '@/config/faq';
+import { pick } from '@/lib/i18n/pick';
 
 export default function FaqSection() {
-  const en = useLocale() !== 'vi';
-  const items = en ? FAQ_ITEMS_EN : FAQ_ITEMS_VI;
+  const locale = useLocale();
+  const items = pick(locale, { en: FAQ_ITEMS_EN, vi: FAQ_ITEMS_VI, zh: FAQ_ITEMS_ZH });
   const [openIndex, setOpenIndex] = useState<number | null>(0);
 
   const toggle = (idx: number) => {
@@ -19,15 +20,13 @@ export default function FaqSection() {
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center mb-12">
           <span className="text-xs uppercase tracking-widest text-[#FF9F1C] font-bold bg-[#FF9F1C]/10 px-3 py-1 rounded-full border border-[#FF9F1C]/20">
-            {en ? 'Questions & answers' : 'Hỏi đáp thắc mắc'}
+            {pick(locale, { en: 'Questions & answers', vi: 'Hỏi đáp thắc mắc' })}
           </span>
           <h2 className="text-2xl sm:text-3xl font-bold text-[#F8FAFC] mt-3">
-            {en ? 'Frequently asked questions' : 'Những câu hỏi thường gặp'}
+            {pick(locale, { en: 'Frequently asked questions', vi: 'Những câu hỏi thường gặp' })}
           </h2>
           <p className="text-[#94A3B8] text-sm sm:text-base mt-2">
-            {en
-              ? 'Everything you need to know about credits, refunds, video quality and payment methods.'
-              : 'Mọi thông tin bạn cần biết về credit, hoàn tiền, chất lượng video và phương thức thanh toán.'}
+            {pick(locale, { en: 'Everything you need to know about credits, refunds, video quality and payment methods.', vi: 'Mọi thông tin bạn cần biết về credit, hoàn tiền, chất lượng video và phương thức thanh toán.' })}
           </p>
         </div>
 

@@ -5,13 +5,14 @@ import { useRouter } from 'next/navigation';
 import { useLocale } from '@/components/i18n/LocaleProvider';
 import { createSupabaseBrowserClient } from '@/lib/supabase/browser';
 import { ACCOUNT_CONFIRM, WIPE_CONFIRM } from '@/lib/account/confirm';
+import { pick } from '@/lib/i18n/pick';
 
 type Action = 'wipe' | 'account';
 
 /** Vùng nguy hiểm: xóa toàn bộ dữ liệu (giữ tài khoản) hoặc xóa tài khoản. Phải gõ đúng cụm xác nhận. */
 export default function DangerZone() {
-  const en = useLocale() !== 'vi';
-  const v = (vi: string, e: string) => (en ? e : vi);
+  const locale = useLocale();
+  const v = (vi: string, e: string) => (pick(locale, { en: e, vi: vi }));
   const router = useRouter();
   const [action, setAction] = useState<Action | null>(null);
   const [text, setText] = useState('');

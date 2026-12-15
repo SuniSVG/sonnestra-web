@@ -8,6 +8,7 @@ import { Mail, ArrowRight, CheckCircle2, AlertCircle, User, Info } from 'lucide-
 import { BRAND } from '@/config/brand';
 import { createSupabaseBrowserClient } from '@/lib/supabase/browser';
 import { useLocale } from '@/components/i18n/LocaleProvider';
+import { pick } from '@/lib/i18n/pick';
 
 type Mode = 'login' | 'register';
 
@@ -26,8 +27,9 @@ const ERROR_TEXT: Record<string, string> = {
 };
 
 export default function LoginPage() {
-  const en = useLocale() !== 'vi';
-  const v = (vi: string, e: string) => (en ? e : vi);
+  const locale = useLocale();
+  const en = locale !== 'vi';
+  const v = (vi: string, e: string) => (pick(locale, { en: e, vi: vi }));
   const [mode, setMode] = useState<Mode>('login');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -42,9 +44,9 @@ export default function LoginPage() {
     const code = params.get('error');
     const detail = params.get('detail');
     if (code) {
-      const map = en ? ERROR_TEXT_EN : ERROR_TEXT;
-      const base = map[code] ?? (en ? 'Sign-in was not successful.' : 'Đăng nhập không thành công.');
-      setErrorMessage(detail ? `${base} (${en ? 'Error code' : 'Mã lỗi'}: ${detail})` : base);
+      const map = pick(locale, { en: ERROR_TEXT_EN, vi: ERROR_TEXT });
+      const base = map[code] ?? (pick(locale, { en: 'Sign-in was not successful.', vi: 'Đăng nhập không thành công.' }));
+      setErrorMessage(detail ? `${base} (${pick(locale, { en: 'Error code', vi: 'Mã lỗi' })}: ${detail})` : base);
     }
     const next = params.get('next');
     if (next && next.startsWith('/') && !next.startsWith('//')) setNextPath(next);
@@ -203,11 +205,9 @@ export default function LoginPage() {
               </div>
               <h2 className="text-base font-bold text-[#34D399]">{v('Kiểm tra hộp thư của bạn', 'Check your inbox')}</h2>
               <p className="text-xs text-[#94A3B8] leading-relaxed">
-                {en ? 'We just sent a link to ' : 'Chúng tôi vừa gửi liên kết tới '}
+                {pick(locale, { en: 'We just sent a link to ', vi: 'Chúng tôi vừa gửi liên kết tới ' })}
                 <strong className="text-[#F8FAFC] break-all">{successEmail}</strong>.
-                {en
-                  ? ` Click the link in the email to ${isRegister ? 'complete sign-up' : 'sign in'}. If you cannot see it, check your Spam folder.`
-                  : ` Nhấn vào liên kết trong thư để ${isRegister ? 'hoàn tất đăng ký' : 'đăng nhập'}. Nếu không thấy thư, hãy kiểm tra mục Spam.`}
+                {pick(locale, { en: ` Click the link in the email to ${isRegister ? 'complete sign-up' : 'sign in'}. If you cannot see it, check your Spam folder.`, vi: ` Nhấn vào liên kết trong thư để ${isRegister ? 'hoàn tất đăng ký' : 'đăng nhập'}. Nếu không thấy thư, hãy kiểm tra mục Spam.` })}
               </p>
               <button
                 onClick={() => {

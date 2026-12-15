@@ -1,6 +1,11 @@
 import { check } from './assert.ts';
 import { resolveLocale, localeFromPathPrefix, localizePath, stripLocalePrefix, HTML_LANG, OG_LOCALE } from '../lib/i18n/config.ts';
 import { translate } from '../lib/i18n/translate.ts';
+import { pick } from '../lib/i18n/pick.ts';
+import { vi as viMessages, zh as zhMessages } from '../lib/i18n/messages.ts';
+import { FAQ_ITEMS_VI, FAQ_ITEMS_ZH } from '../config/faq.ts';
+import { packName } from '../config/pack-i18n.ts';
+import { CREDIT_PACKS } from '../config/pricing.ts';
 import { localizedUrls, languageAlternates, withSeo } from '../lib/seo/meta.ts';
 import { PAGE_SEO, pageSeo, type PageKey } from '../lib/seo/pages.ts';
 import { breadcrumbJsonLd } from '../lib/seo/breadcrumb.ts';
@@ -80,8 +85,20 @@ export function runSeoI18nTests() {
 
   // Dịch: có bản zh thì dùng, thiếu thì rơi về en rồi vi
   check(translate('zh', 'nav.pricing') === '价格', 'Khóa đã dịch sang zh');
-  check(translate('zh', 'settings.resNote') === translate('en', 'settings.resNote'), 'Khóa chưa dịch zh rơi về en');
+  check(translate('zh', 'settings.resNote') === (zhMessages as Record<string, string>)['settings.resNote'], 'Khóa đã dịch phải dùng bản zh');
   check(translate('vi', 'nav.pricing') === 'Bảng giá', 'Tiếng Việt không đổi');
+  // pick: vi/en/zh; thiếu zh thì rơi về en (không rơi về vi)
+  check(pick('vi', { vi: 'V', en: 'E' }) === 'V', 'pick vi phải lấy bản vi');
+  check(pick('en', { vi: 'V', en: 'E' }) === 'E', 'pick en phải lấy bản en');
+  check(pick('zh', { vi: 'V', en: 'E' }) === 'E', 'pick zh thiếu bản zh phải rơi về en');
+  check(pick('zh', { vi: 'V', en: 'E', zh: 'Z' }) === 'Z', 'pick zh phải lấy bản zh khi có');
+  // Độ phủ tiếng Trung: mọi khóa giao diện đều có bản zh (không rơi về en)
+  const missingZh = Object.keys(viMessages).filter((k) => !(zhMessages as Record<string, string>)[k]);
+  check(missingZh.length === 0, `Thiếu bản zh cho ${missingZh.length} khóa: ${missingZh.slice(0, 5).join(', ')}`);
+  check(FAQ_ITEMS_ZH.length === FAQ_ITEMS_VI.length, 'FAQ zh phải có cùng số câu hỏi với vi');
+  check(CREDIT_PACKS.every((p) => /[\u4e00-\u9fff]/.test(packName(p, 'zh'))), 'Tên gói zh phải là chữ Hán');
+  console.log('✓ Độ phủ tiếng Trung (khóa, FAQ, gói)');
+  console.log('✓ Chọn chuỗi theo ngôn ngữ (pick)');
   console.log('✓ Dịch theo chuỗi dự phòng zh → en → vi');
 
   // Trang dịch vụ: nội dung đủ, không trùng slug, Offer giá 0 chỉ cho bản miễn phí

@@ -24,13 +24,14 @@ import {
   Calendar,
   ExternalLink,
 } from 'lucide-react';
+import { pick } from '@/lib/i18n/pick';
 
 export default function DashboardPage() {
   const router = useRouter();
   const lp = useLocalizePath();
-  const en = useLocale() !== 'vi';
-  const v = (vi: string, e: string) => (en ? e : vi);
-  const dateLocale = en ? 'en-US' : 'vi-VN';
+  const locale = useLocale();
+  const v = (vi: string, e: string) => (pick(locale, { en: e, vi: vi }));
+  const dateLocale = pick(locale, { en: 'en-US', vi: 'vi-VN' });
   const [balance, setBalance] = useState<number>(100);
   const [orders, setOrders] = useState<Order[]>([]);
   const [jobs, setJobs] = useState<VideoJob[]>([]);
@@ -74,7 +75,7 @@ export default function DashboardPage() {
   }, []);
 
   const getStatusBadge = (job: VideoJob) => {
-    const view = jobStatusView(job, en);
+    const view = jobStatusView(job, locale);
     const icon =
       view.status === 'done' ? <CheckCircle2 className="w-3.5 h-3.5" />
       : view.status === 'refunded' || view.status === 'cancelled' ? <RotateCcw className="w-3.5 h-3.5" />
@@ -142,19 +143,15 @@ export default function DashboardPage() {
                 <span className="text-lg text-[#94A3B8] font-semibold">{v('Credits khả dụng', 'Available credits')}</span>
               </div>
               <p className="text-xs text-[#94A3B8] mt-2 max-w-lg leading-relaxed">
-                {en ? 'You can create about ' : 'Tạo được khoảng '}
+                {pick(locale, { en: 'You can create about ', vi: 'Tạo được khoảng ' })}
                 <strong className="text-[#F8FAFC]">
-                  {en
-                    ? `${Math.floor(balance / 10)} standard 5s videos`
-                    : `${Math.floor(balance / 10)} video 5s tiêu chuẩn`}
+                  {pick(locale, { en: `${Math.floor(balance / 10)} standard 5s videos`, vi: `${Math.floor(balance / 10)} video 5s tiêu chuẩn` })}
                 </strong>{' '}
-                {en ? 'or ' : 'hoặc '}
+                {pick(locale, { en: 'or ', vi: 'hoặc ' })}
                 <strong className="text-[#F8FAFC]">
-                  {en
-                    ? `${Math.floor(balance / 15)} Full HD videos`
-                    : `${Math.floor(balance / 15)} video Full HD`}
+                  {pick(locale, { en: `${Math.floor(balance / 15)} Full HD videos`, vi: `${Math.floor(balance / 15)} video Full HD` })}
                 </strong>
-                {en ? '. Credits never expire.' : '. Credit không có hạn sử dụng.'}
+                {pick(locale, { en: '. Credits never expire.', vi: '. Credit không có hạn sử dụng.' })}
               </p>
             </div>
 

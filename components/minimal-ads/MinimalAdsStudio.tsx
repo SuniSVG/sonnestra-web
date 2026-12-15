@@ -26,6 +26,7 @@ import ShotLibrary from './ShotLibrary';
 import ShotCard from './ShotCard';
 import ShotSampleLibrary, { SAMPLE_COUNT } from './ShotSampleLibrary';
 import { voiceLabelOf } from '@/lib/minimal-ads/library';
+import { pick } from '@/lib/i18n/pick';
 
 const MIN_PROMPT = 10;
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
@@ -82,8 +83,8 @@ function Toggle({ checked, onChange, children, disabled, hint }: { checked: bool
 }
 
 export default function MinimalAdsStudio() {
-  const en = useLocale() !== 'vi';
-  const v = (vi: string, e: string) => (en ? e : vi);
+  const locale = useLocale();
+  const v = (vi: string, e: string) => (pick(locale, { en: e, vi: vi }));
 
   // Ảnh sản phẩm và các câu
   const [images, setImages] = useState<PickedImage[]>([]);
@@ -445,10 +446,10 @@ export default function MinimalAdsStudio() {
             <select id="ma-voice" value={voiceId} onChange={(e) => setVoiceId(e.target.value)} disabled={voices.length === 0} className={field}>
               {voices.length === 0 && <option value="">{voiceError ?? v('Đang tải giọng…', 'Loading voices…')}</option>}
               {(['female', 'male'] as const).map((g) => (
-                <optgroup key={g} label={(en ? GENDER_LABEL_EN : GENDER_LABEL)[g]}>
+                <optgroup key={g} label={(pick(locale, { en: GENDER_LABEL_EN, vi: GENDER_LABEL }))[g]}>
                   {voices.filter((x) => x.gender === g).map((x) => (
                     <option key={x.id} value={x.id}>
-                      {x.id} · {x.region} · {(en ? STYLE_LABEL_EN : STYLE_LABEL)[x.style] ?? x.style}
+                      {x.id} · {x.region} · {(pick(locale, { en: STYLE_LABEL_EN, vi: STYLE_LABEL }))[x.style] ?? x.style}
                     </option>
                   ))}
                 </optgroup>
@@ -459,12 +460,12 @@ export default function MinimalAdsStudio() {
             <label htmlFor="ma-motion" className={label}>{v('Chuyển động shot', 'Shot motion')}</label>
             <select id="ma-motion" value={motion} onChange={(e) => setMotion(e.target.value as MinimalMotion)} className={field}>
               {MOTION_GROUPS.map((g) => (
-                <optgroup key={g.category} label={en ? g.categoryEn : g.category}>
-                  {g.ids.map((m) => <option key={m} value={m}>{en ? MOTION_NAME[m].en : MOTION_NAME[m].vi}</option>)}
+                <optgroup key={g.category} label={pick(locale, { en: g.categoryEn, vi: g.category })}>
+                  {g.ids.map((m) => <option key={m} value={m}>{pick(locale, { en: MOTION_NAME[m].en, vi: MOTION_NAME[m].vi })}</option>)}
                 </optgroup>
               ))}
             </select>
-            <p className="text-[11px] text-[#64748B] mt-1">{en ? MOTION_NAME[motion].hint.en : MOTION_NAME[motion].hint.vi}</p>
+            <p className="text-[11px] text-[#64748B] mt-1">{pick(locale, { en: MOTION_NAME[motion].hint.en, vi: MOTION_NAME[motion].hint.vi })}</p>
             <button
               type="button"
               onClick={() => setLibOpen(true)}
@@ -542,7 +543,7 @@ export default function MinimalAdsStudio() {
                       aspectRatio={job.options?.minimalAds?.aspectRatio ?? job.options?.aspectRatio ?? '9:16'}
                       chart={entry?.kind === 'chart'}
                       meta={[voiceLabelOf(job.options?.minimalAds), (job.options?.minimalAds?.template ?? 'minimal') === 'split' ? v('Tách đôi', 'Split') : (job.options?.minimalAds?.template ?? 'minimal') === 'phone' ? v('Điện thoại', 'Phone') : v('Tối giản', 'Minimal')]}
-                      en={en}
+                      locale={locale}
                     />
                   );
                 })}
@@ -563,7 +564,7 @@ export default function MinimalAdsStudio() {
           {job.status === 'done' && jobTimeline.length > 0 && (
             <div className="pt-2">
               <h3 className="text-sm font-bold text-[#F8FAFC] mb-3">Timeline</h3>
-              <Timeline timeline={jobTimeline} en={en} />
+              <Timeline timeline={jobTimeline} locale={locale} />
             </div>
           )}
           {job.error && <p className="text-xs text-[#FCA5A5] break-words">{job.error}</p>}
@@ -573,7 +574,7 @@ export default function MinimalAdsStudio() {
       <ShotSampleLibrary
         open={libOpen}
         selected={motion}
-        en={en}
+        locale={locale}
         onClose={() => setLibOpen(false)}
         onPick={(m) => {
           setMotion(m);

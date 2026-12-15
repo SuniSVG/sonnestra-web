@@ -1,4 +1,6 @@
 import type { JobStatus } from '@/lib/types';
+import type { Locale } from '@/lib/i18n/config';
+import { pick } from '@/lib/i18n/pick';
 
 /**
  * Cách hiển thị trạng thái một job, dùng chung cho dashboard, trang chi tiết, trang tạo và trang ảnh.
@@ -33,8 +35,8 @@ interface JobLike {
   credit_cost?: number | null;
 }
 
-export function jobStatusView(job: JobLike, en: boolean): JobStatusView {
-  const v = (vi: string, e: string) => (en ? e : vi);
+export function jobStatusView(job: JobLike, locale: Locale): JobStatusView {
+  const v = (vi: string, e: string) => pick(locale, { vi, en: e });
   const cost = Math.max(0, Number(job.credit_cost ?? 0));
   const base = { status: job.status, spinning: false, terminal: true, refunded: null, refundPending: false };
 

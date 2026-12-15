@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation';
 import { Download, RotateCcw } from 'lucide-react';
 import type { VideoJob } from '@/lib/types';
 import { PIXEL_REPROCESS_CREDIT_COST } from '@/config/pricing';
+import type { Locale } from '@/lib/i18n/config';
+import { pick } from '@/lib/i18n/pick';
 
 interface PixelMeta {
   width?: number;
@@ -34,9 +36,9 @@ const LAYOUT_LABEL: Record<string, [string, string]> = {
 };
 
 /** Xem trước pixel thật (không làm mượt), thông số kỹ thuật, và xử lý lại từ khung gốc. */
-export default function PixelJobPanel({ job, downloadUrl, en }: { job: VideoJob; downloadUrl: string; en: boolean }) {
+export default function PixelJobPanel({ job, downloadUrl, locale }: { job: VideoJob; downloadUrl: string; locale: Locale }) {
   const router = useRouter();
-  const v = (vi: string, e: string) => (en ? e : vi);
+  const v = (vi: string, e: string) => (pick(locale, { en: e, vi: vi }));
   const meta = parseMeta(job.result_text);
   const canReprocess = Array.isArray(meta.raw) && meta.raw.length > 0;
 
@@ -90,7 +92,7 @@ export default function PixelJobPanel({ job, downloadUrl, en }: { job: VideoJob;
       <div className="flex flex-wrap gap-2 text-xs">
         <span className="bg-[#0B1220] border border-[#26324D] rounded-full px-3 py-1 text-[#CBD5E1]">{width}×{height} px</span>
         <span className="bg-[#0B1220] border border-[#26324D] rounded-full px-3 py-1 text-[#CBD5E1]">{v('Tối đa', 'Up to')} {meta.colorsUsed ?? '—'} {v('màu', 'colors')}</span>
-        <span className="bg-[#0B1220] border border-[#26324D] rounded-full px-3 py-1 text-[#CBD5E1]">{layoutName ? (en ? layoutName[1] : layoutName[0]) : '—'}</span>
+        <span className="bg-[#0B1220] border border-[#26324D] rounded-full px-3 py-1 text-[#CBD5E1]">{layoutName ? (pick(locale, { en: layoutName[1], vi: layoutName[0] })) : '—'}</span>
         {meta.frames ? <span className="bg-[#0B1220] border border-[#26324D] rounded-full px-3 py-1 text-[#CBD5E1]">{meta.frames} {v('khung', 'frames')}</span> : null}
         {meta.bgMethod && meta.bgMethod !== 'none' ? (
           <span className="bg-[#0B1220] border border-[#26324D] rounded-full px-3 py-1 text-[#CBD5E1]">{v('Tách nền', 'BG removal')}: {meta.bgMethod}</span>

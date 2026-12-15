@@ -42,6 +42,8 @@ import {
   Pencil,
   type LucideIcon,
 } from 'lucide-react';
+import { pick } from '@/lib/i18n/pick';
+import type { Locale } from '@/lib/i18n/config';
 
 type JobStatus = 'queued' | 'running' | 'done' | 'failed' | 'cancelled' | 'refunded';
 
@@ -87,15 +89,14 @@ const RATIO_LABEL_EN: Record<string, string> = { '9:16': 'Portrait 9:16', '16:9'
 const SECTION_CLASS = 'glass rounded-3xl p-6 sm:p-8';
 
 export default function ProfilePage() {
-  const en = useLocale() !== 'vi';
+  const locale = useLocale();
+  const en = locale !== 'vi';
   return (
     <AuthGate
       next="/profile"
-      title={en ? 'Sign in to view your profile' : 'Đăng nhập để xem hồ sơ'}
+      title={pick(locale, { en: 'Sign in to view your profile', vi: 'Đăng nhập để xem hồ sơ' })}
       description={
-        en
-          ? 'Your profile, token plan and job statistics are only visible to the account owner.'
-          : 'Hồ sơ, gói token và thống kê tác vụ chỉ hiển thị cho chủ tài khoản.'
+        pick(locale, { en: 'Your profile, token plan and job statistics are only visible to the account owner.', vi: 'Hồ sơ, gói token và thống kê tác vụ chỉ hiển thị cho chủ tài khoản.' })
       }
     >
       <ProfileContent />
@@ -104,9 +105,10 @@ export default function ProfilePage() {
 }
 
 function ProfileContent() {
-  const en = useLocale() !== 'vi';
-  const v = (vi: string, e: string) => (en ? e : vi);
-  const loc = en ? 'en-US' : 'vi-VN';
+  const locale = useLocale();
+  const en = locale !== 'vi';
+  const v = (vi: string, e: string) => (pick(locale, { en: e, vi: vi }));
+  const loc = pick(locale, { en: 'en-US', vi: 'vi-VN' });
   const { user } = useSession();
   const [data, setData] = useState<ProfileData | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -114,11 +116,11 @@ function ProfileContent() {
   const [draft, setDraft] = useState<PersonalDraft>(saved);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
-  const [greeting, setGreeting] = useState(en ? 'Hello' : 'Chào bạn');
+  const [greeting, setGreeting] = useState(pick(locale, { en: 'Hello', vi: 'Chào bạn' }));
 
   // Lời chào theo giờ hiện tại. Đặt sau khi mount để tránh lệch nội dung giữa máy chủ và trình duyệt.
   useEffect(() => {
-    setGreeting(greetingFor(new Date().getHours(), en));
+    setGreeting(greetingFor(new Date().getHours(), locale));
   }, [en]);
 
   useEffect(() => {
@@ -261,7 +263,7 @@ function ProfileContent() {
   ];
 
   const primaryNiche = NICHES.find((n) => n.value === saved.niches[0]);
-  const nicheName = (n: (typeof NICHES)[number]) => (en ? n.labelEn : n.label);
+  const nicheName = (n: (typeof NICHES)[number]) => (pick(locale, { en: n.labelEn, vi: n.label }));
 
   return (
     <div className="w-full px-4 sm:px-6 lg:px-10 2xl:px-14 py-8 pb-28 space-y-6 animate-fade-up">
@@ -487,8 +489,8 @@ function ProfileContent() {
                       key={c.value}
                       type="button"
                       aria-pressed={selected}
-                      aria-label={en ? c.labelEn : c.label}
-                      title={en ? c.labelEn : c.label}
+                      aria-label={pick(locale, { en: c.labelEn, vi: c.label })}
+                      title={pick(locale, { en: c.labelEn, vi: c.label })}
                       onClick={() => setDraft((d) => ({ ...d, avatarColor: c.value }))}
                       className={`h-9 w-9 rounded-full outline-none transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-[#FF9F1C] ${
                         selected ? 'ring-2 ring-[#F8FAFC] ring-offset-2 ring-offset-[#121B2E]' : ''
@@ -500,7 +502,7 @@ function ProfileContent() {
                 <span className="ml-1 text-xs text-[#64748B]">
                   {(() => {
                     const c = AVATAR_COLORS.find((x) => x.value === draft.avatarColor);
-                    return c ? (en ? c.labelEn : c.label) : '';
+                    return c ? (pick(locale, { en: c.labelEn, vi: c.label })) : '';
                   })()}
                 </span>
               </div>
@@ -533,7 +535,7 @@ function ProfileContent() {
             </div>
             {primaryNiche ? (
               <>
-                <p className="text-sm leading-relaxed text-[#CBD5E1]">{en ? primaryNiche.tipEn : primaryNiche.tip}</p>
+                <p className="text-sm leading-relaxed text-[#CBD5E1]">{pick(locale, { en: primaryNiche.tipEn, vi: primaryNiche.tip })}</p>
                 <p className="text-[11px] text-[#64748B]">
                   {v('Dựa trên lĩnh vực', 'Based on the field')} {nicheName(primaryNiche)}.
                 </p>
@@ -563,7 +565,7 @@ function ProfileContent() {
                 <dt className="text-[#94A3B8]">{v('Tỷ lệ', 'Aspect ratio')}</dt>
                 <dd className="mt-1 text-sm font-semibold">
                   {data
-                    ? (en ? RATIO_LABEL_EN : RATIO_LABEL)[data.resolvedSettings.defaultRatio] ?? data.resolvedSettings.defaultRatio
+                    ? (pick(locale, { en: RATIO_LABEL_EN, vi: RATIO_LABEL }))[data.resolvedSettings.defaultRatio] ?? data.resolvedSettings.defaultRatio
                     : '—'}
                 </dd>
               </div>
@@ -626,7 +628,7 @@ function ProfileContent() {
           <ul className="divide-y divide-[#26324D]">
             {data.recent.map((job) => {
               const status = STATUS_LABEL[job.status] ?? STATUS_LABEL.queued;
-              const statusText = en ? status.labelEn : status.label;
+              const statusText = pick(locale, { en: status.labelEn, vi: status.label });
               return (
                 <li key={job.id}>
                   <Link
@@ -680,8 +682,15 @@ function ProfileAvatar({ name, colorValue, size }: { name: string; colorValue: A
   );
 }
 
-function greetingFor(hour: number, en: boolean) {
-  if (en) {
+function greetingFor(hour: number, locale: Locale) {
+  if (locale === 'zh') {
+    if (hour < 5) return '夜深了';
+    if (hour < 11) return '早上好';
+    if (hour < 14) return '中午好';
+    if (hour < 18) return '下午好';
+    return '晚上好';
+  }
+  if (locale === 'en') {
     if (hour < 5) return 'Good night';
     if (hour < 11) return 'Good morning';
     if (hour < 14) return 'Good afternoon';

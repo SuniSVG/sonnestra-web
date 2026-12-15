@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import type { Locale } from '@/lib/i18n/config';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import { useLocale } from '@/components/i18n/LocaleProvider';
@@ -28,6 +29,7 @@ import {
   Check,
   RotateCcw,
 } from 'lucide-react';
+import { pick } from '@/lib/i18n/pick';
 
 type KeyStatusValue = 'disabled' | 'exhausted' | 'resting' | 'busy' | 'ready';
 
@@ -69,12 +71,12 @@ const KEY_STATUS_STYLE: Record<KeyStatusValue, string> = {
   disabled: 'bg-[#94A3B8]/15 text-[#94A3B8]',
 };
 
-const KEY_STATUS_LABEL: Record<KeyStatusValue, (en: boolean) => string> = {
-  ready: (en) => (en ? 'Ready' : 'Sẵn sàng'),
-  busy: (en) => (en ? 'Busy' : 'Đang chạy'),
-  resting: (en) => (en ? 'Resting (error)' : 'Nghỉ do lỗi'),
-  exhausted: (en) => (en ? 'Quota exhausted' : 'Hết quota'),
-  disabled: (en) => (en ? 'Disabled' : 'Đã tắt'),
+const KEY_STATUS_LABEL: Record<KeyStatusValue, (locale: Locale) => string> = {
+  ready: (locale) => pick(locale, { en: 'Ready', vi: 'Sẵn sàng' }),
+  busy: (locale) => pick(locale, { en: 'Busy', vi: 'Đang chạy' }),
+  resting: (locale) => pick(locale, { en: 'Resting (error)', vi: 'Nghỉ do lỗi' }),
+  exhausted: (locale) => pick(locale, { en: 'Quota exhausted', vi: 'Hết quota' }),
+  disabled: (locale) => pick(locale, { en: 'Disabled', vi: 'Đã tắt' }),
 };
 
 function fmtDateTime(iso: string | null, loc: string): string {
@@ -82,9 +84,9 @@ function fmtDateTime(iso: string | null, loc: string): string {
 }
 
 export default function AdminPage() {
-  const en = useLocale() !== 'vi';
-  const v = (vi: string, e: string) => (en ? e : vi);
-  const loc = en ? 'en-US' : 'vi-VN';
+  const locale = useLocale();
+  const v = (vi: string, e: string) => (pick(locale, { en: e, vi: vi }));
+  const loc = pick(locale, { en: 'en-US', vi: 'vi-VN' });
   const [activeTab, setActiveTab] = useState<'orders' | 'payments' | 'credits' | 'keys' | 'audit' | 'films' | 'public' | 'translate'>('orders');
   const [translateJobs, setTranslateJobs] = useState<TranslateJobView[]>([]);
   const [translateSummary, setTranslateSummary] = useState<TranslateSummary | null>(null);
@@ -674,7 +676,7 @@ export default function AdminPage() {
                         <td className="px-3 py-2 font-mono text-[#FF9F1C]">{k.maskedKey}</td>
                         <td className="px-3 py-2">
                           <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${KEY_STATUS_STYLE[k.status]}`}>
-                            {KEY_STATUS_LABEL[k.status](en)}
+                            {KEY_STATUS_LABEL[k.status](locale)}
                           </span>
                         </td>
                         <td className="px-3 py-2 text-right">{k.okCount}</td>

@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { TAG_LABEL, type ReleaseNote, type UpdateTag } from '@/config/updates';
 import { useLocale } from '@/components/i18n/LocaleProvider';
+import { pick } from '@/lib/i18n/pick';
 
 /** Nhãn nhóm thay đổi bằng tiếng Anh; tiếng Việt lấy từ TAG_LABEL trong config. */
 const TAG_LABEL_EN: Record<UpdateTag, string> = {
@@ -29,7 +30,7 @@ export default function ReleaseCard({
   index: number;
   dateLabel: string;
 }) {
-  const en = useLocale() !== 'vi';
+  const locale = useLocale();
   const latest = index === 0;
   const [open, setOpen] = useState(latest);
   const panelId = `release-${release.version.replace(/[^a-zA-Z0-9-]/g, '')}`;
@@ -64,12 +65,12 @@ export default function ReleaseCard({
               </span>
               <span className="text-xs text-[#94A3B8]">{dateLabel}</span>
               {latest && (
-                <span className="text-[11px] font-semibold text-[#FFA51E]">{en ? 'Latest' : 'Mới nhất'}</span>
+                <span className="text-[11px] font-semibold text-[#FFA51E]">{pick(locale, { en: 'Latest', vi: 'Mới nhất' })}</span>
               )}
             </div>
-            <h2 className="mt-2.5 text-[22px] font-semibold leading-snug text-[#F1F5F9]">{en ? release.titleEn : release.title}</h2>
+            <h2 className="mt-2.5 text-[22px] font-semibold leading-snug text-[#F1F5F9]">{pick(locale, { en: release.titleEn, vi: release.title })}</h2>
             <p className="mt-1 text-xs text-[#94A3B8]">
-              {en ? `${release.items.length} changes` : `${release.items.length} thay đổi`}
+              {pick(locale, { en: `${release.items.length} changes`, vi: `${release.items.length} thay đổi` })}
             </p>
           </div>
           <ChevronDown
@@ -90,9 +91,9 @@ export default function ReleaseCard({
                   <span
                     className={`shrink-0 mt-[3px] text-[11px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-md ${TAG_STYLE[item.tag]}`}
                   >
-                    {en ? TAG_LABEL_EN[item.tag] : TAG_LABEL[item.tag]}
+                    {pick(locale, { en: TAG_LABEL_EN[item.tag], vi: TAG_LABEL[item.tag] })}
                   </span>
-                  <span className="text-[15px] leading-[1.65] text-[#CBD5E1]">{en ? item.textEn : item.text}</span>
+                  <span className="text-[15px] leading-[1.65] text-[#CBD5E1]">{pick(locale, { en: item.textEn, vi: item.text })}</span>
                 </li>
               ))}
             </ul>

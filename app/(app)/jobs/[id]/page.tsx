@@ -26,6 +26,7 @@ import {
   Copy,
   X,
 } from 'lucide-react';
+import { pick } from '@/lib/i18n/pick';
 
 export default function JobDetailPage({
   params,
@@ -33,9 +34,9 @@ export default function JobDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
-  const en = useLocale() !== 'vi';
-  const v = (vi: string, e: string) => (en ? e : vi);
-  const loc = en ? 'en-US' : 'vi-VN';
+  const locale = useLocale();
+  const v = (vi: string, e: string) => (pick(locale, { en: e, vi: vi }));
+  const loc = pick(locale, { en: 'en-US', vi: 'vi-VN' });
   const [job, setJob] = useState<VideoJob | null>(null);
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
   const [fastDownloadUrl, setFastDownloadUrl] = useState<string | null>(null);
@@ -47,7 +48,7 @@ export default function JobDetailPage({
   const [reportReason, setReportReason] = useState('');
   const [reportSubmitted, setReportSubmitted] = useState(false);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
-  const view = job ? jobStatusView(job, en) : null;
+  const view = job ? jobStatusView(job, locale) : null;
 
   useEffect(() => {
     async function fetchJob() {
@@ -203,7 +204,7 @@ export default function JobDetailPage({
               )}
 
               {job.kind === 'pixel' && job.status === 'done' && downloadUrl && (
-                <PixelJobPanel job={job} downloadUrl={downloadUrl} en={en} />
+                <PixelJobPanel job={job} downloadUrl={downloadUrl} locale={locale} />
               )}
 
               {(job.kind === 'music' || job.kind === 'voice') && (

@@ -3,6 +3,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, X } from 'lucide-react';
 import { MINIMAL_MOTIONS, MOTION_GROUPS, MOTION_NAME, type MinimalMotion } from '@/lib/minimal-ads/contract';
+import type { Locale } from '@/lib/i18n/config';
+import { pick } from '@/lib/i18n/pick';
 
 /** Clip mẫu 4 giây nằm trong public/shot-samples/motions/<id>.mp4. Khung đầu (frames/<id>-start.jpg) làm poster. */
 const MOTION_BASE = '/shot-samples/motions';
@@ -22,16 +24,16 @@ interface Props {
   /** Bấm 'Thêm vào video': đặt chuyển động cho video đang tạo. */
   onPick: (motion: MinimalMotion) => void;
   onClose: () => void;
-  en: boolean;
+  locale: Locale;
 }
 
 /**
  * Một shot mẫu: video chuyển động, tên, mô tả và nút thêm.
  * Di chuột vào để xem trước (trên cảm ứng: chạm để phát/dừng). Chưa phát thì hiện khung đầu.
  */
-function SampleCard({ id, selected, en, onPick }: { id: Exclude<MinimalMotion, 'auto'>; selected: boolean; en: boolean; onPick: (m: MinimalMotion) => void }) {
-  const name = en ? MOTION_NAME[id].en : MOTION_NAME[id].vi;
-  const hint = en ? MOTION_NAME[id].hint.en : MOTION_NAME[id].hint.vi;
+function SampleCard({ id, selected, locale, onPick }: { id: Exclude<MinimalMotion, 'auto'>; selected: boolean; locale: Locale; onPick: (m: MinimalMotion) => void }) {
+  const name = pick(locale, { en: MOTION_NAME[id].en, vi: MOTION_NAME[id].vi });
+  const hint = pick(locale, { en: MOTION_NAME[id].hint.en, vi: MOTION_NAME[id].hint.vi });
   const videoRef = useRef<HTMLVideoElement>(null);
 
   const play = () => {
@@ -61,7 +63,7 @@ function SampleCard({ id, selected, en, onPick }: { id: Exclude<MinimalMotion, '
           if (el.paused) void el.play().catch(() => {});
           else stop();
         }}
-        aria-label={en ? `Preview ${name}` : `Xem trước ${name}`}
+        aria-label={pick(locale, { en: `Preview ${name}`, vi: `Xem trước ${name}` })}
         className="relative block w-full overflow-hidden rounded-lg bg-black"
       >
         <video
@@ -92,10 +94,10 @@ function SampleCard({ id, selected, en, onPick }: { id: Exclude<MinimalMotion, '
       >
         {selected ? (
           <>
-            <Check className="w-3.5 h-3.5" /> {en ? 'In use' : 'Đang dùng'}
+            <Check className="w-3.5 h-3.5" /> {pick(locale, { en: 'In use', vi: 'Đang dùng' })}
           </>
         ) : (
-          en ? 'Add to video' : 'Thêm vào video'
+          pick(locale, { en: 'Add to video', vi: 'Thêm vào video' })
         )}
       </button>
     </div>
@@ -103,8 +105,8 @@ function SampleCard({ id, selected, en, onPick }: { id: Exclude<MinimalMotion, '
 }
 
 /** Thư viện shot mẫu, mở bằng một nút. Lọc theo nhóm, tìm theo tên hoặc mô tả, thêm shot vào video. */
-export default function ShotSampleLibrary({ open, selected, onPick, onClose, en }: Props) {
-  const v = (vi: string, e: string) => (en ? e : vi);
+export default function ShotSampleLibrary({ open, selected, onPick, onClose, locale }: Props) {
+  const v = (vi: string, e: string) => (pick(locale, { en: e, vi: vi }));
   const [category, setCategory] = useState<string>('');
   const [query, setQuery] = useState('');
 
@@ -194,7 +196,7 @@ export default function ShotSampleLibrary({ open, selected, onPick, onClose, en 
                   onClick={() => setCategory(g.category)}
                   className={chip(category === g.category)}
                 >
-                  {en ? g.categoryEn : g.category}
+                  {pick(locale, { en: g.categoryEn, vi: g.category })}
                 </button>
               ))}
             </div>
@@ -209,7 +211,7 @@ export default function ShotSampleLibrary({ open, selected, onPick, onClose, en 
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
               {shown.map((m) => (
-                <SampleCard key={m} id={m} selected={m === selected} en={en} onPick={onPick} />
+                <SampleCard key={m} id={m} selected={m === selected} locale={locale} onPick={onPick} />
               ))}
             </div>
           )}

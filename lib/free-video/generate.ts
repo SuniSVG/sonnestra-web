@@ -2,6 +2,8 @@
 
 import { FREE_VIDEO } from '@/config/free-video';
 import { buildPayload, extractVideoUrl } from './payload';
+import type { Locale } from '@/lib/i18n/config';
+import { pick } from '@/lib/i18n/pick';
 
 type StreamMessage = {
   type: string;
@@ -17,9 +19,9 @@ export async function generateFreeVideo(
   prompt: string,
   image: File | null,
   onStatus: (message: string) => void,
-  en = false
+  locale: Locale = 'vi'
 ): Promise<string> {
-  const t = (vi: string, e: string) => (en ? e : vi);
+  const t = (vi: string, e: string) => pick(locale, { vi, en: e });
   if (FREE_VIDEO.apiName.startsWith('/REPLACE')) {
     throw new Error(t('Bản miễn phí chưa được cấu hình api_name. Vui lòng liên hệ quản trị viên.', 'The free plan is not configured yet. Please contact the administrator.'));
   }

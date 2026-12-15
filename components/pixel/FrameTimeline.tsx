@@ -6,9 +6,11 @@ import { ChevronLeft, ChevronRight, Copy, Pause, Play, Plus, Trash2 } from 'luci
 import { compositeFrame } from '@/lib/pixel/document';
 import type { PixelDocument } from '@/lib/pixel/types';
 import { PIXEL_MAX_DURATION_MS, PIXEL_MAX_FRAMES, PIXEL_MIN_DURATION_MS } from '@/lib/pixel/types';
+import type { Locale } from '@/lib/i18n/config';
+import { pick } from '@/lib/i18n/pick';
 
 export interface FrameTimelineProps {
-  en: boolean;
+  locale: Locale;
   doc: PixelDocument;
   activeFrameId: string;
   /** Khung đang hiện khi phát thử. Khác với khung đang chọn để sửa. */
@@ -25,7 +27,7 @@ export interface FrameTimelineProps {
 
 /** Dải khung bên dưới: chọn, thêm, nhân bản, xóa, đổi thứ tự và thời lượng. */
 export default function FrameTimeline(props: FrameTimelineProps) {
-  const { en, doc, activeFrameId, shownFrameId, playing, onTogglePlay, onSelect, onAdd, onDuplicate, onRemove, onMove, onDuration } = props;
+  const { locale, doc, activeFrameId, shownFrameId, playing, onTogglePlay, onSelect, onAdd, onDuplicate, onRemove, onMove, onDuration } = props;
   const activeIndex = doc.frames.findIndex((f) => f.id === activeFrameId);
   const active = doc.frames[activeIndex];
   const canAdd = doc.frames.length < PIXEL_MAX_FRAMES;
@@ -40,14 +42,14 @@ export default function FrameTimeline(props: FrameTimelineProps) {
           className="flex items-center gap-1 rounded-md bg-[#FF9F1C] px-2.5 py-1.5 font-bold text-[#0B1220] hover:brightness-110"
         >
           {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-          {playing ? (en ? 'Stop' : 'Dừng') : (en ? 'Play' : 'Phát thử')}
+          {playing ? (pick(locale, { en: 'Stop', vi: 'Dừng' })) : (pick(locale, { en: 'Play', vi: 'Phát thử' }))}
         </button>
         <span className="font-mono text-[#94A3B8]">
-          {en ? 'Frame' : 'Khung'} {activeIndex + 1}/{doc.frames.length} · {(totalMs / 1000).toFixed(2)}s
+          {pick(locale, { en: 'Frame', vi: 'Khung' })} {activeIndex + 1}/{doc.frames.length} · {(totalMs / 1000).toFixed(2)}s
         </span>
         <div className="ml-auto flex items-center gap-1.5">
           <label className="flex items-center gap-1.5 text-[#94A3B8]">
-            {en ? 'Duration' : 'Thời lượng'}
+            {pick(locale, { en: 'Duration', vi: 'Thời lượng' })}
             <input
               type="number"
               min={PIXEL_MIN_DURATION_MS}
@@ -60,19 +62,19 @@ export default function FrameTimeline(props: FrameTimelineProps) {
             />
             <span>ms</span>
           </label>
-          <IconBtn label={en ? 'Move frame left' : 'Chuyển khung sang trái'} onClick={() => onMove(-1)} disabled={activeIndex <= 0}>
+          <IconBtn label={pick(locale, { en: 'Move frame left', vi: 'Chuyển khung sang trái' })} onClick={() => onMove(-1)} disabled={activeIndex <= 0}>
             <ChevronLeft className="h-4 w-4" />
           </IconBtn>
-          <IconBtn label={en ? 'Move frame right' : 'Chuyển khung sang phải'} onClick={() => onMove(1)} disabled={activeIndex < 0 || activeIndex >= doc.frames.length - 1}>
+          <IconBtn label={pick(locale, { en: 'Move frame right', vi: 'Chuyển khung sang phải' })} onClick={() => onMove(1)} disabled={activeIndex < 0 || activeIndex >= doc.frames.length - 1}>
             <ChevronRight className="h-4 w-4" />
           </IconBtn>
-          <IconBtn label={en ? 'Duplicate frame' : 'Nhân bản khung'} onClick={onDuplicate} disabled={!canAdd}>
+          <IconBtn label={pick(locale, { en: 'Duplicate frame', vi: 'Nhân bản khung' })} onClick={onDuplicate} disabled={!canAdd}>
             <Copy className="h-4 w-4" />
           </IconBtn>
-          <IconBtn label={en ? 'Add frame' : 'Thêm khung'} onClick={onAdd} disabled={!canAdd}>
+          <IconBtn label={pick(locale, { en: 'Add frame', vi: 'Thêm khung' })} onClick={onAdd} disabled={!canAdd}>
             <Plus className="h-4 w-4" />
           </IconBtn>
-          <IconBtn label={en ? 'Delete frame' : 'Xóa khung'} onClick={onRemove} disabled={doc.frames.length <= 1}>
+          <IconBtn label={pick(locale, { en: 'Delete frame', vi: 'Xóa khung' })} onClick={onRemove} disabled={doc.frames.length <= 1}>
             <Trash2 className="h-4 w-4" />
           </IconBtn>
         </div>

@@ -7,9 +7,11 @@ import { flattenOverChecker } from '@/lib/pixel/raster';
 import { IMPORT_ACCEPT, IMPORT_MAX_SIDE } from '@/lib/pixel/import';
 import PixelPreview from './PixelPreview';
 import type { AssetPlaceMode } from './AssetPanel';
+import type { Locale } from '@/lib/i18n/config';
+import { pick } from '@/lib/i18n/pick';
 
 export interface AssetHelperProps {
-  en: boolean;
+  locale: Locale;
   disabled: boolean;
   imported: PixelAsset[];
   onPlace: (asset: PixelAsset, mode: AssetPlaceMode) => void;
@@ -20,7 +22,7 @@ export interface AssetHelperProps {
  * Assets Helper: thư viện asset lớn dạng tab. Tìm theo tên, lọc theo nhóm, chọn một asset để dán
  * vào lớp đang chọn hoặc tạo lớp mới. Sau khi chọn, trình vẽ được mở để xem kết quả.
  */
-export default function AssetHelper({ en, disabled, imported, onPlace, onImport }: AssetHelperProps) {
+export default function AssetHelper({ locale, disabled, imported, onPlace, onImport }: AssetHelperProps) {
   const [mode, setMode] = useState<AssetPlaceMode>('stamp');
   const [category, setCategory] = useState<AssetCategory | 'all'>('all');
   const [query, setQuery] = useState('');
@@ -42,7 +44,7 @@ export default function AssetHelper({ en, disabled, imported, onPlace, onImport 
   }, [all]);
 
   const categories = (Object.keys(ASSET_CATEGORIES) as AssetCategory[]).filter((c) => c !== 'imported' || imported.length > 0);
-  const t = (vi: string, e: string) => (en ? e : vi);
+  const t = (vi: string, e: string) => (pick(locale, { en: e, vi: vi }));
 
   return (
     <section className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto bg-[#0B1220] p-4 md:p-6">
@@ -91,7 +93,7 @@ export default function AssetHelper({ en, disabled, imported, onPlace, onImport 
         <div className="flex flex-wrap gap-1.5">
           <Chip active={category === 'all'} onClick={() => setCategory('all')} label={`${t('Tất cả', 'All')} · ${counts.all}`} />
           {categories.map((c) => (
-            <Chip key={c} active={category === c} onClick={() => setCategory(c)} label={`${en ? ASSET_CATEGORIES[c].en : ASSET_CATEGORIES[c].vi} · ${counts[c] ?? 0}`} />
+            <Chip key={c} active={category === c} onClick={() => setCategory(c)} label={`${pick(locale, { en: ASSET_CATEGORIES[c].en, vi: ASSET_CATEGORIES[c].vi })} · ${counts[c] ?? 0}`} />
           ))}
         </div>
       </div>
@@ -104,7 +106,7 @@ export default function AssetHelper({ en, disabled, imported, onPlace, onImport 
             const { buf: raw, width, height } = assetToBuffer(asset);
             const buf = flattenOverChecker(raw, width, height);
             const size = assetSize(asset);
-            const label = en ? asset.name.en : asset.name.vi;
+            const label = pick(locale, { en: asset.name.en, vi: asset.name.vi });
             return (
               <button
                 key={asset.id}
@@ -123,7 +125,7 @@ export default function AssetHelper({ en, disabled, imported, onPlace, onImport 
                   <span className="shrink-0 font-mono text-[10px] text-[#64748B]">{size.width}×{size.height}</span>
                 </span>
                 <span className="truncate text-[10px] uppercase tracking-wide text-[#64748B]">
-                  {en ? ASSET_CATEGORIES[asset.category].en : ASSET_CATEGORIES[asset.category].vi}
+                  {pick(locale, { en: ASSET_CATEGORIES[asset.category].en, vi: ASSET_CATEGORIES[asset.category].vi })}
                 </span>
               </button>
             );

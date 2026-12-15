@@ -5,6 +5,7 @@ import { useLocale } from '@/components/i18n/LocaleProvider';
 import { Upload } from 'lucide-react';
 import { sha256OfBlob } from '@/lib/sha256-stream';
 import { capturePoster, uploadPoster, PosterCorsError, type PosterResult } from '@/lib/public-videos/poster';
+import { pick } from '@/lib/i18n/pick';
 
 type Feedback = { type: 'success' | 'error'; text: string };
 
@@ -40,8 +41,8 @@ function uploadToVps(
 
 /** Đăng video công khai (tab /videos). Không gắn với job nào. */
 export default function PublicVideoUploadPanel() {
-  const en = useLocale() !== 'vi';
-  const v = (vi: string, e: string) => (en ? e : vi);
+  const locale = useLocale();
+  const v = (vi: string, e: string) => (pick(locale, { en: e, vi: vi }));
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -252,8 +253,8 @@ interface MissingThumb {
  * nên nginx phải trả Access-Control-Allow-Origin cho /public/ (xem CHANGELOG-video-seo.md).
  */
 function ThumbnailBackfill({ refreshKey }: { refreshKey: number }) {
-  const en = useLocale() !== 'vi';
-  const v = (vi: string, e: string) => (en ? e : vi);
+  const locale = useLocale();
+  const v = (vi: string, e: string) => (pick(locale, { en: e, vi: vi }));
   const [items, setItems] = useState<MissingThumb[] | null>(null);
   const [running, setRunning] = useState(false);
   const [log, setLog] = useState<string[]>([]);

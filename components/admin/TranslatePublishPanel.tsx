@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { useLocale } from '@/components/i18n/LocaleProvider';
 import { sha256OfBlob } from '@/lib/sha256-stream';
 import type { TranslateJobView, TranslateSummary } from '@/lib/admin/translate-queue';
+import { pick } from '@/lib/i18n/pick';
 
 type Feedback = { type: 'success' | 'error'; text: string };
 
@@ -64,9 +65,9 @@ export default function TranslatePublishPanel({
   summary: TranslateSummary | null;
   onRefresh: () => void | Promise<void>;
 }) {
-  const en = useLocale() !== 'vi';
-  const v = (vi: string, e: string) => (en ? e : vi);
-  const loc = en ? 'en-US' : 'vi-VN';
+  const locale = useLocale();
+  const v = (vi: string, e: string) => (pick(locale, { en: e, vi: vi }));
+  const loc = pick(locale, { en: 'en-US', vi: 'vi-VN' });
 
   const [file, setFile] = useState<File | null>(null);
   const [fileInputKey, setFileInputKey] = useState(0);
@@ -202,7 +203,7 @@ export default function TranslatePublishPanel({
             className="block w-full max-w-md rounded-xl bg-[#0B1220] border border-[#1E293B] px-3 py-2 text-xs text-[#F8FAFC]"
           >
             {MODEL_OPTIONS.map((m) => (
-              <option key={m.key} value={m.key}>{en ? m.en : m.vi}</option>
+              <option key={m.key} value={m.key}>{pick(locale, { en: m.en, vi: m.vi })}</option>
             ))}
           </select>
         </div>
@@ -280,7 +281,7 @@ export default function TranslatePublishPanel({
                   <td className="px-3 py-2 break-all">{j.originalName ?? '—'}</td>
                   <td className="px-3 py-2">
                     <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap ${TONE_CLASS[j.tone]}`}>
-                      {en ? j.statusLabel.en : j.statusLabel.vi}
+                      {pick(locale, { en: j.statusLabel.en, vi: j.statusLabel.vi })}
                     </span>
                     {j.finishedAt && <div className="text-[10px] text-[#94A3B8] mt-1">{fmt(j.finishedAt)}</div>}
                   </td>

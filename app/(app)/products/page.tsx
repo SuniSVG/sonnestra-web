@@ -33,6 +33,7 @@ import {
   KeyRound,
   ShieldCheck,
 } from 'lucide-react';
+import { pick } from '@/lib/i18n/pick';
 
 type Duration = VideoDuration;
 const DURATIONS: Duration[] = [...VIDEO_DURATIONS];
@@ -123,12 +124,10 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function ProductsPage() {
   const locale = await getLocale();
-  const en = locale !== 'vi';
-  const v = (vi: string, e: string) => (en ? e : vi);
-  const engines = en
-    ? VIDEO_ENGINES.map((e) => ({ ...e, ...ENGINE_EN[e.service] }))
-    : VIDEO_ENGINES;
-  const imageModels = en ? IMAGE_MODELS.map((m, i) => ({ ...m, ...IMAGE_MODELS_EN[i] })) : IMAGE_MODELS;
+  
+  const v = (vi: string, e: string) => (pick(locale, { en: e, vi: vi }));
+  const engines = pick(locale, { en: VIDEO_ENGINES.map((e) => ({ ...e, ...ENGINE_EN[e.service] })), vi: VIDEO_ENGINES });
+  const imageModels = pick(locale, { en: IMAGE_MODELS.map((m, i) => ({ ...m, ...IMAGE_MODELS_EN[i] })), vi: IMAGE_MODELS });
   const t = (key: MessageKey) => translate(locale, key);
   const videoPrice = (service: VideoService, d: Duration) => videoCreditCost(service, d, '720p');
   const imageCost = imageCreditCost();
@@ -137,7 +136,7 @@ export default async function ProductsPage() {
   return (
     <div className="min-h-screen bg-[#0B1220] text-[#F8FAFC] flex flex-col">
       <Navbar />
-      <Breadcrumbs items={[{ label: en ? 'Products' : 'Sản phẩm', path: '/products' }]} origin={siteOrigin()} />
+      <Breadcrumbs items={[{ label: pick(locale, { en: 'Products', vi: 'Sản phẩm' }), path: '/products' }]} origin={siteOrigin()} />
 
       <main className="flex-1 relative overflow-hidden">
         {/* Nền aurora + dải phim trang trí */}
@@ -198,11 +197,11 @@ export default async function ProductsPage() {
             {v('Đa dạng công cụ AI mạnh mẽ', 'A wide range of powerful AI tools')}
           </span>
           <h1 className="mt-6 text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-tight">
-            {en ? (
+            {pick(locale, { en: (
               <>Choose the right <span className="gradient-text-hero">engine</span> for each idea</>
-            ) : (
+            ), vi: (
               <>Chọn đúng <span className="gradient-text-hero">động cơ</span> cho từng ý tưởng</>
-            )}
+            ) })}
           </h1>
           <p className="mt-5 max-w-2xl mx-auto text-[#94A3B8] text-base sm:text-lg leading-relaxed">
             {v(
@@ -369,8 +368,8 @@ export default async function ProductsPage() {
                   </span>
                   <ArrowRight className="w-4 h-4 text-[#64748B] group-hover:text-[#FF9F1C] group-hover:translate-x-1 transition-all" />
                 </div>
-                <div className="font-bold text-[#F8FAFC] mt-4">{en ? preset.labelEn : preset.label}</div>
-                <p className="text-sm text-[#94A3B8] mt-2 leading-relaxed flex-1">{en ? preset.descriptionEn : preset.description}</p>
+                <div className="font-bold text-[#F8FAFC] mt-4">{pick(locale, { en: preset.labelEn, vi: preset.label })}</div>
+                <p className="text-sm text-[#94A3B8] mt-2 leading-relaxed flex-1">{pick(locale, { en: preset.descriptionEn, vi: preset.description })}</p>
               </Link>
             ))}
           </div>

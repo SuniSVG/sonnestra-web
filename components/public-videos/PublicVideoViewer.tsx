@@ -20,6 +20,7 @@ import {
   type PublicVideoComment,
   type SortKey,
 } from '@/lib/public-videos/contract';
+import { pick } from '@/lib/i18n/pick';
 
 /**
  * Trình xem video kiểu TikTok, vuốt ngang:
@@ -62,8 +63,9 @@ async function fetchJson<T>(url: string, signal: AbortSignal | undefined, fallba
  * và mô tả ngay trong HTML đầu tiên, để Google đọc được nội dung mà không phải chờ JavaScript.
  */
 export default function PublicVideoViewer({ initial }: { initial?: PublicVideo | null }) {
-  const en = useLocale() !== 'vi';
-  const v = (vi: string, e: string) => (en ? e : vi);
+  const locale = useLocale();
+  const en = locale !== 'vi';
+  const v = (vi: string, e: string) => (pick(locale, { en: e, vi: vi }));
   const { id: routeSegment } = useParams<{ id: string }>();
   // Đường dẫn có dạng "<slug>-<uuid>" (hoặc "<uuid>" với link cũ): API chỉ nhận UUID
   const routeId = parseVideoSegment(routeSegment ?? '') ?? routeSegment;
@@ -356,7 +358,7 @@ export default function PublicVideoViewer({ initial }: { initial?: PublicVideo |
     }
   }
 
-  const dateFmt = new Intl.DateTimeFormat(en ? 'en-US' : 'vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' });
+  const dateFmt = new Intl.DateTimeFormat(pick(locale, { en: 'en-US', vi: 'vi-VN' }), { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' });
   const loginHref = `/auth/login?next=${encodeURIComponent(`/videos/${active ? videoSegment(active) : routeSegment}`)}`;
 
   if (loadError) {
@@ -544,12 +546,12 @@ export default function PublicVideoViewer({ initial }: { initial?: PublicVideo |
               }`}
             >
               <Heart className={`w-4 h-4 ${active.liked ? 'fill-[#F43F5E] text-[#F43F5E]' : ''}`} />
-              {active.liked ? v('Đã thích', 'Liked') : v('Thích', 'Like')} · {formatCount(active.likeCount, en)}
+              {active.liked ? v('Đã thích', 'Liked') : v('Thích', 'Like')} · {formatCount(active.likeCount, locale)}
             </button>
           ) : (
             <Link href={loginHref} className="inline-flex items-center gap-2 rounded-full border border-[#26324D] px-4 py-2 text-sm font-medium text-[#CBD5E1] hover:bg-white/[0.05]">
               <Heart className="w-4 h-4" />
-              {v('Đăng nhập để thích', 'Sign in to like')} · {formatCount(active.likeCount, en)}
+              {v('Đăng nhập để thích', 'Sign in to like')} · {formatCount(active.likeCount, locale)}
             </Link>
           )}
           <button
@@ -583,7 +585,7 @@ export default function PublicVideoViewer({ initial }: { initial?: PublicVideo |
 
         <section className="mt-10" aria-labelledby="comments-heading">
           <h2 id="comments-heading" className="text-lg font-semibold">
-            {v('Bình luận', 'Comments')} <span className="text-[#94A3B8] font-normal">({formatCount(active.commentCount, en)})</span>
+            {v('Bình luận', 'Comments')} <span className="text-[#94A3B8] font-normal">({formatCount(active.commentCount, locale)})</span>
           </h2>
 
           {signedIn ? (

@@ -2,12 +2,13 @@ import React from 'react';
 import { ArrowDownRight, ArrowUpRight, Receipt } from 'lucide-react';
 import { ledgerLabel, type TokenLedgerEntry } from '@/lib/tokens/types';
 import { useLocale } from '@/components/i18n/LocaleProvider';
+import { pick } from '@/lib/i18n/pick';
 
 /** Lịch sử biến động token gần đây (sổ cái). */
 export default function TokenLedger({ entries }: { entries: TokenLedgerEntry[] | null }) {
-  const en = useLocale() !== 'vi';
-  const v = (vi: string, e: string) => (en ? e : vi);
-  const loc = en ? 'en-US' : 'vi-VN';
+  const locale = useLocale();
+  const v = (vi: string, e: string) => (pick(locale, { en: e, vi: vi }));
+  const loc = pick(locale, { en: 'en-US', vi: 'vi-VN' });
   return (
     <section className="glass rounded-3xl p-6 sm:p-8 space-y-5">
       <div className="flex items-center gap-3">
@@ -42,7 +43,7 @@ export default function TokenLedger({ entries }: { entries: TokenLedgerEntry[] |
                   {up ? <ArrowUpRight className="w-4 h-4" /> : <ArrowDownRight className="w-4 h-4" />}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm truncate">{ledgerLabel(e.reason, en)}</p>
+                  <p className="text-sm truncate">{ledgerLabel(e.reason, locale)}</p>
                   <p className="text-[11px] text-[#64748B]">
                     {new Date(e.created_at).toLocaleString(loc, {
                       day: '2-digit',

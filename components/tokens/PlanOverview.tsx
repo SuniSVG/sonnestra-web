@@ -4,6 +4,8 @@ import { ArrowRight, CalendarClock, Clock3, Infinity as InfinityIcon, Layers, Re
 import { ProgressBar } from '@/components/tokens/ProgressBar';
 import type { TokenBreakdown } from '@/lib/tokens/types';
 import { useLocale } from '@/components/i18n/LocaleProvider';
+import { pick } from '@/lib/i18n/pick';
+import type { Locale } from '@/lib/i18n/config';
 
 function Tile({
   icon: Icon,
@@ -32,10 +34,10 @@ function Tile({
 
 /** Tổng quan gói và token trên trang hồ sơ. */
 export default function PlanOverview({ breakdown }: { breakdown: TokenBreakdown | null }) {
-  const en = useLocale() !== 'vi';
-  const v = (vi: string, e: string) => (en ? e : vi);
-  const nf = (n: number) => n.toLocaleString(en ? 'en-US' : 'vi-VN');
-  const loc = en ? 'en-US' : 'vi-VN';
+  const locale = useLocale();
+  const v = (vi: string, e: string) => (pick(locale, { en: e, vi: vi }));
+  const nf = (n: number) => n.toLocaleString(pick(locale, { en: 'en-US', vi: 'vi-VN' }));
+  const loc = pick(locale, { en: 'en-US', vi: 'vi-VN' });
   if (!breakdown) {
     return <div className="glass rounded-3xl h-64 animate-pulse" aria-hidden="true" />;
   }
@@ -45,7 +47,7 @@ export default function PlanOverview({ breakdown }: { breakdown: TokenBreakdown 
   if (!plan) {
     return (
       <section id="goi-token" className="glass rounded-3xl p-6 sm:p-8 scroll-mt-24">
-        <Header active={false} en={en} />
+        <Header active={false} locale={locale} />
         <div className="mt-6 grid gap-4 md:grid-cols-[1fr_auto] md:items-center">
           <div className="space-y-2">
             <p className="text-sm text-[#CBD5E1]">
@@ -77,7 +79,7 @@ export default function PlanOverview({ breakdown }: { breakdown: TokenBreakdown 
 
   return (
     <section id="goi-token" className="glass rounded-3xl p-6 sm:p-8 scroll-mt-24 space-y-6">
-      <Header active en={en} />
+      <Header active locale={locale} />
 
       <div className="grid gap-6 lg:grid-cols-[1.1fr_1fr]">
         <div className="rounded-2xl border border-[#34D399]/30 bg-[#0B1220]/50 p-5 space-y-5">
@@ -96,9 +98,7 @@ export default function PlanOverview({ breakdown }: { breakdown: TokenBreakdown 
             max={plan.period_days}
             tone="emerald"
             label={
-              en
-                ? `${plan.days_left} / ${plan.period_days} days left · expires ${expires}`
-                : `Còn ${plan.days_left} / ${plan.period_days} ngày · hết hạn ${expires}`
+              pick(locale, { en: `${plan.days_left} / ${plan.period_days} days left · expires ${expires}`, vi: `Còn ${plan.days_left} / ${plan.period_days} ngày · hết hạn ${expires}` })
             }
           />
 
@@ -107,9 +107,7 @@ export default function PlanOverview({ breakdown }: { breakdown: TokenBreakdown 
             max={plan.planned_total}
             tone="amber"
             label={
-              en
-                ? `Plan tokens left ${nf(plan.period_remaining)} / ${nf(plan.planned_total)}`
-                : `Token gói còn ${nf(plan.period_remaining)} / ${nf(plan.planned_total)}`
+              pick(locale, { en: `Plan tokens left ${nf(plan.period_remaining)} / ${nf(plan.planned_total)}`, vi: `Token gói còn ${nf(plan.period_remaining)} / ${nf(plan.planned_total)}` })
             }
           />
 
@@ -145,14 +143,14 @@ export default function PlanOverview({ breakdown }: { breakdown: TokenBreakdown 
             icon={RefreshCw}
             label={v('Hồi hôm nay', 'Regenerated today')}
             value={`+${nf(plan.regen_today)}`}
-            hint={en ? `+${nf(plan.daily)} tokens per day` : `Mỗi ngày +${nf(plan.daily)} token`}
+            hint={pick(locale, { en: `+${nf(plan.daily)} tokens per day`, vi: `Mỗi ngày +${nf(plan.daily)} token` })}
             tone="text-[#34D399]"
           />
           <Tile
             icon={Layers}
             label={v('Hồi trong kỳ', 'Regenerated this period')}
             value={nf(plan.regen_period_total)}
-            hint={en ? `Up to ${nf(plan.daily * plan.period_days)} tokens` : `Tối đa ${nf(plan.daily * plan.period_days)} token`}
+            hint={pick(locale, { en: `Up to ${nf(plan.daily * plan.period_days)} tokens`, vi: `Tối đa ${nf(plan.daily * plan.period_days)} token` })}
             tone="text-[#FF9F1C]"
           />
           <Tile
@@ -168,8 +166,8 @@ export default function PlanOverview({ breakdown }: { breakdown: TokenBreakdown 
   );
 }
 
-function Header({ active, en }: { active: boolean; en: boolean }) {
-  const v = (vi: string, e: string) => (en ? e : vi);
+function Header({ active, locale }: { active: boolean; locale: Locale }) {
+  const v = (vi: string, e: string) => (pick(locale, { en: e, vi: vi }));
   return (
     <div className="flex items-start gap-3">
       <div className="w-10 h-10 rounded-xl bg-[#34D399]/10 text-[#34D399] flex items-center justify-center shrink-0">

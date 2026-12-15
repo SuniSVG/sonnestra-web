@@ -2,6 +2,8 @@
 
 import { FREE_IMAGE } from '@/config/free-image';
 import { buildImagePayload, extractImageUrl, newSessionHash } from './payload';
+import type { Locale } from '@/lib/i18n/config';
+import { pick } from '@/lib/i18n/pick';
 
 interface GradioMessage {
   msg?: string;
@@ -21,9 +23,9 @@ const TIMEOUT_MS = 180_000;
 export async function generateFreeImage(
   prompt: string,
   onStatus: (message: string) => void,
-  en = false
+  locale: Locale = 'vi'
 ): Promise<string> {
-  const t = (vi: string, e: string) => (en ? e : vi);
+  const t = (vi: string, e: string) => pick(locale, { vi, en: e });
   const base = FREE_IMAGE.spaceUrl;
   const sessionHash = newSessionHash();
   const controller = new AbortController();
@@ -43,7 +45,7 @@ export async function generateFreeImage(
       signal: controller.signal,
     });
     if (!join.ok) {
-      throw new Error(en ? `The image server returned error ${join.status}. Please try again later.` : `Máy chủ tạo ảnh trả lỗi ${join.status}. Vui lòng thử lại sau.`);
+      throw new Error(locale !== 'vi' ? `The image server returned error ${join.status}. Please try again later.` : `Máy chủ tạo ảnh trả lỗi ${join.status}. Vui lòng thử lại sau.`);
     }
 
     const stream = await fetch(`${base}/gradio_api/queue/data?session_hash=${sessionHash}`, {
@@ -80,7 +82,7 @@ export async function generateFreeImage(
         }
         console.info('[free-image] message:', msg);
 
-        const url = handleMessage(msg, base, onStatus, en);
+        const url = handleMessage(msg, base, onStatus, locale);
         if (url) {
           await reader.cancel();
           return url;
@@ -98,8 +100,8 @@ export async function generateFreeImage(
 }
 
 /** Trả về URL ảnh khi đã hoàn tất, null nếu cần đợi thêm, hoặc ném lỗi. */
-function handleMessage(msg: GradioMessage, spaceUrl: string, onStatus: (m: string) => void, en = false): string | null {
-  const t = (vi: string, e: string) => (en ? e : vi);
+function handleMessage(msg: GradioMessage, spaceUrl: string, onStatus: (m: string) => void, locale: Locale = 'vi'): string | null {
+  const t = (vi: string, e: string) => pick(locale, { vi, en: e });
   switch (msg.msg) {
     case 'estimation':
     case 'process_starts':

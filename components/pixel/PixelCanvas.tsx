@@ -1,12 +1,15 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 import { compositeFrame, getCel } from '@/lib/pixel/document';
 import {
   bufferChanged, compositeLayers, createBuffer, drawLine, drawRect, floodFill, flattenOverChecker, getPixel,
   hexToRgba, putPixel, rgbaToHex, TRANSPARENT,
 } from '@/lib/pixel/raster';
 import type { PixelBuffer, PixelDocument, PixelTool, Rgba } from '@/lib/pixel/types';
+import type { Locale } from '@/lib/i18n/config';
+import { pick } from '@/lib/i18n/pick';
 
 export interface PixelCanvasProps {
   doc: PixelDocument;
@@ -22,7 +25,7 @@ export interface PixelCanvasProps {
   onCommit: (frameId: string, layerId: string, buf: PixelBuffer) => void;
   onPickColor: (hex: string) => void;
   onNotice: (message: string) => void;
-  en: boolean;
+  locale: Locale;
 }
 
 interface Stroke {
@@ -46,7 +49,8 @@ const ONION_OPACITY = 0.3;
  * được làm bằng CSS với image-rendering: pixelated, nên không mất pixel khi zoom.
  */
 export default function PixelCanvas(props: PixelCanvasProps) {
-  const { doc, frameId, layerId, tool, color, zoom, showGrid, onionFrameId, readOnly, onCommit, onPickColor, onNotice, en } = props;
+  const locale = useLocale();
+  const { doc, frameId, layerId, tool, color, zoom, showGrid, onionFrameId, readOnly, onCommit, onPickColor, onNotice } = props;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const strokeRef = useRef<Stroke | null>(null);
   const [preview, setPreview] = useState<{ layerId: string; buf: PixelBuffer } | null>(null);
@@ -86,7 +90,7 @@ export default function PixelCanvas(props: PixelCanvasProps) {
     if (tool === 'picker') {
       const c = getPixel(compositeFrame(doc, frameId), doc.width, x, y);
       if (c[3] === 0) {
-        onNotice(en ? 'This pixel is transparent, no colour to pick' : 'Pixel này trong suốt, không lấy được màu');
+        onNotice(pick(locale, { en: 'This pixel is transparent, no colour to pick', vi: 'Pixel này trong suốt, không lấy được màu' }));
         return;
       }
       onPickColor(rgbaToHex(c));
@@ -96,7 +100,7 @@ export default function PixelCanvas(props: PixelCanvasProps) {
     const layer = doc.layers.find((l) => l.id === layerId);
     if (!layer) return;
     if (!layer.visible || layer.locked) {
-      onNotice(en ? 'This layer is hidden or locked. Unhide or unlock it to draw.' : 'Lớp đang ẩn hoặc khóa. Mở lại lớp để vẽ.');
+      onNotice(pick(locale, { en: 'This layer is hidden or locked. Unhide or unlock it to draw.', vi: 'Lớp đang ẩn hoặc khóa. Mở lại lớp để vẽ.' }));
       return;
     }
 

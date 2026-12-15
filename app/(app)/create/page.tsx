@@ -32,13 +32,15 @@ import {
   Image as ImageIcon,
   Cpu,
 } from 'lucide-react';
+import { pick } from '@/lib/i18n/pick';
 
 function CreateVideoContent() {
   const searchParams = useSearchParams();
-  const en = useLocale() !== 'vi';
-  const v = (vi: string, e: string) => (en ? e : vi);
-  const nf = (n: number) => n.toLocaleString(en ? 'en-US' : 'vi-VN');
-  const loc = en ? 'en-US' : 'vi-VN';
+  const locale = useLocale();
+  const en = locale !== 'vi';
+  const v = (vi: string, e: string) => (pick(locale, { en: e, vi: vi }));
+  const nf = (n: number) => n.toLocaleString(pick(locale, { en: 'en-US', vi: 'vi-VN' }));
+  const loc = pick(locale, { en: 'en-US', vi: 'vi-VN' });
 
   // Pipeline Mode
   const [pipeline, setPipeline] = useState<PipelineMode>('text_to_video');
@@ -194,7 +196,7 @@ function CreateVideoContent() {
     setDuration(preset.defaultDuration);
     setAspectRatio(preset.defaultRatio);
     if (!prompt.trim()) {
-      setPrompt(en ? preset.promptHelperEn : preset.promptHelper);
+      setPrompt(pick(locale, { en: preset.promptHelperEn, vi: preset.promptHelper }));
     }
   };
 
@@ -473,10 +475,10 @@ function CreateVideoContent() {
                     }`}
                   >
                     <div className="text-xs font-bold text-[#F8FAFC] flex items-center justify-between">
-                      <span>{(en ? p.labelEn : p.label).split(/[(（]/)[0].trim()}</span>
+                      <span>{(pick(locale, { en: p.labelEn, vi: p.label })).split(/[(（]/)[0].trim()}</span>
                     </div>
                     <p className="text-[10px] text-[#94A3B8] mt-1 line-clamp-2 leading-relaxed">
-                      {en ? p.descriptionEn : p.description}
+                      {pick(locale, { en: p.descriptionEn, vi: p.description })}
                     </p>
                   </button>
                 );
@@ -598,7 +600,7 @@ function CreateVideoContent() {
 
             {/* Prompt: Pika dùng trình soạn Builder/Write; các dịch vụ khác dùng ô văn bản */}
             {!isImage && service === 'pika' ? (
-              <PikaPromptBuilder value={prompt} onChange={setPrompt} en={en} />
+              <PikaPromptBuilder value={prompt} onChange={setPrompt} locale={locale} />
             ) : (
             <div className="space-y-2">
               <div className="flex items-center justify-between">
@@ -1023,19 +1025,18 @@ function CreateVideoContent() {
 }
 
 export default function CreateVideoPage() {
-  const en = useLocale() !== 'vi';
+  const locale = useLocale();
+  const en = locale !== 'vi';
   return (
     <div className="min-h-screen bg-[#0B1220] text-[#F8FAFC] flex flex-col">
       <Navbar />
       <main className="flex-1">
-        <Suspense fallback={<div className="p-12 text-center text-[#94A3B8]">{en ? 'Preparing the video creator...' : 'Đang chuẩn bị trình tạo video...'}</div>}>
+        <Suspense fallback={<div className="p-12 text-center text-[#94A3B8]">{pick(locale, { en: 'Preparing the video creator...', vi: 'Đang chuẩn bị trình tạo video...' })}</div>}>
           <AuthGate
             next="/create"
-            title={en ? 'Sign in to create videos' : 'Đăng nhập để tạo video'}
+            title={pick(locale, { en: 'Sign in to create videos', vi: 'Đăng nhập để tạo video' })}
             description={
-              en
-                ? 'Videos are created and credits are deducted from your account. Sign in or create an account to start.'
-                : 'Video được tạo và trừ credit trên tài khoản của bạn. Đăng nhập hoặc tạo tài khoản để bắt đầu.'
+              pick(locale, { en: 'Videos are created and credits are deducted from your account. Sign in or create an account to start.', vi: 'Video được tạo và trừ credit trên tài khoản của bạn. Đăng nhập hoặc tạo tài khoản để bắt đầu.' })
             }
           >
             <CreateVideoContent />

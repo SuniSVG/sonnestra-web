@@ -9,6 +9,7 @@ import { useLocale } from '@/components/i18n/LocaleProvider';
 import { FREE_VIDEO } from '@/config/free-video';
 import { generateFreeVideo } from '@/lib/free-video/generate';
 import { AlertCircle, ArrowLeft, Download, Film, Sparkles, Upload, X } from 'lucide-react';
+import { pick } from '@/lib/i18n/pick';
 
 interface Quota {
   used: number;
@@ -19,9 +20,10 @@ interface Quota {
 const PROMPT_MAX = 500;
 
 function FreeVideoContent() {
-  const en = useLocale() !== 'vi';
-  const v = (vi: string, e: string) => (en ? e : vi);
-  const notes = en ? FREE_VIDEO.notesEn : FREE_VIDEO.notes;
+  const locale = useLocale();
+  const en = locale !== 'vi';
+  const v = (vi: string, e: string) => (pick(locale, { en: e, vi: vi }));
+  const notes = pick<string[]>(locale, { en: [...FREE_VIDEO.notesEn], vi: [...FREE_VIDEO.notes] });
   const [quota, setQuota] = useState<Quota | null>(null);
   const [prompt, setPrompt] = useState('');
   const [image, setImage] = useState<File | null>(null);
@@ -84,7 +86,7 @@ function FreeVideoContent() {
       }
       setQuota(body.quota);
 
-      const url = await generateFreeVideo(text, image, setStatus, en);
+      const url = await generateFreeVideo(text, image, setStatus, locale);
       setVideoUrl(url);
     } catch (err) {
       setError(err instanceof Error ? err.message : v('Đã có lỗi xảy ra. Vui lòng thử lại.', 'Something went wrong. Please try again.'));
@@ -209,7 +211,8 @@ function FreeVideoContent() {
 }
 
 export default function FreeVideoPage() {
-  const en = useLocale() !== 'vi';
+  const locale = useLocale();
+  const en = locale !== 'vi';
   return (
     <div className="min-h-screen bg-[#0B1220] text-[#F8FAFC] flex flex-col">
       <Navbar />

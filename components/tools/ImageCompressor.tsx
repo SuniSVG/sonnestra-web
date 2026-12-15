@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale } from '@/components/i18n/LocaleProvider';
 import { Download, ImageDown, Lock, Trash2, Upload } from 'lucide-react';
+import { pick } from '@/lib/i18n/pick';
 
 type OutFormat = 'webp' | 'jpeg' | 'png';
 const FORMAT_MIME: Record<OutFormat, string> = { webp: 'image/webp', jpeg: 'image/jpeg', png: 'image/png' };
@@ -85,8 +86,8 @@ function formatBytes(n: number): string {
 }
 
 export default function ImageCompressor() {
-  const en = useLocale() !== 'vi';
-  const v = (vi: string, e: string) => (en ? e : vi);
+  const locale = useLocale();
+  const v = (vi: string, e: string) => (pick(locale, { en: e, vi: vi }));
 
   const [items, setItems] = useState<Item[]>([]);
   const [format, setFormat] = useState<OutFormat>('webp');

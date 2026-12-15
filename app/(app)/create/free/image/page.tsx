@@ -9,6 +9,7 @@ import CreateModeSwitch from '@/components/CreateModeSwitch';
 import { FREE_IMAGE } from '@/config/free-image';
 import { generateFreeImage } from '@/lib/free-image/generate';
 import { AlertCircle, ArrowLeft, Download, Image as ImageIcon, Sparkles } from 'lucide-react';
+import { pick } from '@/lib/i18n/pick';
 
 interface Quota {
   used: number;
@@ -17,9 +18,10 @@ interface Quota {
 }
 
 function FreeImageContent() {
-  const en = useLocale() !== 'vi';
-  const v = (vi: string, e: string) => (en ? e : vi);
-  const notes = en ? FREE_IMAGE.notesEn : FREE_IMAGE.notes;
+  const locale = useLocale();
+  const en = locale !== 'vi';
+  const v = (vi: string, e: string) => (pick(locale, { en: e, vi: vi }));
+  const notes = pick<string[]>(locale, { en: [...FREE_IMAGE.notesEn], vi: [...FREE_IMAGE.notes] });
   const [quota, setQuota] = useState<Quota | null>(null);
   const [prompt, setPrompt] = useState('');
   const [running, setRunning] = useState(false);
@@ -65,7 +67,7 @@ function FreeImageContent() {
       }
       setQuota(body.quota);
 
-      const url = await generateFreeImage(text, setStatus, en);
+      const url = await generateFreeImage(text, setStatus, locale);
       setImageUrl(url);
     } catch (err) {
       setError(err instanceof Error ? err.message : v('Đã có lỗi xảy ra. Vui lòng thử lại.', 'Something went wrong. Please try again.'));
@@ -167,7 +169,8 @@ function FreeImageContent() {
 }
 
 export default function FreeImagePage() {
-  const en = useLocale() !== 'vi';
+  const locale = useLocale();
+  const en = locale !== 'vi';
   return (
     <div className="min-h-screen bg-[#0B1220] text-[#F8FAFC] flex flex-col">
       <Navbar />

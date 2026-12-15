@@ -25,6 +25,7 @@ import {
   type FirstModelSplit,
   type FirstModelVoiceMode,
 } from '@/config/affiliate';
+import { pick } from '@/lib/i18n/pick';
 
 export type AdsKind = 'affiliate';
 
@@ -63,20 +64,19 @@ interface PreviewResult {
 }
 
 export default function AdsPage({ kind }: { kind: AdsKind }) {
-  const en = useLocale() !== 'vi';
-  const title = en ? TITLE[kind].en : TITLE[kind].vi;
+  const locale = useLocale();
+  const en = locale !== 'vi';
+  const title = pick(locale, { en: TITLE[kind].en, vi: TITLE[kind].vi });
   return (
     <div className="min-h-screen bg-[#0B1220] text-[#F8FAFC] flex flex-col">
       <Navbar />
       <main className="flex-1">
-        <Suspense fallback={<div className="p-12 text-center text-[#94A3B8]">{en ? 'Loading...' : 'Đang tải...'}</div>}>
+        <Suspense fallback={<div className="p-12 text-center text-[#94A3B8]">{pick(locale, { en: 'Loading...', vi: 'Đang tải...' })}</div>}>
           <AuthGate
             next={`/${kind}`}
-            title={en ? `Sign in to create ${title}` : `Đăng nhập để tạo ${title}`}
+            title={pick(locale, { en: `Sign in to create ${title}`, vi: `Đăng nhập để tạo ${title}` })}
             description={
-              en
-                ? 'Your photo is animated with Pika H3 Flex and tokens are deducted from your account. Sign in to start.'
-                : 'Ảnh của bạn được tạo chuyển động bằng Pika H3 Flex và trừ token trên tài khoản. Đăng nhập để bắt đầu.'
+              pick(locale, { en: 'Your photo is animated with Pika H3 Flex and tokens are deducted from your account. Sign in to start.', vi: 'Ảnh của bạn được tạo chuyển động bằng Pika H3 Flex và trừ token trên tài khoản. Đăng nhập để bắt đầu.' })
             }
           >
             <AdsContent title={title} />
@@ -114,8 +114,9 @@ const ASPECT_SHAPE: Record<FirstModelAspect, string> = {
 };
 
 function AdsContent({ title }: { title: string }) {
-  const en = useLocale() !== 'vi';
-  const v = (vi: string, e: string) => (en ? e : vi);
+  const locale = useLocale();
+  const en = locale !== 'vi';
+  const v = (vi: string, e: string) => (pick(locale, { en: e, vi: vi }));
   const searchParams = useSearchParams();
 
   const [mode, setMode] = useState<FirstModelVoiceMode>('vieneu');
@@ -329,8 +330,8 @@ function AdsContent({ title }: { title: string }) {
                     <Icon className="h-4 w-4" />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-bold text-[#F8FAFC]">{en ? m.en : m.vi}</span>
-                    <span className="mt-1 block text-xs leading-relaxed text-[#94A3B8]">{en ? m.descEn : m.descVi}</span>
+                    <span className="block text-sm font-bold text-[#F8FAFC]">{pick(locale, { en: m.en, vi: m.vi })}</span>
+                    <span className="mt-1 block text-xs leading-relaxed text-[#94A3B8]">{pick(locale, { en: m.descEn, vi: m.descVi })}</span>
                   </span>
                   <span className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors ${active ? 'border-[#FF9F1C] bg-[#FF9F1C] text-[#0B1220]' : 'border-[#475569]'}`}>
                     {active && <Check className="h-3 w-3" strokeWidth={3} />}
@@ -414,10 +415,10 @@ function AdsContent({ title }: { title: string }) {
             <button
               key={item.vi}
               type="button"
-              onClick={() => setScript(en ? item.en : item.vi)}
+              onClick={() => setScript(pick(locale, { en: item.en, vi: item.vi }))}
               className="cursor-pointer rounded-full border border-[#26324D] px-3 py-1.5 text-xs text-[#CBD5E1] transition-all duration-150 hover:-translate-y-px hover:border-[#FF9F1C] hover:text-[#F8FAFC] active:scale-[0.98]"
             >
-              {(en ? item.en : item.vi).slice(0, 48)}…
+              {(pick(locale, { en: item.en, vi: item.vi })).slice(0, 48)}…
             </button>
           ))}
         </div>
@@ -494,7 +495,7 @@ function AdsContent({ title }: { title: string }) {
                     onClick={() => setSplit(o.value)}
                     className={`cursor-pointer rounded-lg px-3 py-2 text-xs font-semibold transition-all duration-150 active:scale-[0.98] ${split === o.value ? 'bg-[#1A2540] text-[#F8FAFC] shadow-inner' : 'text-[#94A3B8] hover:text-[#F8FAFC]'}`}
                   >
-                    {en ? o.en : o.vi}
+                    {pick(locale, { en: o.en, vi: o.vi })}
                   </button>
                 ))}
               </div>

@@ -17,6 +17,7 @@ import {
   MAX_DESCRIPTION,
   type CharacterFraming,
 } from '@/lib/character/neutral-prompt';
+import { pick } from '@/lib/i18n/pick';
 
 const MAX_REFERENCES = 3;
 const MAX_REFERENCE_BYTES = 10 * 1024 * 1024;
@@ -49,8 +50,9 @@ const SUGGESTIONS: Array<{ vi: string; en: string }> = [
 ];
 
 export default function ImagePage() {
-  const en = useLocale() !== 'vi';
-  const v = (vi: string, e: string) => (en ? e : vi);
+  const locale = useLocale();
+  const en = locale !== 'vi';
+  const v = (vi: string, e: string) => (pick(locale, { en: e, vi: vi }));
   return (
     <>
       <Navbar />
@@ -66,8 +68,9 @@ export default function ImagePage() {
 }
 
 function ImageGenerator() {
-  const en = useLocale() !== 'vi';
-  const v = (vi: string, e: string) => (en ? e : vi);
+  const locale = useLocale();
+  const en = locale !== 'vi';
+  const v = (vi: string, e: string) => (pick(locale, { en: e, vi: vi }));
   const [prompt, setPrompt] = useState('');
   // Nhận prompt từ studio trang chủ (?prompt=...), chỉ đọc sau khi mount để tránh lệch hydrate
   useEffect(() => {

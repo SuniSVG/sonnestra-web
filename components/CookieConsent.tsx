@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from '@/components/i18n/LocalizedLink';
 import { useLocale } from '@/components/i18n/LocaleProvider';
+import { pick } from '@/lib/i18n/pick';
 
 export const CONSENT_KEY = 'sn_cookie_consent';
 type Choice = 'granted' | 'denied';
@@ -29,7 +30,7 @@ function readStoredChoice(): Choice | null {
 
 /** Banner đồng ý cookie. Chỉ hiện khi người dùng chưa chọn; lựa chọn được ghi nhớ trên trình duyệt. */
 export default function CookieConsent() {
-  const en = useLocale() !== 'vi';
+  const locale = useLocale();
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
@@ -57,23 +58,21 @@ export default function CookieConsent() {
   return (
     <div
       role="dialog"
-      aria-label={en ? 'Cookie notice' : 'Thông báo cookie'}
+      aria-label={pick(locale, { en: 'Cookie notice', vi: 'Thông báo cookie', zh: 'Cookie 通知' })}
       className="glass animate-fade-up fixed bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:max-w-md z-[60] rounded-2xl p-5"
     >
-      <p className="text-sm font-semibold">{en ? 'Cookies and analytics' : 'Cookie và phân tích'}</p>
+      <p className="text-sm font-semibold">{pick(locale, { en: 'Cookies and analytics', vi: 'Cookie và phân tích', zh: 'Cookie 与分析' })}</p>
       <p className="mt-2 text-xs text-[#94A3B8] leading-relaxed">
-        {en
-          ? 'This website uses cookies needed for sign-in. Analytics cookies (Google Tag Manager) are enabled only if you accept.'
-          : 'Website dùng cookie cần thiết để đăng nhập. Cookie phân tích (Google Tag Manager) chỉ được bật khi bạn chấp nhận.'}{' '}
-        {en ? 'Learn more in our ' : 'Xem thêm trong'}{' '}
-        <Link href="/privacy" className="text-[#FF9F1C] hover:underline">{en ? 'Privacy Policy' : 'Chính sách bảo mật'}</Link>.
+        {pick(locale, { en: 'This website uses cookies needed for sign-in. Analytics cookies (Google Tag Manager) are enabled only if you accept.', vi: 'Website dùng cookie cần thiết để đăng nhập. Cookie phân tích (Google Tag Manager) chỉ được bật khi bạn chấp nhận.', zh: '本网站使用登录所需的 Cookie。仅当你接受后，才会启用分析类 Cookie（Google Tag Manager）。' })}{' '}
+        {pick(locale, { en: 'Learn more in our ', vi: 'Xem thêm trong', zh: '详情请阅读我们的' })}{' '}
+        <Link href="/privacy" className="text-[#FF9F1C] hover:underline">{pick(locale, { en: 'Privacy Policy', vi: 'Chính sách bảo mật', zh: '隐私政策' })}</Link>.
       </p>
       <div className="mt-4 grid grid-cols-2 gap-2">
         <button type="button" onClick={() => choose('denied')} className="btn-secondary btn-sm">
-          {en ? 'Decline' : 'Từ chối'}
+          {pick(locale, { en: 'Decline', vi: 'Từ chối', zh: '拒绝' })}
         </button>
         <button type="button" onClick={() => choose('granted')} className="btn-primary btn-sm">
-          {en ? 'Accept' : 'Chấp nhận'}
+          {pick(locale, { en: 'Accept', vi: 'Chấp nhận', zh: '接受' })}
         </button>
       </div>
     </div>

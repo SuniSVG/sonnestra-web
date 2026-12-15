@@ -6,11 +6,13 @@ import { ASSETS, ASSET_CATEGORIES, ASSET_LICENSE, assetSize, assetToBuffer, type
 import { flattenOverChecker } from '@/lib/pixel/raster';
 import { IMPORT_ACCEPT, IMPORT_MAX_SIDE } from '@/lib/pixel/import';
 import PixelPreview from './PixelPreview';
+import type { Locale } from '@/lib/i18n/config';
+import { pick } from '@/lib/i18n/pick';
 
 export type AssetPlaceMode = 'stamp' | 'layer';
 
 export interface AssetPanelProps {
-  en: boolean;
+  locale: Locale;
   disabled: boolean;
   imported: PixelAsset[];
   onPlace: (asset: PixelAsset, mode: AssetPlaceMode) => void;
@@ -18,7 +20,7 @@ export interface AssetPanelProps {
 }
 
 /** Thư viện asset miễn phí (CC0). Bấm một asset để dán vào lớp đang chọn, hoặc tạo lớp mới chứa nó. */
-export default function AssetPanel({ en, disabled, imported, onPlace, onImport }: AssetPanelProps) {
+export default function AssetPanel({ locale, disabled, imported, onPlace, onImport }: AssetPanelProps) {
   const [mode, setMode] = useState<AssetPlaceMode>('stamp');
   const [category, setCategory] = useState<AssetCategory | 'all'>('all');
   const fileRef = useRef<HTMLInputElement>(null);
@@ -29,13 +31,13 @@ export default function AssetPanel({ en, disabled, imported, onPlace, onImport }
     <section className="flex flex-col gap-2 border-t border-white/10 p-3 text-sm">
       <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#94A3B8]">
         <Library className="h-3.5 w-3.5" />
-        {en ? 'Asset library' : 'Thư viện asset'}
+        {pick(locale, { en: 'Asset library', vi: 'Thư viện asset' })}
       </h3>
 
       <div className="flex flex-wrap gap-1">
-        <FilterChip active={category === 'all'} onClick={() => setCategory('all')} label={en ? 'All' : 'Tất cả'} />
+        <FilterChip active={category === 'all'} onClick={() => setCategory('all')} label={pick(locale, { en: 'All', vi: 'Tất cả' })} />
         {(Object.keys(ASSET_CATEGORIES) as AssetCategory[]).filter((c) => c !== 'imported' || imported.length > 0).map((c) => (
-          <FilterChip key={c} active={category === c} onClick={() => setCategory(c)} label={en ? ASSET_CATEGORIES[c].en : ASSET_CATEGORIES[c].vi} />
+          <FilterChip key={c} active={category === c} onClick={() => setCategory(c)} label={pick(locale, { en: ASSET_CATEGORIES[c].en, vi: ASSET_CATEGORIES[c].vi })} />
         ))}
       </div>
 
@@ -44,7 +46,7 @@ export default function AssetPanel({ en, disabled, imported, onPlace, onImport }
           const { buf: raw, width, height } = assetToBuffer(asset);
           const buf = flattenOverChecker(raw, width, height);
           const size = assetSize(asset);
-          const label = en ? asset.name.en : asset.name.vi;
+          const label = pick(locale, { en: asset.name.en, vi: asset.name.vi });
           return (
             <button
               key={asset.id}
@@ -69,8 +71,8 @@ export default function AssetPanel({ en, disabled, imported, onPlace, onImport }
       </div>
 
       <div className="flex gap-1 text-[11px]">
-        <FilterChip active={mode === 'stamp'} onClick={() => setMode('stamp')} label={en ? 'Stamp on layer' : 'Dán vào lớp'} />
-        <FilterChip active={mode === 'layer'} onClick={() => setMode('layer')} label={en ? 'Onto new layer' : 'Thành lớp mới'} />
+        <FilterChip active={mode === 'stamp'} onClick={() => setMode('stamp')} label={pick(locale, { en: 'Stamp on layer', vi: 'Dán vào lớp' })} />
+        <FilterChip active={mode === 'layer'} onClick={() => setMode('layer')} label={pick(locale, { en: 'Onto new layer', vi: 'Thành lớp mới' })} />
       </div>
       <button
         type="button"
@@ -79,7 +81,7 @@ export default function AssetPanel({ en, disabled, imported, onPlace, onImport }
         className="flex items-center justify-center gap-1.5 rounded-md border border-dashed border-white/20 px-2 py-1.5 text-xs text-[#CBD5E1] hover:border-white/40 disabled:opacity-40"
       >
         <Upload className="h-3.5 w-3.5" />
-        {en ? 'Import PNG asset' : 'Nhập PNG làm asset'}
+        {pick(locale, { en: 'Import PNG asset', vi: 'Nhập PNG làm asset' })}
       </button>
       <input
         ref={fileRef}
@@ -93,9 +95,7 @@ export default function AssetPanel({ en, disabled, imported, onPlace, onImport }
         }}
       />
       <p className="text-[10px] leading-snug text-[#64748B]">
-        {en
-          ? `Built-in assets: CC0-1.0, made by Sonnestra. Imported images stay in this session only and up to ${IMPORT_MAX_SIDE}×${IMPORT_MAX_SIDE} px. Check each file's licence before using it.`
-          : `Asset có sẵn: CC0-1.0, do Sonnestra tạo. Ảnh nhập chỉ có trong phiên này, tối đa ${IMPORT_MAX_SIDE}×${IMPORT_MAX_SIDE} px. Hãy kiểm tra giấy phép từng file trước khi dùng.`}
+        {pick(locale, { en: `Built-in assets: CC0-1.0, made by Sonnestra. Imported images stay in this session only and up to ${IMPORT_MAX_SIDE}×${IMPORT_MAX_SIDE} px. Check each file's licence before using it.`, vi: `Asset có sẵn: CC0-1.0, do Sonnestra tạo. Ảnh nhập chỉ có trong phiên này, tối đa ${IMPORT_MAX_SIDE}×${IMPORT_MAX_SIDE} px. Hãy kiểm tra giấy phép từng file trước khi dùng.` })}
       </p>
     </section>
   );

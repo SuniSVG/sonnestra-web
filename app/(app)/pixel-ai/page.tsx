@@ -8,25 +8,24 @@ import AuthGate from '@/components/AuthGate';
 import { useLocale } from '@/components/i18n/LocaleProvider';
 import { pixelCreditCost, PIXEL_MAX_ANIMATION_FRAMES } from '@/config/pricing';
 import { createSupabaseStorageClient } from '@/lib/supabase/browser';
+import { pick } from '@/lib/i18n/pick';
 
 type Mode = 'generate' | 'upload';
 type Layout = 'single' | 'directions8' | 'animation';
 const SIZES = [16, 24, 32, 48, 64, 128] as const;
 
 export default function PixelAiPage() {
-  const en = useLocale() !== 'vi';
+  const locale = useLocale();
   return (
     <div className="min-h-screen bg-[#0B1220] text-[#F8FAFC] flex flex-col">
       <Navbar />
       <main className="flex-1">
-        <Suspense fallback={<div className="p-12 text-center text-[#94A3B8]">{en ? 'Loading...' : 'Đang tải...'}</div>}>
+        <Suspense fallback={<div className="p-12 text-center text-[#94A3B8]">{pick(locale, { en: 'Loading...', vi: 'Đang tải...' })}</div>}>
           <AuthGate
             next="/pixel-ai"
-            title={en ? 'Sign in to make pixel art' : 'Đăng nhập để pixel hóa ảnh'}
+            title={pick(locale, { en: 'Sign in to make pixel art', vi: 'Đăng nhập để pixel hóa ảnh' })}
             description={
-              en
-                ? 'Generate or upload an image, then convert it to pixel art with the size and palette you choose.'
-                : 'Vẽ hoặc tải ảnh lên, rồi chuyển thành pixel art với kích thước và bảng màu bạn chọn.'
+              pick(locale, { en: 'Generate or upload an image, then convert it to pixel art with the size and palette you choose.', vi: 'Vẽ hoặc tải ảnh lên, rồi chuyển thành pixel art với kích thước và bảng màu bạn chọn.' })
             }
           >
             <PixelAiForm />
@@ -39,8 +38,8 @@ export default function PixelAiPage() {
 }
 
 function PixelAiForm() {
-  const en = useLocale() !== 'vi';
-  const v = (vi: string, e: string) => (en ? e : vi);
+  const locale = useLocale();
+  const v = (vi: string, e: string) => (pick(locale, { en: e, vi: vi }));
   const router = useRouter();
 
   const [mode, setMode] = useState<Mode>('generate');

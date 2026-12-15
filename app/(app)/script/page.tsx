@@ -6,6 +6,7 @@ import Footer from '@/components/Footer';
 import { scriptCreditCost } from '@/config/pricing';
 import { Clapperboard, Copy, Check, Loader2, AlertCircle } from 'lucide-react';
 import { useLocale } from '@/components/i18n/LocaleProvider';
+import { pick } from '@/lib/i18n/pick';
 
 interface Shot { seconds: number; text: string; dialogue: string }
 interface Part {
@@ -21,19 +22,19 @@ interface ScriptResult {
 interface ScriptJob { id: string; status: string; result_text?: string | null; error?: string | null }
 
 function CopyBtn({ text }: { text: string }) {
-  const en = useLocale() !== 'vi';
+  const locale = useLocale();
   const [ok, setOk] = useState(false);
   return (
     <button type="button" onClick={async () => { await navigator.clipboard.writeText(text); setOk(true); setTimeout(() => setOk(false), 1500); }}
       className="bg-[#1A2540] hover:bg-[#26324D] text-[#F8FAFC] border border-[#26324D] px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5">
-      {ok ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />} {ok ? (en ? 'Copied' : 'Đã chép') : (en ? 'Copy Pika chain' : 'Sao chép chuỗi Pika')}
+      {ok ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />} {ok ? (pick(locale, { en: 'Copied', vi: 'Đã chép' })) : (pick(locale, { en: 'Copy Pika chain', vi: 'Sao chép chuỗi Pika' }))}
     </button>
   );
 }
 
 export default function ScriptPage() {
-  const en = useLocale() !== 'vi';
-  const v = (vi: string, e: string) => (en ? e : vi);
+  const locale = useLocale();
+  const v = (vi: string, e: string) => (pick(locale, { en: e, vi: vi }));
   const [idea, setIdea] = useState('');
   const [parts, setParts] = useState(3);
   const [secondsPerPart, setSecondsPerPart] = useState(10);

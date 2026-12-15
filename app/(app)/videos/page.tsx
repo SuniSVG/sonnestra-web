@@ -9,6 +9,7 @@ import { breadcrumbJsonLd } from '@/lib/seo/breadcrumb';
 import { jsonLdString } from '@/lib/seo/json-ld';
 import { listPublicVideos } from '@/lib/public-videos/db';
 import { videoPath } from '@/lib/public-videos/contract';
+import { pick } from '@/lib/i18n/pick';
 
 /** Thư viện video công khai: mở cho Google lập chỉ mục (layout (app) mặc định chặn). */
 export async function generateMetadata(): Promise<Metadata> {
@@ -17,7 +18,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function PublicVideosPage() {
   const locale = await getLocale();
-  const en = locale !== 'vi';
+  
 
   // Trang đầu dựng ở server (thịnh hành, không cá nhân hóa). Lỗi ở đây không làm hỏng trang:
   // trình duyệt vẫn tự tải danh sách như trước.
@@ -33,9 +34,9 @@ export default async function PublicVideosPage() {
   const collectionJsonLd = {
     '@context': 'https://schema.org',
     '@type': 'CollectionPage',
-    name: en ? 'AI Video Library' : 'Thư viện video AI',
+    name: pick(locale, { en: 'AI Video Library', vi: 'Thư viện video AI' }),
     url: pageUrl,
-    inLanguage: en ? 'en' : 'vi',
+    inLanguage: pick(locale, { en: 'en', vi: 'vi' }),
     mainEntity: {
       '@type': 'ItemList',
       itemListElement: (initial?.videos ?? []).map((video, i) => ({
@@ -46,7 +47,7 @@ export default async function PublicVideosPage() {
       })),
     },
   };
-  const crumbs = breadcrumbJsonLd(siteOrigin(), locale, [{ label: en ? 'Videos' : 'Video', path: '/videos' }]);
+  const crumbs = breadcrumbJsonLd(siteOrigin(), locale, [{ label: pick(locale, { en: 'Videos', vi: 'Video' }), path: '/videos' }]);
 
   return (
     <>

@@ -6,6 +6,7 @@ import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import { useLocale } from '@/components/i18n/LocaleProvider';
 import { AlertTriangle, RefreshCcw, Home } from 'lucide-react';
+import { pick } from '@/lib/i18n/pick';
 
 export default function ErrorPage({
   error,
@@ -14,8 +15,8 @@ export default function ErrorPage({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
-  const en = useLocale() !== 'vi';
-  const v = (vi: string, e: string) => (en ? e : vi);
+  const locale = useLocale();
+  const v = (vi: string, e: string) => (pick(locale, { en: e, vi: vi }));
   useEffect(() => {
     console.error('[Application Error Boundary]', error);
   }, [error]);

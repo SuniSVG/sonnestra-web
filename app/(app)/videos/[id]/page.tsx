@@ -21,6 +21,7 @@ import {
 } from '@/lib/public-videos/contract';
 import { BRAND } from '@/config/brand';
 import { LOCALE_PREFIX, type Locale } from '@/lib/i18n/config';
+import { pick } from '@/lib/i18n/pick';
 
 type Params = Promise<{ id: string }>;
 type Search = Promise<Record<string, string | string[] | undefined>>;
@@ -48,7 +49,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const locale = await getLocale();
   const en = locale !== 'vi';
   const video = await loadVideo(id);
-  if (!video) return { title: en ? 'Video not found' : 'Không tìm thấy video', robots: { index: false, follow: true } };
+  if (!video) return { title: pick(locale, { en: 'Video not found', vi: 'Không tìm thấy video' }), robots: { index: false, follow: true } };
 
   const description = describe(video, locale);
   const pageUrl = localizedUrls(videoPath(video))[locale];
@@ -85,7 +86,7 @@ export default async function PublicVideoPage({ params, searchParams }: { params
   const { id } = await params;
   const locale = await getLocale();
   const en = locale !== 'vi';
-  const v = (vi: string, e: string) => (en ? e : vi);
+  const v = (vi: string, e: string) => (pick(locale, { en: e, vi: vi }));
 
   const video = await loadVideo(id);
   if (!video) notFound();
@@ -109,9 +110,9 @@ export default async function PublicVideoPage({ params, searchParams }: { params
   }
 
   const pageUrl = localizedUrls(videoPath(video))[locale];
-  const videoLd = videoObjectJsonLd(video, pageUrl, en);
+  const videoLd = videoObjectJsonLd(video, pageUrl, locale);
   const crumbs = breadcrumbJsonLd(siteOrigin(), locale, [
-    { label: en ? 'Videos' : 'Video', path: '/videos' },
+    { label: pick(locale, { en: 'Videos', vi: 'Video' }), path: '/videos' },
     { label: video.title, path: videoPath(video) },
   ]);
 

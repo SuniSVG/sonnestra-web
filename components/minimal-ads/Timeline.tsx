@@ -2,11 +2,13 @@
 
 import React from 'react';
 import { timelineTotal, type MinimalTimelineItem } from '@/lib/minimal-ads/contract';
+import type { Locale } from '@/lib/i18n/config';
+import { pick } from '@/lib/i18n/pick';
 
 const COLORS = ['#FF9F1C', '#34D399', '#60A5FA', '#F472B6', '#FBBF24', '#A78BFA'];
 
 /** Thanh thời gian của video: mỗi cảnh là một đoạn có độ dài tỉ lệ với thời lượng thật. */
-export default function Timeline({ timeline, en }: { timeline: MinimalTimelineItem[]; en: boolean }) {
+export default function Timeline({ timeline, locale }: { timeline: MinimalTimelineItem[]; locale: Locale }) {
   const total = timelineTotal(timeline) || 1;
   if (timeline.length === 0) return null;
 
@@ -41,7 +43,7 @@ export default function Timeline({ timeline, en }: { timeline: MinimalTimelineIt
           <li key={t.index} className="flex items-start gap-2">
             <span className="mt-1 w-2.5 h-2.5 rounded-sm shrink-0" style={{ background: COLORS[i % COLORS.length] }} />
             <span className="text-[#94A3B8] shrink-0 w-28">
-              Shot {t.index} · {t.duration.toFixed(1)}s{t.kind === 'chart' ? ` · ${en ? 'chart' : 'biểu đồ'}` : ''}
+              Shot {t.index} · {t.duration.toFixed(1)}s{t.kind === 'chart' ? ` · ${pick(locale, { en: 'chart', vi: 'biểu đồ' })}` : ''}
             </span>
             <span className="text-[#CBD5E1] break-words">{t.line}</span>
           </li>

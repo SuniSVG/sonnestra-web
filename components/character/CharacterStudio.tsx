@@ -10,6 +10,8 @@ import {
   buildViewPrompt, expressionWarning, PRIMARY_VIEW, VIEWS, VIEW_INFO, VIEW_ASPECT, type ViewId,
 } from '@/lib/character/four-views';
 import { uploadReferenceFiles } from '@/lib/character/references';
+import { pick } from '@/lib/i18n/pick';
+import type { Locale } from '@/lib/i18n/config';
 
 const TERMINAL = ['done', 'failed', 'cancelled', 'refunded'];
 const POLL_MS = 3000;
@@ -31,8 +33,8 @@ const emptySlots = (): Record<ViewId, Slot> => ({ front: { status: 'idle' }, lef
  * góc chính diện làm mẫu cho ba góc còn lại (hoặc ảnh người dùng tải lên làm mẫu cho cả bốn).
  */
 export default function CharacterStudio() {
-  const en = useLocale() !== 'vi';
-  const v = (vi: string, e: string) => (en ? e : vi);
+  const locale = useLocale();
+  const v = (vi: string, e: string) => (pick(locale, { en: e, vi: vi }));
   const perImage = imageCreditCost();
 
   const [description, setDescription] = useState('');
@@ -216,7 +218,7 @@ export default function CharacterStudio() {
 
     try {
       if (hasUserRef && refFile) {
-        const [path] = await uploadReferenceFiles([refFile], en);
+        const [path] = await uploadReferenceFiles([refFile], locale);
         refPathRef.current = path;
         setRefPath(path);
         secondaryStarted.current = true;
@@ -331,11 +333,11 @@ export default function CharacterStudio() {
             <button
               key={idea.en}
               type="button"
-              onClick={() => setDescription(en ? idea.en : idea.vi)}
+              onClick={() => setDescription(pick(locale, { en: idea.en, vi: idea.vi }))}
               disabled={busy}
               className="rounded-full border border-white/10 px-2.5 py-1 text-[11px] text-[#CBD5E1] hover:border-white/25 disabled:opacity-40"
             >
-              {en ? idea.en.slice(0, 40) + '…' : idea.vi.slice(0, 40) + '…'}
+              {pick(locale, { en: idea.en.slice(0, 40) + '…', vi: idea.vi.slice(0, 40) + '…' })}
             </button>
           ))}
         </div>
@@ -394,7 +396,7 @@ export default function CharacterStudio() {
             key={view}
             view={view}
             slot={slots[view]}
-            en={en}
+            locale={locale}
             canRetry={!busy && (slots[view].status === 'failed') && (view === PRIMARY_VIEW || !!refPath)}
             onRetry={() => retryView(view)}
           />
@@ -420,16 +422,16 @@ export default function CharacterStudio() {
   );
 }
 
-function ViewCard({ view, slot, en, canRetry, onRetry }: { view: ViewId; slot: Slot; en: boolean; canRetry: boolean; onRetry: () => void }) {
+function ViewCard({ view, slot, locale, canRetry, onRetry }: { view: ViewId; slot: Slot; locale: Locale; canRetry: boolean; onRetry: () => void }) {
   const info = VIEW_INFO[view];
-  const label = en ? info.label.en : info.label.vi;
-  const hint = en ? info.hint.en : info.hint.vi;
+  const label = pick(locale, { en: info.label.en, vi: info.label.vi });
+  const hint = pick(locale, { en: info.hint.en, vi: info.hint.vi });
   const statusText: Record<SlotStatus, string> = {
-    idle: en ? 'Waiting' : 'Chờ',
-    queued: en ? 'Queued' : 'Đang xếp hàng',
-    running: en ? 'Generating' : 'Đang vẽ',
-    done: en ? 'Done' : 'Xong',
-    failed: en ? 'Failed' : 'Lỗi',
+    idle: pick(locale, { en: 'Waiting', vi: 'Chờ' }),
+    queued: pick(locale, { en: 'Queued', vi: 'Đang xếp hàng' }),
+    running: pick(locale, { en: 'Generating', vi: 'Đang vẽ' }),
+    done: pick(locale, { en: 'Done', vi: 'Xong' }),
+    failed: pick(locale, { en: 'Failed', vi: 'Lỗi' }),
   };
   const busyStatus = slot.status === 'queued' || slot.status === 'running';
   return (
@@ -453,7 +455,7 @@ function ViewCard({ view, slot, en, canRetry, onRetry }: { view: ViewId; slot: S
           <img src={`/api/videos/${slot.jobId}`} alt={`${label}`} className="h-full w-full object-contain" />
         ) : (
           <span className="px-4 text-center text-xs text-[#374151]">
-            {slot.status === 'failed' ? (slot.error ?? (en ? 'Failed' : 'Lỗi')) : busyStatus ? (en ? 'Drawing…' : 'Đang vẽ…') : ''}
+            {slot.status === 'failed' ? (slot.error ?? (pick(locale, { en: 'Failed', vi: 'Lỗi' }))) : busyStatus ? (pick(locale, { en: 'Drawing…', vi: 'Đang vẽ…' })) : ''}
           </span>
         )}
       </div>
@@ -462,13 +464,13 @@ function ViewCard({ view, slot, en, canRetry, onRetry }: { view: ViewId; slot: S
         {slot.status === 'done' && slot.jobId && (
           <a href={`/api/videos/${slot.jobId}`} download={`nhan-vat-${view}.png`} className="flex items-center gap-1 rounded-md bg-white/10 px-2.5 py-1.5 text-xs font-semibold hover:bg-white/20">
             <Download className="h-3.5 w-3.5" />
-            {en ? 'Download' : 'Tải về'}
+            {pick(locale, { en: 'Download', vi: 'Tải về' })}
           </a>
         )}
         {slot.status === 'failed' && (
           <button type="button" onClick={onRetry} disabled={!canRetry} className="flex items-center gap-1 rounded-md border border-white/10 px-2.5 py-1.5 text-xs hover:border-white/25 disabled:opacity-40">
             <RotateCcw className="h-3.5 w-3.5" />
-            {en ? 'Retry' : 'Làm lại'}
+            {pick(locale, { en: 'Retry', vi: 'Làm lại' })}
           </button>
         )}
       </div>

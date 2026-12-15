@@ -6,6 +6,7 @@ import { Download, Film, Share2, ShieldAlert } from 'lucide-react';
 import { useLocale } from '@/components/i18n/LocaleProvider';
 import { detectSourcePlatform, SOURCE_MAX_ACTIVE_PER_USER, SOURCE_MAX_PER_DAY, type SourceQuality, type SourcePlatform } from '@/lib/sources/policy';
 import { SOURCE_MAX_SECONDS } from '@/lib/sources/policy';
+import { pick } from '@/lib/i18n/pick';
 
 type Tab = 'long' | 'short';
 
@@ -13,9 +14,9 @@ const PLATFORM_NAME: Record<SourcePlatform, string> = { youtube: 'YouTube', bili
 
 /** Tab lớn "Nguồn" với hai tab nhỏ: video dài (YouTube, Bilibili) và video ngắn (TikTok, Douyin). Cùng một engine yt-dlp. */
 export default function SourcesPanel() {
-  const en = useLocale() !== 'vi';
+  const locale = useLocale();
   const [tab, setTab] = useState<Tab>('long');
-  const v = (vi: string, e: string) => (en ? e : vi);
+  const v = (vi: string, e: string) => (pick(locale, { en: e, vi: vi }));
 
   const tabs: Array<{ key: Tab; label: string; platforms: SourcePlatform[]; hint: string }> = [
     {
@@ -69,8 +70,8 @@ export default function SourcesPanel() {
 }
 
 function SourceForm({ platforms, hint }: { platforms: SourcePlatform[]; hint: string }) {
-  const en = useLocale() !== 'vi';
-  const v = (vi: string, e: string) => (en ? e : vi);
+  const locale = useLocale();
+  const v = (vi: string, e: string) => (pick(locale, { en: e, vi: vi }));
   const router = useRouter();
   const [url, setUrl] = useState('');
   const [quality, setQuality] = useState<SourceQuality>('720p');

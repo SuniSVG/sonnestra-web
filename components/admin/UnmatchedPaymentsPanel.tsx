@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { formatVnd, CREDIT_PACKS } from '@/config/pricing';
 import { RefreshCw, AlertCircle, CheckCircle2, Search } from 'lucide-react';
 import { useLocale } from '@/components/i18n/LocaleProvider';
+import { pick } from '@/lib/i18n/pick';
 
 interface UnmatchedPayment {
   id: string;
@@ -46,9 +47,9 @@ function rankOrders(payment: UnmatchedPayment, orders: OpenOrder[]) {
 }
 
 export default function UnmatchedPaymentsPanel() {
-  const en = useLocale() !== 'vi';
-  const v = (vi: string, e: string) => (en ? e : vi);
-  const loc = en ? 'en-US' : 'vi-VN';
+  const locale = useLocale();
+  const v = (vi: string, e: string) => (pick(locale, { en: e, vi: vi }));
+  const loc = pick(locale, { en: 'en-US', vi: 'vi-VN' });
   const [payments, setPayments] = useState<UnmatchedPayment[]>([]);
   const [orders, setOrders] = useState<OpenOrder[]>([]);
   const [loading, setLoading] = useState(true);

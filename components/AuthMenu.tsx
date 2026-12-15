@@ -8,6 +8,7 @@ import { LogIn, LogOut, User, Settings, LayoutDashboard, ChevronDown, Shield } f
 import { createSupabaseBrowserClient } from '@/lib/supabase/browser';
 import { useSession, displayNameOf, initialsOf } from '@/hooks/use-session';
 import { useLocale } from '@/components/i18n/LocaleProvider';
+import { pick } from '@/lib/i18n/pick';
 
 interface AuthMenuProps {
   variant?: 'desktop' | 'mobile';
@@ -18,7 +19,7 @@ interface AuthMenuProps {
 export default function AuthMenu({ variant = 'desktop', onNavigate }: AuthMenuProps) {
   const router = useRouter();
   const lp = useLocalizePath();
-  const en = useLocale() !== 'vi';
+  const locale = useLocale();
   const { user, loading } = useSession();
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -64,20 +65,20 @@ export default function AuthMenu({ variant = 'desktop', onNavigate }: AuthMenuPr
         </div>
         <div className="grid grid-cols-2 gap-2 pt-1">
           <Link href="/profile" onClick={onNavigate} className="btn-secondary btn-sm">
-            <User className="w-4 h-4" /> {en ? 'Profile' : 'Hồ sơ'}
+            <User className="w-4 h-4" /> {pick(locale, { en: 'Profile', vi: 'Hồ sơ', zh: '个人资料' })}
           </Link>
           <Link href="/settings" onClick={onNavigate} className="btn-secondary btn-sm">
-            <Settings className="w-4 h-4" /> {en ? 'Settings' : 'Cài đặt'}
+            <Settings className="w-4 h-4" /> {pick(locale, { en: 'Settings', vi: 'Cài đặt', zh: '设置' })}
           </Link>
         </div>
         <button onClick={signOut} className="w-full btn-secondary btn-sm">
-          <LogOut className="w-4 h-4" /> {en ? 'Sign out' : 'Đăng xuất'}
+          <LogOut className="w-4 h-4" /> {pick(locale, { en: 'Sign out', vi: 'Đăng xuất', zh: '退出登录' })}
         </button>
       </div>
     ) : (
       <Link href="/auth/login" onClick={onNavigate} className="btn-primary w-full">
         <LogIn className="w-4 h-4" />
-        <span>{en ? 'Log in / Sign up' : 'Đăng nhập / Đăng ký'}</span>
+        <span>{pick(locale, { en: 'Log in / Sign up', vi: 'Đăng nhập / Đăng ký', zh: '登录 / 注册' })}</span>
       </Link>
     );
   }
@@ -86,7 +87,7 @@ export default function AuthMenu({ variant = 'desktop', onNavigate }: AuthMenuPr
     return (
       <Link href="/auth/login" className="btn-secondary btn-sm">
         <LogIn className="w-3.5 h-3.5" />
-        <span>{en ? 'Log in' : 'Đăng nhập'}</span>
+        <span>{pick(locale, { en: 'Log in', vi: 'Đăng nhập', zh: '登录' })}</span>
       </Link>
     );
   }
@@ -113,16 +114,16 @@ export default function AuthMenu({ variant = 'desktop', onNavigate }: AuthMenuPr
             <div className="text-sm font-semibold truncate">{name}</div>
             <div className="text-xs text-[#94A3B8] truncate">{user.email}</div>
           </div>
-          <MenuItem href="/profile" icon={User} label={en ? 'Profile' : 'Hồ sơ'} onClick={() => setOpen(false)} />
-          <MenuItem href="/settings" icon={Settings} label={en ? 'Settings' : 'Cài đặt'} onClick={() => setOpen(false)} />
-          <MenuItem href="/dashboard" icon={LayoutDashboard} label={en ? 'Dashboard' : 'Bảng điều khiển'} onClick={() => setOpen(false)} />
-          <MenuItem href="/admin" icon={Shield} label={en ? 'Admin' : 'Quản trị'} onClick={() => setOpen(false)} />
+          <MenuItem href="/profile" icon={User} label={pick(locale, { en: 'Profile', vi: 'Hồ sơ', zh: '个人资料' })} onClick={() => setOpen(false)} />
+          <MenuItem href="/settings" icon={Settings} label={pick(locale, { en: 'Settings', vi: 'Cài đặt', zh: '设置' })} onClick={() => setOpen(false)} />
+          <MenuItem href="/dashboard" icon={LayoutDashboard} label={pick(locale, { en: 'Dashboard', vi: 'Bảng điều khiển', zh: '控制面板' })} onClick={() => setOpen(false)} />
+          <MenuItem href="/admin" icon={Shield} label={pick(locale, { en: 'Admin', vi: 'Quản trị', zh: '管理员' })} onClick={() => setOpen(false)} />
           <button
             role="menuitem"
             onClick={signOut}
             className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm text-[#F87171] hover:bg-[#F87171]/10 transition-colors"
           >
-            <LogOut className="w-4 h-4" /> {en ? 'Sign out' : 'Đăng xuất'}
+            <LogOut className="w-4 h-4" /> {pick(locale, { en: 'Sign out', vi: 'Đăng xuất', zh: '退出登录' })}
           </button>
         </div>
       )}

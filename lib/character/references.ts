@@ -3,10 +3,12 @@
  * Cùng luồng với trang Tạo ảnh (signed URL do server cấp), tách ra để trang nhân vật dùng lại.
  */
 import { createSupabaseStorageClient } from '@/lib/supabase/browser';
+import type { Locale } from '@/lib/i18n/config';
+import { pick } from '@/lib/i18n/pick';
 
-export async function uploadReferenceFiles(files: File[], en: boolean): Promise<string[]> {
+export async function uploadReferenceFiles(files: File[], locale: Locale): Promise<string[]> {
   if (files.length === 0) return [];
-  const v = (vi: string, e: string) => (en ? e : vi);
+  const v = (vi: string, e: string) => pick(locale, { vi, en: e });
   let prep: Response;
   try {
     prep = await fetch('/api/uploads/reference', {

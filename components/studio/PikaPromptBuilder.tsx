@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Plus, RotateCcw, Trash2 } from 'lucide-react';
+import type { Locale } from '@/lib/i18n/config';
+import { pick } from '@/lib/i18n/pick';
 
 /**
  * Trình soạn prompt theo định dạng Pika H3 Flex (integrated_multimodal_description):
@@ -115,11 +117,11 @@ export function validatePikaBuilder(st: PikaBuilderState): string[] {
 interface Props {
   value: string;
   onChange: (next: string) => void;
-  en: boolean;
+  locale: Locale;
 }
 
-export default function PikaPromptBuilder({ value, onChange, en }: Props) {
-  const v = (vi: string, e: string) => (en ? e : vi);
+export default function PikaPromptBuilder({ value, onChange, locale }: Props) {
+  const v = (vi: string, e: string) => (pick(locale, { en: e, vi: vi }));
   const [mode, setMode] = useState<'builder' | 'write'>('builder');
   const [st, setSt] = useState<PikaBuilderState>(() => initialPikaState(value));
   // Giá trị lần cuối builder hoặc ô Write đã gửi lên cha. Khác giá trị này nghĩa là prompt bị đổi từ ngoài (preset).

@@ -4,6 +4,7 @@ import React from 'react';
 import Link from '@/components/i18n/LocalizedLink';
 import { useLocale } from '@/components/i18n/LocaleProvider';
 import { Film, Image as ImageIcon } from 'lucide-react';
+import { pick } from '@/lib/i18n/pick';
 
 interface CreateModeSwitchProps {
   active: 'video' | 'image';
@@ -16,9 +17,9 @@ const MODES = [
 
 /** Hai nút chuyển đổi giữa tạo video và tạo ảnh trong phần miễn phí */
 export default function CreateModeSwitch({ active }: CreateModeSwitchProps) {
-  const en = useLocale() !== 'vi';
+  const locale = useLocale();
   return (
-    <div role="tablist" aria-label={en ? 'Choose content type' : 'Chọn loại nội dung'} className="mt-6 grid grid-cols-2 gap-2 rounded-2xl bg-[#111B2E] border border-white/10 p-1.5">
+    <div role="tablist" aria-label={pick(locale, { en: 'Choose content type', vi: 'Chọn loại nội dung' })} className="mt-6 grid grid-cols-2 gap-2 rounded-2xl bg-[#111B2E] border border-white/10 p-1.5">
       {MODES.map(({ key, href, label, labelEn, Icon }) => {
         const isActive = key === active;
         return (
@@ -35,7 +36,7 @@ export default function CreateModeSwitch({ active }: CreateModeSwitchProps) {
             }`}
           >
             <Icon className="w-4 h-4" />
-            <span>{en ? labelEn : label}</span>
+            <span>{pick(locale, { en: labelEn, vi: label })}</span>
           </Link>
         );
       })}

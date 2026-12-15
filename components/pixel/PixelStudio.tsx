@@ -27,6 +27,7 @@ import { centreOf, insertAssetAsLayer, stampAsset, type PixelAsset } from '@/lib
 import { decodeImageFile, importedAsset } from '@/lib/pixel/import';
 import { encodeGif } from '@/lib/pixel/gif';
 import { loadDraft, saveDraft, type DraftSaveResult } from '@/lib/pixel/autosave';
+import { pick } from '@/lib/i18n/pick';
 
 const ZOOM_LEVELS = [4, 8, 12, 16, 24, 32] as const;
 const DEFAULT_SIZE = 32;
@@ -40,8 +41,8 @@ function freshHistory(width: number, height: number, name?: string): History<Pix
  * Phần AI tạo ảnh sẽ được gắn vào nút "Tạo bằng AI" ở thanh trên, hiện còn khóa.
  */
 export default function PixelStudio() {
-  const en = useLocale() !== 'vi';
-  const v = (vi: string, e: string) => (en ? e : vi);
+  const locale = useLocale();
+  const v = (vi: string, e: string) => (pick(locale, { en: e, vi: vi }));
 
   const [hist, setHist] = useState<History<PixelDocument>>(() => freshHistory(DEFAULT_SIZE, DEFAULT_SIZE, v('Dự án mới', 'New project')));
   const doc = hist.present;
@@ -275,7 +276,7 @@ export default function PixelStudio() {
   };
 
   const handlePlaceAsset = (asset: PixelAsset, mode: AssetPlaceMode) => {
-    const name = en ? asset.name.en : asset.name.vi;
+    const name = pick(locale, { en: asset.name.en, vi: asset.name.vi });
     if (mode === 'stamp') {
       const layer = doc.layers.find((l) => l.id === layerId);
       if (!layer || !layer.visible || layer.locked) {
@@ -515,12 +516,12 @@ export default function PixelStudio() {
       </div>
 
       {tab === 'library' ? (
-        <AssetHelper en={en} disabled={playing} imported={imported} onPlace={handleLibraryPlace} onImport={handleImport} />
+        <AssetHelper locale={locale} disabled={playing} imported={imported} onPlace={handleLibraryPlace} onImport={handleImport} />
       ) : (
       <div className="flex min-h-0 flex-1 flex-col md:flex-row">
         <div className="max-h-56 shrink-0 overflow-y-auto border-b border-white/10 bg-[#111B2E] md:max-h-none md:w-60 md:border-b-0 md:border-r">
           <ToolPanel
-            en={en}
+            locale={locale}
             tool={tool}
             onTool={setTool}
             color={color}
@@ -528,8 +529,8 @@ export default function PixelStudio() {
             palette={doc.palette}
             onPalette={(next) => apply((d) => ({ ...d, palette: next }))}
           />
-          <MotionPanel en={en} disabled={playing} onApply={handleMotion} />
-          <AssetPanel en={en} disabled={playing} imported={imported} onPlace={handlePlaceAsset} onImport={handleImport} />
+          <MotionPanel locale={locale} disabled={playing} onApply={handleMotion} />
+          <AssetPanel locale={locale} disabled={playing} imported={imported} onPlace={handlePlaceAsset} onImport={handleImport} />
         </div>
 
         <div className="flex min-h-[320px] min-w-0 flex-1 flex-col">
@@ -550,7 +551,7 @@ export default function PixelStudio() {
                 setTool('pencil');
               }}
               onNotice={setNotice}
-              en={en}
+              locale={locale}
             />
             {notice && (
               <div
@@ -563,7 +564,7 @@ export default function PixelStudio() {
           </div>
 
           <FrameTimeline
-            en={en}
+            locale={locale}
             doc={doc}
             activeFrameId={frameId}
             shownFrameId={displayFrameId}
@@ -595,7 +596,7 @@ export default function PixelStudio() {
 
         <div className="max-h-72 shrink-0 overflow-y-auto border-t border-white/10 bg-[#111B2E] md:max-h-none md:w-60 md:border-l md:border-t-0">
           <LayerPanel
-            en={en}
+            locale={locale}
             layers={doc.layers}
             activeLayerId={layerId}
             onSelect={setSelLayer}

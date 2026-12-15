@@ -26,6 +26,7 @@ import {
   Building2,
   Sparkles,
 } from 'lucide-react';
+import { pick } from '@/lib/i18n/pick';
 
 interface OrderData {
   id: string;
@@ -39,8 +40,9 @@ interface OrderData {
 function CheckoutContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
-  const en = useLocale() !== 'vi';
-  const v = (vi: string, e: string) => (en ? e : vi);
+  const locale = useLocale();
+  const en = locale !== 'vi';
+  const v = (vi: string, e: string) => (pick(locale, { en: e, vi: vi }));
 
   const initialPackId = searchParams.get('pack') || 'pack_creator';
   const [selectedPack, setSelectedPack] = useState<CreditPack>(
@@ -264,7 +266,7 @@ function CheckoutContent() {
                   {v('30 ngày', '30 days')}
                 </span>
               )}
-              <div className="font-bold text-xs sm:text-sm text-[#F8FAFC]">{packName(pack, en)}</div>
+              <div className="font-bold text-xs sm:text-sm text-[#F8FAFC]">{packName(pack, locale)}</div>
               <div className="text-sm sm:text-base font-extrabold text-[#FF9F1C] mt-1">
                 {formatVnd(pack.priceVnd)}
               </div>
@@ -290,7 +292,7 @@ function CheckoutContent() {
               {v('Thanh toán thành công!', 'Payment successful!')}
             </h2>
             <p className="text-sm text-[#94A3B8] mt-2 max-w-md mx-auto">
-              {en ? 'Order ' : 'Đơn hàng '}<strong className="text-[#F8FAFC] font-mono">{order.code}</strong>{en ? ' is confirmed. We have added ' : ' đã được xác nhận. Chúng tôi đã cộng '}<strong className="text-[#FF9F1C]">{order.credits} credits</strong>{en ? ' to your account.' : ' vào tài khoản của bạn.'}
+              {pick(locale, { en: 'Order ', vi: 'Đơn hàng ' })}<strong className="text-[#F8FAFC] font-mono">{order.code}</strong>{pick(locale, { en: ' is confirmed. We have added ', vi: ' đã được xác nhận. Chúng tôi đã cộng ' })}<strong className="text-[#FF9F1C]">{order.credits} credits</strong>{pick(locale, { en: ' to your account.', vi: ' vào tài khoản của bạn.' })}
             </p>
           </div>
 
@@ -534,12 +536,13 @@ function CheckoutContent() {
 }
 
 export default function CheckoutPage() {
-  const en = useLocale() !== 'vi';
+  const locale = useLocale();
+  const en = locale !== 'vi';
   return (
     <div className="min-h-screen bg-[#0B1220] text-[#F8FAFC] flex flex-col">
       <Navbar />
       <main className="flex-1">
-        <Suspense fallback={<div className="p-12 text-center text-[#94A3B8]">{en ? 'Loading payment details...' : 'Đang tải dữ liệu thanh toán...'}</div>}>
+        <Suspense fallback={<div className="p-12 text-center text-[#94A3B8]">{pick(locale, { en: 'Loading payment details...', vi: 'Đang tải dữ liệu thanh toán...' })}</div>}>
           <CheckoutContent />
         </Suspense>
       </main>

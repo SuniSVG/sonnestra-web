@@ -12,6 +12,8 @@ import {
   type PublicVideo,
   type SortKey,
 } from '@/lib/public-videos/contract';
+import { pick } from '@/lib/i18n/pick';
+import type { Locale } from '@/lib/i18n/config';
 
 /** Số giây phát thử khi rê chuột vào thẻ, giống cách xem trước của các nền tảng video ngắn. */
 const PREVIEW_SECONDS = 8;
@@ -31,8 +33,9 @@ export interface ListResponse {
  * để cá nhân hóa cho người đã đăng nhập.
  */
 export default function PublicVideosBrowser({ initial }: { initial?: ListResponse | null }) {
-  const en = useLocale() !== 'vi';
-  const v = (vi: string, e: string) => (en ? e : vi);
+  const locale = useLocale();
+  const en = locale !== 'vi';
+  const v = (vi: string, e: string) => (pick(locale, { en: e, vi: vi }));
 
   const [input, setInput] = useState('');
   const [query, setQuery] = useState('');
@@ -216,7 +219,7 @@ export default function PublicVideosBrowser({ initial }: { initial?: ListRespons
         {videos.length > 0 && (
           <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
             {videos.map((video) => (
-              <VideoCard key={video.id} video={video} en={en} href={viewHref(video)} />
+              <VideoCard key={video.id} video={video} locale={locale} href={viewHref(video)} />
             ))}
           </ul>
         )}
@@ -264,13 +267,13 @@ function useNearViewport<T extends Element>() {
   return { ref, near };
 }
 
-function VideoCard({ video, en, href }: { video: PublicVideo; en: boolean; href: string }) {
-  const v = (vi: string, e: string) => (en ? e : vi);
+function VideoCard({ video, locale, href }: { video: PublicVideo; locale: Locale; href: string }) {
+  const v = (vi: string, e: string) => (pick(locale, { en: e, vi: vi }));
   const { ref: wrapRef, near } = useNearViewport<HTMLLIElement>();
   const vidRef = useRef<HTMLVideoElement>(null);
   const duration = formatDuration(video.durationSeconds);
   // Cố định múi giờ để ngày dựng ở server (UTC) khớp với ngày hiển thị ở trình duyệt
-  const dateFmt = new Intl.DateTimeFormat(en ? 'en-US' : 'vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Asia/Ho_Chi_Minh' });
+  const dateFmt = new Intl.DateTimeFormat(pick(locale, { en: 'en-US', vi: 'vi-VN' }), { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Asia/Ho_Chi_Minh' });
 
   // Xem trước: phát im lặng từ đầu, dừng sau PREVIEW_SECONDS hoặc khi rời chuột
   function startPreview() {
@@ -343,15 +346,15 @@ function VideoCard({ video, en, href }: { video: PublicVideo; en: boolean; href:
             <span className="flex items-center gap-3">
               <span className="flex items-center gap-1 font-medium text-[#CBD5E1]" aria-label={v('Lượt xem', 'Views')} title={v('Lượt xem', 'Views')}>
                 <Eye className="w-3.5 h-3.5" />
-                {formatCount(video.viewCount, en)}
+                {formatCount(video.viewCount, locale)}
               </span>
               <span className={`flex items-center gap-1 ${video.liked ? 'text-[#FDA4AF]' : ''}`} aria-label={v('Lượt thích', 'Likes')} title={v('Lượt thích', 'Likes')}>
                 <Heart className={`w-3.5 h-3.5 ${video.liked ? 'fill-[#F43F5E] text-[#F43F5E]' : ''}`} />
-                {formatCount(video.likeCount, en)}
+                {formatCount(video.likeCount, locale)}
               </span>
               <span className="flex items-center gap-1" aria-label={v('Bình luận', 'Comments')} title={v('Bình luận', 'Comments')}>
                 <MessageCircle className="w-3.5 h-3.5" />
-                {formatCount(video.commentCount, en)}
+                {formatCount(video.commentCount, locale)}
               </span>
             </span>
           </div>
