@@ -16,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function ContactLayout({ children }: { children: React.ReactNode }) {
   const en = (await getLocale()) === 'en';
-  const ld = breadcrumbJsonLd(siteOrigin(), en, [{ label: en ? 'Contact' : 'Liên hệ', path: '/contact' }]);
+  const ld = breadcrumbJsonLd(siteOrigin(), en ? 'en' : 'vi', [{ label: en ? 'Contact' : 'Liên hệ', path: '/contact' }]);
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld) }} />
