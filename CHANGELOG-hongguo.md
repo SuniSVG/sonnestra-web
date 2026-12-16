@@ -100,3 +100,8 @@
 
 ## Sửa lỗi build (v22)
 - `app/(app)/hongguo/page.tsx`: kiểu của `bySection` vẫn tham chiếu `loadSectionPages` sau khi import đổi sang `loadSectionPagesCached` (v20), gây lỗi `Cannot find name 'loadSectionPages'` khi build trên Netlify. Đã sửa.
+
+## Sửa truy vấn lọc theo mục (v23)
+- `lib/hongguo/store.ts` (`loadSectionItems`): đổi `.contains('sections', JSON.stringify([slug]))` thành `.contains('sections', [slug])`.
+  Chuỗi JSON bị supabase-js ghép thành `cs.["slug"]`, PostgREST không hiểu cú pháp mảng nên trả lỗi. API trả 500 và trang hiện "Chưa đọc được dữ liệu".
+  Lỗi này có từ trước các thay đổi về tìm kiếm và cache, không phải do cấu hình môi trường.

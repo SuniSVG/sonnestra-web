@@ -88,7 +88,7 @@ export async function loadSectionItems(
   const { data, error, count } = await db()
     .from('hongguo_series')
     .select(SERIES_COLUMNS, { count: 'exact' })
-    .contains('sections', JSON.stringify([slug]))
+    .contains('sections', [slug])
     .order('episode_count', { ascending: false })
     .order('id', { ascending: true })
     .range(offset, offset + limit - 1);
