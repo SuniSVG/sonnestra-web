@@ -22,3 +22,18 @@
 - `findSeries` in `lib/hongguo/catalog.ts` looks a title up by id in the configured sections.
 - List cards now link to `/hongguo/<id>` instead of the external site.
 - Not shown: cast, release date, hot score and reviews, because the list data does not include them.
+
+## Đọc từ Supabase (v9)
+- Trang `/hongguo` và `/hongguo/[id]` không còn gọi hongguoduanju.com khi người dùng mở trang.
+  Dữ liệu đọc từ bảng `hongguo_series`, do VPS đồng bộ mỗi 6 giờ.
+- `lib/hongguo/store.ts` (mới): đọc danh sách, tìm phim theo id và trạng thái đồng bộ.
+- Đã xóa `lib/hongguo/catalog.ts` và `lib/hongguo/translate.ts`. Việc lấy và dịch dữ liệu chuyển sang VPS.
+- Trang hiện thời gian cập nhật gần nhất. Vẫn không có video.
+
+## Đưa vào khung ứng dụng (v10)
+- Trang `/hongguo` và `/hongguo/[id]` chuyển vào group `app/(app)`, dùng chung thanh bên và thanh trên như các trang khác (ví dụ Artes 1.0, Video công khai).
+- Bỏ Navbar và Footer riêng. Nền và tiêu đề theo `/videos`.
+- Bật lại index cho hai trang (layout `(app)` mặc định chặn lập chỉ mục).
+
+## Danh sách đầy đủ (v11)
+- `loadSeriesBySection` đọc hết mọi dòng theo trang 1000 (giới hạn mặc định của Supabase).
