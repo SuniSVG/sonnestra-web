@@ -71,7 +71,9 @@ export async function middleware(request: NextRequest) {
   // Chỉ áp dụng cho yêu cầu mở trang HTML, không áp dụng cho API hay tài nguyên. Trình thu thập không có cookie nên không bị ảnh hưởng.
   const cookieLocale = request.cookies.get(LOCALE_COOKIE)?.value;
   const wantsPage = request.headers.get('accept')?.includes('text/html') ?? false;
-  if (!prefix && (cookieLocale === 'en' || cookieLocale === 'zh') && wantsPage && !bare.startsWith('/api/')) {
+  // Trang Hồng Quả dùng chung một HTML cho mọi người (CDN cache), nên không phụ thuộc cookie ngôn ngữ.
+  const isHongguo = bare === '/hongguo' || bare.startsWith('/hongguo/');
+  if (!prefix && !isHongguo && (cookieLocale === 'en' || cookieLocale === 'zh') && wantsPage && !bare.startsWith('/api/')) {
     const cookiePrefix = LOCALE_PREFIX[cookieLocale];
     const redirect = NextResponse.redirect(new URL(`${bare === '/' ? cookiePrefix : `${cookiePrefix}${bare}`}${search}`, origin), 302);
     redirect.headers.append('Vary', 'Cookie');
@@ -90,17 +92,21 @@ export async function middleware(request: NextRequest) {
       const target = request.nextUrl.clone();
       target.pathname = bare;
       response = NextResponse.rewrite(target, { request: { headers: requestHeaders } });
-      response.cookies.set(LOCALE_COOKIE, locale, {
-        path: '/',
-        maxAge: LOCALE_COOKIE_MAX_AGE,
-        sameSite: 'lax',
-        secure: origin.startsWith('https:'),
-      });
+      // Chỉ ghi cookie khi giá trị thay đổi, để phần lớn yêu cầu không có Set-Cookie (CDN không cache được khi có)
+      if (cookieLocale !== locale) {
+        response.cookies.set(LOCALE_COOKIE, locale, {
+          path: '/',
+          maxAge: LOCALE_COOKIE_MAX_AGE,
+          sameSite: 'lax',
+          secure: origin.startsWith('https:'),
+        });
+      }
     } else {
       response = NextResponse.next({ request: { headers: requestHeaders } });
     }
-    // Cùng một URL nhưng khác nội dung theo cookie ngôn ngữ thì không được dùng chung cache
-    response.headers.append('Vary', 'Cookie');
+    // Cùng một URL nhưng khác nội dung theo cookie ngôn ngữ thì không được dùng chung cache.
+    // Riêng /hongguo, nội dung chỉ phụ thuộc URL nên bỏ Vary để CDN cache được cho mọi người.
+    if (!isHongguo) response.headers.append('Vary', 'Cookie');
     return response;
   };
 

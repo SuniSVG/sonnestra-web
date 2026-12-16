@@ -7,9 +7,10 @@ import type { Locale } from '@/lib/i18n/config';
 import { HONGGUO_SECTIONS, HONGGUO_SITE } from '@/config/hongguo';
 import { loadSeriesBySection, getSyncStatus, type HongguoItem } from '@/lib/hongguo/store';
 import { formatDuration, formatApproxTotal } from '@/lib/hongguo/format';
+import { primeCovers } from '@/lib/hongguo/preload';
 
-/** Trang đọc từ Supabase nên không cần làm mới thường xuyên. */
-export const revalidate = 900;
+// Không khai báo revalidate: trang gọi headers() qua getLocale() nên là trang động.
+// Việc cache HTML được xử lý bằng Cache-Control trong next.config.ts (s-maxage) để CDN giữ bản render.
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
@@ -58,7 +59,7 @@ function EpisodeList({ item, locale }: { item: HongguoItem; locale: Locale }) {
 }
 
 /** Một phim: ảnh bìa 3:4, badge số tập và thời lượng, tên và thông tin. Bấm vào để mở trang chi tiết. */
-function PosterCard({ item, locale }: { item: HongguoItem; locale: Locale }) {
+function PosterCard({ item, locale, eager = false }: { item: HongguoItem; locale: Locale; eager?: boolean }) {
   const t = (vi: string, en: string, zh: string) => pick<string>(locale, { vi, en, zh });
   const meta = [
     item.episodeCount > 0 ? t(`${item.episodeCount} tập`, `${item.episodeCount} eps`, `${item.episodeCount} 集`) : '',
@@ -76,7 +77,8 @@ function PosterCard({ item, locale }: { item: HongguoItem; locale: Locale }) {
           <img
             src={item.cover}
             alt={item.title}
-            loading="lazy"
+            loading={eager ? 'eager' : 'lazy'}
+            fetchPriority={eager ? 'high' : 'auto'}
             decoding="async"
             referrerPolicy="no-referrer"
             className="absolute inset-0 w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
@@ -128,6 +130,9 @@ export default async function HongguoPage() {
   } catch (err: unknown) {
     console.error('[hongguo] không đọc được Supabase:', err instanceof Error ? err.message : err);
   }
+
+  // Ảnh bìa của mục đầu tiên nằm ngay trên màn hình: tải trước.
+  if (bySection) primeCovers(bySection.get(HONGGUO_SECTIONS[0].slug) ?? []);
 
   return (
     <div className="min-h-screen bg-[#0A0F1A] text-[#F8FAFC]">
@@ -197,8 +202,8 @@ export default async function HongguoPage() {
                     <>
                       <p className="text-xs text-[#94A3B8]">{t(`${items.length} phim`, `${items.length} titles`, `${items.length} 部`)}</p>
                       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-x-4 gap-y-6">
-                        {items.map((item) => (
-                          <PosterCard key={item.id} item={item} locale={locale} />
+                        {items.map((item, i) => (
+                          <PosterCard key={item.id} item={item} locale={locale} eager={idx === 0 && i < 6} />
                         ))}
                       </div>
                     </>

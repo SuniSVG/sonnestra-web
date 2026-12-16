@@ -50,6 +50,32 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
+        // HTML trang Hồng Quả (kể cả bản en/zh): CDN giữ 15 phút, cho phép dùng bản cũ thêm 1 ngày
+        // trong lúc render lại. Dữ liệu Supabase được đồng bộ mỗi 6 giờ nên độ trễ này chấp nhận được.
+        source: '/hongguo',
+        headers: [{ key: 'Cache-Control', value: 'public, s-maxage=900, stale-while-revalidate=86400' }],
+      },
+      {
+        source: '/hongguo/:path*',
+        headers: [{ key: 'Cache-Control', value: 'public, s-maxage=900, stale-while-revalidate=86400' }],
+      },
+      {
+        source: '/en/hongguo',
+        headers: [{ key: 'Cache-Control', value: 'public, s-maxage=900, stale-while-revalidate=86400' }],
+      },
+      {
+        source: '/en/hongguo/:path*',
+        headers: [{ key: 'Cache-Control', value: 'public, s-maxage=900, stale-while-revalidate=86400' }],
+      },
+      {
+        source: '/zh/hongguo',
+        headers: [{ key: 'Cache-Control', value: 'public, s-maxage=900, stale-while-revalidate=86400' }],
+      },
+      {
+        source: '/zh/hongguo/:path*',
+        headers: [{ key: 'Cache-Control', value: 'public, s-maxage=900, stale-while-revalidate=86400' }],
+      },
+      {
         // Mọi trang trừ trang nhúng video (/embed/...), vì trang nhúng phải cho site khác đặt trong iframe
         source: '/((?!embed/|en/embed/).*)',
         headers: [

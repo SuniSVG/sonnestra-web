@@ -6,8 +6,9 @@ import { getLocale } from '@/lib/i18n/server';
 import { pick } from '@/lib/i18n/pick';
 import { findSeries } from '@/lib/hongguo/store';
 import { formatDuration, formatApproxTotal } from '@/lib/hongguo/format';
+import { primeCovers } from '@/lib/hongguo/preload';
 
-export const revalidate = 900;
+// Không khai báo revalidate: trang gọi headers() qua getLocale(). Cache HTML xử lý trong next.config.ts.
 
 type Params = Promise<{ id: string }>;
 
@@ -33,6 +34,7 @@ export default async function HongguoDetailPage({ params }: { params: Params }) 
 
   const item = await findSeries(id, locale).catch(() => null);
   if (!item) notFound();
+  primeCovers([item], 1);
 
   const n = item.episodeCount;
   const perEp = item.epDurationSec;
@@ -51,7 +53,7 @@ export default async function HongguoDetailPage({ params }: { params: Params }) 
           <div className="relative shrink-0 w-44 sm:w-56 aspect-[3/4] rounded-2xl overflow-hidden bg-[#1E293B] border border-[#26324D] mx-auto sm:mx-0">
             {item.cover && (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={item.cover} alt={item.title} referrerPolicy="no-referrer" className="absolute inset-0 w-full h-full object-cover" />
+              <img src={item.cover} alt={item.title} referrerPolicy="no-referrer" fetchPriority="high" loading="eager" className="absolute inset-0 w-full h-full object-cover" />
             )}
           </div>
 

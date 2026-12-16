@@ -42,3 +42,14 @@
 - `lib/hongguo/store.ts`: thẻ (tags) được dịch từng cái. Thẻ chưa dịch hiện chữ gốc, không còn chip trống.
 - Tên cột khớp với VPS v0.7.4: `description` và `description_vi` (trước đây VPS ghi `desc`).
 - Tiêu đề, mô tả chưa dịch vẫn hiện tiếng Trung gốc, trang không bị lỗi.
+
+## Preload ảnh bìa và cache HTML (v15)
+- `lib/hongguo/preload.ts` (mới): `primeCovers` preconnect tới máy chủ ảnh bìa và preload 6 ảnh đầu với `fetchPriority="high"`.
+  Dùng ở trang danh sách (mục đầu tiên) và trang chi tiết.
+- Ảnh bìa 6 phim đầu của mục đầu tiên tải eager; phần còn lại vẫn lazy.
+- Cache HTML: `revalidate = 900` trước đây không có tác dụng vì trang gọi `headers()` (qua `getLocale`), nên là trang động.
+  Đã bỏ khai báo này và thay bằng `Cache-Control: public, s-maxage=900, stale-while-revalidate=86400` cho `/hongguo`, `/en/hongguo`, `/zh/hongguo` (trong `next.config.ts`).
+- `middleware.ts`, chỉ với đường dẫn /hongguo: không `Vary: Cookie`, không chuyển hướng theo cookie ngôn ngữ.
+  Với các trang khác: cookie `sn_locale` chỉ được ghi khi giá trị thay đổi (ít `Set-Cookie` hơn).
+- Đánh đổi: người dùng đã chọn tiếng Anh/Trung nhưng mở `/hongguo` (không tiền tố) sẽ không bị chuyển sang `/en/hongguo` tự động.
+  Liên kết trong trang vẫn giữ đúng ngôn ngữ.
