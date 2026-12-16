@@ -28,10 +28,10 @@ interface Row {
   episode_count: number;
   ep_duration_sec: number;
   score: string;
-  desc: string;
-  desc_vi: string | null;
+  description: string;
+  description_vi: string | null;
   tags: string[];
-  tags_vi: string[] | null;
+  tags_vi: (string | null)[] | null;
   cover: string;
   official_url: string;
   sections: string[];
@@ -48,7 +48,10 @@ function db() {
   });
 }
 
-/** Ở tiếng Việt dùng bản dịch đã lưu. Ở các ngôn ngữ khác giữ chữ gốc. */
+/**
+ * Ở tiếng Việt dùng bản dịch đã lưu. Mục nào chưa dịch (null hoặc rỗng) thì hiện chữ gốc tiếng Trung,
+ * kể cả từng thẻ riêng lẻ. Ở các ngôn ngữ khác giữ chữ gốc.
+ */
 function toItem(r: Row, locale: Locale): HongguoItem {
   const vi = locale === 'vi';
   return {
@@ -57,8 +60,8 @@ function toItem(r: Row, locale: Locale): HongguoItem {
     episodeCount: r.episode_count,
     epDurationSec: r.ep_duration_sec,
     score: r.score,
-    desc: vi && r.desc_vi ? r.desc_vi : r.desc,
-    tags: vi && r.tags_vi && r.tags_vi.length === r.tags.length ? r.tags_vi : r.tags,
+    desc: vi && r.description_vi ? r.description_vi : r.description,
+    tags: vi && r.tags_vi ? r.tags.map((t, i) => r.tags_vi?.[i] || t) : r.tags,
     cover: r.cover,
     url: r.official_url,
     sections: r.sections ?? [],
@@ -73,7 +76,7 @@ async function loadAllRows(): Promise<Row[]> {
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await db()
       .from('hongguo_series')
-      .select('id,title,title_vi,episode_count,ep_duration_sec,score,desc,desc_vi,tags,tags_vi,cover,official_url,sections')
+      .select('id,title,title_vi,episode_count,ep_duration_sec,score,description,description_vi,tags,tags_vi,cover,official_url,sections')
       .order('episode_count', { ascending: false })
       .order('id', { ascending: true })
       .range(from, from + PAGE - 1);
@@ -101,7 +104,7 @@ export async function loadSeriesBySection(locale: Locale): Promise<Map<string, H
 export async function findSeries(id: string, locale: Locale): Promise<HongguoItem | null> {
   const { data, error } = await db()
     .from('hongguo_series')
-    .select('id,title,title_vi,episode_count,ep_duration_sec,score,desc,desc_vi,tags,tags_vi,cover,official_url,sections')
+    .select('id,title,title_vi,episode_count,ep_duration_sec,score,description,description_vi,tags,tags_vi,cover,official_url,sections')
     .eq('id', id)
     .maybeSingle();
   if (error) throw new Error(error.message);

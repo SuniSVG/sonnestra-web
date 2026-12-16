@@ -37,3 +37,8 @@
 
 ## Danh sách đầy đủ (v11)
 - `loadSeriesBySection` đọc hết mọi dòng theo trang 1000 (giới hạn mặc định của Supabase).
+
+## Hiển thị tiếng Trung khi chưa dịch (v14)
+- `lib/hongguo/store.ts`: thẻ (tags) được dịch từng cái. Thẻ chưa dịch hiện chữ gốc, không còn chip trống.
+- Tên cột khớp với VPS v0.7.4: `description` và `description_vi` (trước đây VPS ghi `desc`).
+- Tiêu đề, mô tả chưa dịch vẫn hiện tiếng Trung gốc, trang không bị lỗi.
