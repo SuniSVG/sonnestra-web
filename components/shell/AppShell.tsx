@@ -7,7 +7,7 @@ import { stripLocalePrefix } from '@/components/i18n/LocalizedLink';
 import {
   Home, Video, Image as ImageIcon, Mic, FileText, Gift, LayoutGrid, Megaphone, Clapperboard, Tag, Sparkles,
   User, Settings, PlayCircle, Menu, X, ChevronsLeft, ChevronsRight, ChevronDown, type LucideIcon, Languages, Music, Grid3x3, Share2, Eraser, ImageDown,
-  MessageCircle, MessagesSquare, Hash, AtSign,
+  MessageCircle, MessagesSquare, Hash, AtSign, FlaskConical,
 } from 'lucide-react';
 import { BRAND } from '@/config/brand';
 import { useSession } from '@/hooks/use-session';
@@ -25,6 +25,8 @@ interface NavItem {
   icon: LucideIcon;
   /** Hiện nhãn "Mới" cho tính năng vừa ra mắt. */
   isNew?: boolean;
+  /** Chỉ hiện khi server bật tính năng và người xem là admin (do layout truyền xuống). */
+  adminOnly?: boolean;
 }
 
 interface NavGroup {
@@ -63,6 +65,7 @@ const GROUPS: NavGroup[] = [
       { href: '/translate', labelKey: 'nav.translate', icon: Languages, isNew: true },
       { href: '/character', labelKey: 'nav.character', icon: User, isNew: true },
       { href: '/create/free', labelKey: 'nav.freeTrial', icon: Gift },
+      { href: '/progen', labelKey: 'nav.progen', icon: FlaskConical, adminOnly: true },
     ],
   },
   {
@@ -186,24 +189,31 @@ function NewBadge() {
   );
 }
 
+/** Lọc các mục chỉ dành cho admin khi không được phép hiện. */
+function visibleGroups(showProgen: boolean): NavGroup[] {
+  return GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => !i.adminOnly || showProgen) }));
+}
+
 function SidebarNav({
   pathname,
   collapsed,
   state,
   onToggleGroup,
   onNavigate,
+  showProgen,
 }: {
   pathname: string;
   collapsed: boolean;
   state: NavStored;
   onToggleGroup?: (key: string, open: boolean) => void;
   onNavigate?: () => void;
+  showProgen: boolean;
 }) {
   const t = useT();
 
   return (
     <nav aria-label={t('nav.mainLabel')} className={collapsed ? 'flex flex-col gap-1' : 'flex flex-col gap-3'}>
-      {GROUPS.map((group, gi) => {
+      {visibleGroups(showProgen).map((group, gi) => {
         const key = group.labelKey ?? `top-${gi}`;
         const hasActive = group.items.some((i) => isActive(pathname, i.href));
 
@@ -273,7 +283,7 @@ function Brand({ collapsed }: { collapsed: boolean }) {
  * Khung ứng dụng sau đăng nhập: thanh bên (thu gọn được), thanh trên có số dư token,
  * và vùng nội dung. Không thay đổi logic của các trang bên trong.
  */
-export default function AppShell({ children }: { children: React.ReactNode }) {
+export default function AppShell({ children, showProgen = false }: { children: React.ReactNode; showProgen?: boolean }) {
   const pathname = stripLocalePrefix(usePathname());
   const { user, loading } = useSession();
   const t = useT();
@@ -327,7 +337,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             <Brand collapsed={collapsed} />
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto px-2.5 py-3 [scrollbar-width:thin]">
-            <SidebarNav pathname={pathname} collapsed={collapsed} state={nav} onToggleGroup={toggleGroup} />
+            <SidebarNav pathname={pathname} collapsed={collapsed} state={nav} onToggleGroup={toggleGroup} showProgen={showProgen} />
           </div>
           <div className="shrink-0 border-t border-[#1E293B] p-2">
             <button
@@ -362,7 +372,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 </button>
               </div>
               <div className="min-h-0 flex-1 overflow-y-auto px-2.5 py-3">
-                <SidebarNav pathname={pathname} collapsed={false} state={nav} onToggleGroup={toggleGroup} onNavigate={() => setDrawerOpen(false)} />
+                <SidebarNav pathname={pathname} collapsed={false} state={nav} onToggleGroup={toggleGroup} onNavigate={() => setDrawerOpen(false)} showProgen={showProgen} />
               </div>
             </div>
           </div>
