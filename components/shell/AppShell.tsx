@@ -83,7 +83,14 @@ const GROUPS: NavGroup[] = [
     defaultOpen: true,
     items: [
       { href: '/dashboard', labelKey: 'nav.myJobs', icon: LayoutGrid },
+    ],
+  },
+  {
+    labelKey: 'nav.groupPublic',
+    defaultOpen: true,
+    items: [
       { href: '/videos', labelKey: 'nav.publicVideos', icon: PlayCircle },
+      { href: '/hongguo', labelKey: 'nav.hongguo', icon: Clapperboard },
     ],
   },
   {

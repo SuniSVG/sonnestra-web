@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { bridgeFetch, bridgeUnavailable, guardProgen, isSafeFileName } from '@/lib/progen/bridge';
+import { bridgeFetch, bridgeUnavailable, guardProgen, isSafeFileName, SAFE_HEADERS } from '@/lib/progen/bridge';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,7 +24,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ name
       const v = upstream.headers.get(h);
       if (v) headers.set(h, v);
     }
-    headers.set('cache-control', 'private, no-store');
+    for (const [k, v] of Object.entries(SAFE_HEADERS)) headers.set(k, v);
     return new Response(upstream.body, { status: upstream.status, headers });
   } catch {
     return NextResponse.json({ ok: false, code: 'BRIDGE_UNREACHABLE' }, { status: 502 });

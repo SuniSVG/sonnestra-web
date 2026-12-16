@@ -33,6 +33,7 @@ const NAV_LINKS: Array<{ href: string; labelKey: MessageKey }> = [
   { href: '/products', labelKey: 'nav.products' },
   { href: '/pricing', labelKey: 'nav.pricing' },
   { href: '/videos', labelKey: 'nav.publicVideos' },
+  { href: '/hongguo', labelKey: 'nav.hongguo' },
   { href: '/updates', labelKey: 'nav.updates' },
 ];
 

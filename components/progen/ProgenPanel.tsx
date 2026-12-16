@@ -1,15 +1,9 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { removeGeminiWatermarkFromVideo, supportsVideoRemoval } from '@/lib/gemini-watermark/remove';
+import { estimateCredit } from '@/lib/progen/credit';
+import { VIDEO_MODELS } from '@/lib/progen/models';
 
-// Danh sách model phải khớp với cầu nối (flow-bridge/flow/labels.ts)
-const VIDEO_MODELS: Record<string, string> = {
-  'veo-3.1-lite': 'Veo 3.1 - Lite',
-  'veo-3.1-fast': 'Veo 3.1 - Fast',
-  'veo-3.1-quality': 'Veo 3.1 - Quality',
-  'omni-flash': 'Omni 1.2 Flash',
-};
 const IMAGE_MODELS: Record<string, string> = {
   'nano-banana-pro': 'Nano Banana Pro',
   'nano-banana-2': 'Nano Banana 2.1',
@@ -31,18 +25,6 @@ interface Job {
   auto_confirm: boolean;
   result?: { status?: string; files?: string[] };
   error?: { code?: string; message?: string };
-}
-
-// Chỉ có trạng thái đăng nhập từng tài khoản. Không có tên hay link project.
-interface StatusBody {
-  ok: boolean;
-  connected?: boolean;
-  logged_in?: boolean;
-  accounts?: { key: string; connected: boolean; logged_in: boolean }[];
-  queued?: number;
-  running?: number;
-  message?: string;
-  code?: string;
 }
 
 const baseName = (p: string) => p.split(/[\\/]/).pop() ?? p;
@@ -74,24 +56,16 @@ export default function ProgenPanel() {
   const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
-  const [status, setStatus] = useState<StatusBody | null>(null);
   const [jobs, setJobs] = useState<Job[]>([]);
 
   const models = kind === 'video' ? VIDEO_MODELS : IMAGE_MODELS;
+  // Chi phí chỉ hiển thị để tham khảo. Server vẫn là nơi quyết định trừ credit.
+  const creditCost = kind === 'video' ? estimateCredit(model, duration) : null;
 
   useEffect(() => {
     setModel(kind === 'video' ? 'omni-flash' : 'nano-banana-pro');
     setRatio('9:16');
   }, [kind]);
-
-  async function loadStatus() {
-    try {
-      const res = await fetch('/api/progen/status', { cache: 'no-store' });
-      setStatus((await res.json()) as StatusBody);
-    } catch {
-      setStatus({ ok: false, message: 'Không kết nối được trạng thái cầu nối' });
-    }
-  }
 
   async function loadJobs() {
     try {
@@ -103,16 +77,20 @@ export default function ProgenPanel() {
     }
   }
 
+  // Tải danh sách job một lần khi mở trang.
   useEffect(() => {
-    void loadStatus();
     void loadJobs();
-    const a = setInterval(() => void loadStatus(), 10000);
-    const b = setInterval(() => void loadJobs(), 4000);
-    return () => {
-      clearInterval(a);
-      clearInterval(b);
-    };
   }, []);
+
+  // Chỉ hỏi lại khi còn job chờ/đang chạy, và không hỏi khi tab đang ẩn.
+  const hasActiveJob = jobs.some((j) => j.status === 'queued' || j.status === 'running');
+  useEffect(() => {
+    if (!hasActiveJob) return;
+    const b = setInterval(() => {
+      if (document.visibilityState === 'visible') void loadJobs();
+    }, 4000);
+    return () => clearInterval(b);
+  }, [hasActiveJob]);
 
   // Tải một file lên VPS bằng link có chữ ký. Trả về tên file để gửi kèm yêu cầu.
   async function uploadOne(file: File): Promise<string> {
@@ -135,7 +113,6 @@ export default function ProgenPanel() {
   }
 
   async function submit(autoConfirm: boolean) {
-    if (autoConfirm && !window.confirm('Gửi thật sẽ tốn credit Google Flow. Tiếp tục?')) return;
     setBusy(true);
     setMessage({
       text: files.length > 0 ? 'Đang tải asset lên…' : autoConfirm ? 'Đang gửi…' : 'Đang chuẩn bị (không gửi)…',
@@ -168,21 +145,19 @@ export default function ProgenPanel() {
     }
   }
 
-  const accounts = status?.accounts ?? [];
-
   return (
     <div className="mx-auto w-full max-w-6xl px-4 pb-16 pt-6 sm:px-6 lg:px-8">
       <header>
         <span className="inline-flex rounded-full border border-[#FF9F1C]/20 bg-[#FF9F1C]/10 px-3 py-1 text-xs font-bold uppercase tracking-widest text-[#FF9F1C]">
           Chỉ admin
         </span>
-        <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-[#F8FAFC] sm:text-3xl">Thử nghiệm Google Flow</h1>
+        <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-[#F8FAFC] sm:text-3xl">Artes 1.0 Media</h1>
         <p className="mt-2 max-w-2xl text-sm text-[#CBD5E1] sm:text-base">
-          Tạo video hoặc ảnh bằng Google Flow. Hệ thống tự xoay vòng giữa các project, bạn không cần chọn. Gửi thật sẽ tốn credit Flow.
+          Tạo video hoặc ảnh bằng Artes 1.0. Hệ thống tự xoay vòng giữa các project, bạn không cần chọn. Gửi thật sẽ tốn credit.
         </p>
       </header>
 
-      <div className="mt-6 grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+      <div className="mt-6">
         <section className={cardCls}>
           <h2 className="text-base font-semibold text-[#F8FAFC]">Yêu cầu mới</h2>
 
@@ -244,7 +219,7 @@ export default function ProgenPanel() {
                   <option value={4}>4</option>
                   <option value={6}>6</option>
                   <option value={8}>8</option>
-                  <option value={10}>10 (chỉ Omni Flash)</option>
+                  <option value={10}>10 (chỉ Artes 1.0)</option>
                 </select>
               </div>
             ) : (
@@ -306,7 +281,7 @@ export default function ProgenPanel() {
               Kiểm tra trước (0 credit)
             </button>
             <button type="button" disabled={busy || !prompt.trim()} onClick={() => void submit(true)} className={primaryBtn}>
-              Tạo thật (tốn credit)
+              {creditCost !== null ? `Tạo thật (tốn ${creditCost} credit)` : 'Tạo thật (tốn credit)'}
             </button>
           </div>
           {message && (
@@ -316,32 +291,6 @@ export default function ProgenPanel() {
           )}
         </section>
 
-        <aside className={`${cardCls} h-fit text-sm`}>
-          <h2 className="text-base font-semibold text-[#F8FAFC]">Trạng thái cầu nối</h2>
-          {!status && <p className="mt-3 text-[#94A3B8]">Đang kiểm tra…</p>}
-          {status && !status.ok && (
-            <p className="mt-3 text-[#FCA5A5]">{status.message ?? status.code ?? 'Không có phản hồi'}</p>
-          )}
-          {status?.ok && (
-            <ul className="mt-3 space-y-3">
-              {accounts.map((a, i) => (
-                <li key={a.key} className="flex items-start gap-2.5">
-                  <span
-                    aria-hidden
-                    className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${a.logged_in ? 'bg-[#34D399]' : 'bg-[#F87171]'}`}
-                  />
-                  <span className="text-[#CBD5E1]">
-                    Tài khoản {i + 1}:{' '}
-                    <span className="text-[#F8FAFC]">
-                      {a.logged_in ? 'đã đăng nhập Flow' : a.connected ? 'đã mở, chưa đăng nhập' : 'chưa mở (tự mở khi cần)'}
-                    </span>
-                  </span>
-                </li>
-              ))}
-              <li className="text-[#94A3B8]">Việc đang chờ: {status.queued ?? 0} · đang chạy: {status.running ?? 0}</li>
-            </ul>
-          )}
-        </aside>
       </div>
 
       <section className={`${cardCls} mt-4`}>
@@ -357,76 +306,14 @@ export default function ProgenPanel() {
   );
 }
 
-type CleanState = 'working' | 'clean' | 'original';
-
-/**
- * Phát video đã tạo. Ngay khi tải xong, tự xóa logo sao Gemini trên trình duyệt.
- * Trong lúc xử lý vẫn phát bản gốc. Nếu không thấy logo hoặc trình duyệt không hỗ trợ, giữ nguyên bản gốc.
- */
-function CleanedVideo({ name, src }: { name: string; src: string }) {
-  const [state, setState] = useState<CleanState>('working');
-  const [progress, setProgress] = useState(0);
-  const [cleanUrl, setCleanUrl] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!supportsVideoRemoval()) {
-      setState('original');
-      return;
-    }
-    const ac = new AbortController();
-    let objectUrl: string | null = null;
-    setState('working');
-    setProgress(0);
-
-    (async () => {
-      try {
-        const res = await fetch(src, { signal: ac.signal });
-        if (!res.ok) throw new Error('fetch failed');
-        const blob = await res.blob();
-        const file = new File([blob], name, { type: blob.type || 'video/mp4' });
-        const result = await removeGeminiWatermarkFromVideo(file, {
-          signal: ac.signal,
-          onProgress: (p) => setProgress(p.progress),
-        });
-        if (ac.signal.aborted) return;
-        if (result.status === 'removed') {
-          objectUrl = URL.createObjectURL(result.blob);
-          setCleanUrl(objectUrl);
-          setState('clean');
-        } else {
-          setState('original');
-        }
-      } catch {
-        if (!ac.signal.aborted) setState('original');
-      }
-    })();
-
-    return () => {
-      ac.abort();
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-      setCleanUrl(null);
-    };
-  }, [src, name]);
-
-  const cleanName = name.replace(/\.[^.]+$/, '') + '_no-logo.mp4';
-  const playSrc = state === 'clean' && cleanUrl ? cleanUrl : src;
-
+/** Phát video đã tạo và cho tải về. */
+function VideoPreview({ name, src }: { name: string; src: string }) {
   return (
     <div className="mt-3">
-      <video controls preload="metadata" src={playSrc} className="max-h-[420px] w-full rounded-xl bg-black" />
-      <p className="mt-2 text-xs text-[#94A3B8]">
-        {state === 'working' && `Đang xóa logo Gemini… ${Math.round(progress * 100)}%`}
-        {state === 'clean' && 'Đã xóa logo Gemini.'}
-        {state === 'original' && 'Không thấy logo Gemini (hoặc trình duyệt không hỗ trợ), giữ nguyên video gốc.'}
-      </p>
+      <video controls preload="metadata" src={src} className="max-h-[420px] w-full rounded-xl bg-black" />
       <div className="mt-2 flex flex-wrap gap-4 text-xs">
-        {state === 'clean' && cleanUrl && (
-          <a className="font-semibold text-[#34D399] underline-offset-2 hover:underline" href={cleanUrl} download={cleanName}>
-            Tải {cleanName}
-          </a>
-        )}
         <a className="font-semibold text-[#34D399] underline-offset-2 hover:underline" href={src} download={name}>
-          Tải {name} (bản gốc)
+          Tải {name}
         </a>
       </div>
     </div>
@@ -455,7 +342,7 @@ function JobRow({ job }: { job: Job }) {
       )}
       {files.map((name) =>
         /\.(mp4|webm)$/i.test(name) ? (
-          <CleanedVideo key={name} name={name} src={fileUrl(name)} />
+          <VideoPreview key={name} name={name} src={fileUrl(name)} />
         ) : (
           <div key={name} className="mt-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}

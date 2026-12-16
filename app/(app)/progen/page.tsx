@@ -5,7 +5,7 @@ import { isProgenEnabled } from '@/lib/progen/bridge';
 import { isPageAdmin } from '@/lib/supabase/server';
 
 export const metadata: Metadata = {
-  title: 'Thử nghiệm Flow - SONNESTRA',
+  title: 'Artes 1.0 Media - SONNESTRA',
   robots: { index: false, follow: false, googleBot: { index: false, follow: false } },
 };
 

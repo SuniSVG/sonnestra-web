@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { VIDEO_MODEL_IDS } from './models';
 
 /** Tối đa số asset tham chiếu cho một yêu cầu. Khớp với MAX_REFERENCES bên bridge. */
 export const MAX_REFERENCES = 4;
@@ -24,6 +25,9 @@ export const progenGenerateSchema = z
   .superRefine((v, ctx) => {
     if (v.kind === 'video' && v.duration === undefined) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['duration'], message: 'Thiếu thời lượng video' });
+    }
+    if (v.kind === 'video' && !VIDEO_MODEL_IDS.includes(v.model)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['model'], message: 'Model video không hợp lệ' });
     }
     if (v.kind === 'video' && v.ratio !== '9:16' && v.ratio !== '16:9') {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['ratio'], message: 'Video chỉ hỗ trợ 9:16 hoặc 16:9' });
