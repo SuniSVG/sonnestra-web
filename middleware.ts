@@ -72,7 +72,7 @@ export async function middleware(request: NextRequest) {
   const cookieLocale = request.cookies.get(LOCALE_COOKIE)?.value;
   const wantsPage = request.headers.get('accept')?.includes('text/html') ?? false;
   // Trang Hồng Quả dùng chung một HTML cho mọi người (CDN cache), nên không phụ thuộc cookie ngôn ngữ.
-  const isHongguo = bare === '/hongguo' || bare.startsWith('/hongguo/');
+  const isHongguo = bare === '/hongguo' || bare.startsWith('/hongguo/') || bare === '/api/hongguo';
   if (!prefix && !isHongguo && (cookieLocale === 'en' || cookieLocale === 'zh') && wantsPage && !bare.startsWith('/api/')) {
     const cookiePrefix = LOCALE_PREFIX[cookieLocale];
     const redirect = NextResponse.redirect(new URL(`${bare === '/' ? cookiePrefix : `${cookiePrefix}${bare}`}${search}`, origin), 302);

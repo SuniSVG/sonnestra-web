@@ -53,3 +53,20 @@
   Với các trang khác: cookie `sn_locale` chỉ được ghi khi giá trị thay đổi (ít `Set-Cookie` hơn).
 - Đánh đổi: người dùng đã chọn tiếng Anh/Trung nhưng mở `/hongguo` (không tiền tố) sẽ không bị chuyển sang `/en/hongguo` tự động.
   Liên kết trong trang vẫn giữ đúng ngôn ngữ.
+
+## Tải theo lượt 50 phim (v16)
+- `lib/hongguo/store.ts`: `loadSectionPages` thay cho `loadSeriesBySection`. Mỗi mục chỉ truy vấn `limit` phim đầu
+  (sắp theo số tập giảm dần) và lấy tổng số bằng `count: exact`. Không còn đọc cả bảng.
+- `lib/hongguo/format.ts`: `PAGE_STEP = 50`, `MAX_LIMIT = 500`, `clampLimit` đọc `?n=` thành bội của 50.
+- Trang `/hongguo`: mỗi mục hiện 50 phim, hiển thị "Hiển thị X / Y phim". Nút "Xem thêm 50 phim mỗi mục" dùng `?n=` tăng dần.
+  URL có tham số nên CDN cache riêng từng mức.
+
+## Cuộn vô hạn và skeleton (v17)
+- Bỏ nút "Xem thêm" và tham số `?n=`. Trang đầu render 50 phim mỗi mục. Cuộn gần cuối mục thì tải thêm 50 phim.
+- `components/hongguo/HongguoSection.tsx` (client): IntersectionObserver với `rootMargin` 600px. Observer tạo lại sau mỗi lần tải nên điểm cuối vẫn đang gần màn hình thì lượt kế tiếp chạy ngay.
+  Khi lỗi có nút "Tải lại phần còn lại".
+- `app/api/hongguo/route.ts`: `GET /api/hongguo?section=&locale=&offset=&limit=` (limit tối đa 50). Cache CDN 15 phút.
+- `components/hongguo/HongguoCards.tsx`: thẻ phim và `PosterSkeleton` (tách từ trang).
+- `app/(app)/hongguo/loading.tsx`: skeleton hiện ngay khi trang đang tải, trước khi danh sách xuất hiện.
+- Skeleton 6 thẻ hiện ở cuối mục trong lúc tải thêm.
+- `middleware.ts` và `next.config.ts`: `/api/hongguo` cũng không có `Vary: Cookie` và có Cache-Control giống trang.

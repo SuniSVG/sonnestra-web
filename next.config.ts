@@ -60,6 +60,10 @@ const nextConfig: NextConfig = {
         headers: [{ key: 'Cache-Control', value: 'public, s-maxage=900, stale-while-revalidate=86400' }],
       },
       {
+        source: '/api/hongguo',
+        headers: [{ key: 'Cache-Control', value: 'public, s-maxage=900, stale-while-revalidate=86400' }],
+      },
+      {
         source: '/en/hongguo',
         headers: [{ key: 'Cache-Control', value: 'public, s-maxage=900, stale-while-revalidate=86400' }],
       },

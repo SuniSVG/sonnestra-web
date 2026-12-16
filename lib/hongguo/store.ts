@@ -42,6 +42,9 @@ export interface SyncStatus {
   ok: boolean;
 }
 
+const SERIES_COLUMNS =
+  'id,title,title_vi,episode_count,ep_duration_sec,score,description,description_vi,tags,tags_vi,cover,official_url,sections';
+
 function db() {
   return createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -68,37 +71,39 @@ function toItem(r: Row, locale: Locale): HongguoItem {
   };
 }
 
-/** Tất cả phim, nhóm theo slug mục. Một phim có thể nằm trong nhiều mục. */
-/** Supabase trả tối đa 1000 dòng mỗi lần, nên đọc theo từng trang cho đến hết. */
-async function loadAllRows(): Promise<Row[]> {
-  const PAGE = 1000;
-  const rows: Row[] = [];
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await db()
-      .from('hongguo_series')
-      .select('id,title,title_vi,episode_count,ep_duration_sec,score,description,description_vi,tags,tags_vi,cover,official_url,sections')
-      .order('episode_count', { ascending: false })
-      .order('id', { ascending: true })
-      .range(from, from + PAGE - 1);
-    if (error) throw new Error(error.message);
-    const batch = (data ?? []) as Row[];
-    rows.push(...batch);
-    if (batch.length < PAGE) break;
-  }
-  return rows;
+export interface SectionPage {
+  items: HongguoItem[];
+  /** Tổng số phim trong mục, không phụ thuộc giới hạn đang tải. */
+  total: number;
 }
 
-export async function loadSeriesBySection(locale: Locale): Promise<Map<string, HongguoItem[]>> {
-  const out = new Map<string, HongguoItem[]>();
-  for (const r of await loadAllRows()) {
-    const item = toItem(r, locale);
-    for (const slug of item.sections) {
-      const list = out.get(slug) ?? [];
-      list.push(item);
-      out.set(slug, list);
-    }
-  }
-  return out;
+/** Lấy `limit` phim của một mục, bắt đầu từ `offset`, đã sắp theo số tập giảm dần. */
+export async function loadSectionItems(
+  slug: string,
+  offset: number,
+  limit: number,
+  locale: Locale,
+): Promise<SectionPage> {
+  const { data, error, count } = await db()
+    .from('hongguo_series')
+    .select(SERIES_COLUMNS, { count: 'exact' })
+    .contains('sections', JSON.stringify([slug]))
+    .order('episode_count', { ascending: false })
+    .order('id', { ascending: true })
+    .range(offset, offset + limit - 1);
+  if (error) throw new Error(error.message);
+  return {
+    items: ((data ?? []) as unknown as Row[]).map((r) => toItem(r, locale)),
+    total: count ?? 0,
+  };
+}
+
+/** Trang đầu của từng mục (dùng khi render HTML). */
+export async function loadSectionPages(slugs: string[], limit: number, locale: Locale): Promise<Map<string, SectionPage>> {
+  const entries = await Promise.all(
+    slugs.map(async (slug) => [slug, await loadSectionItems(slug, 0, limit, locale)] as const),
+  );
+  return new Map(entries);
 }
 
 export async function findSeries(id: string, locale: Locale): Promise<HongguoItem | null> {

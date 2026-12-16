@@ -18,3 +18,6 @@ export function formatApproxTotal(totalSec: number): string {
   if (h === 0) return `~${m} phút`;
   return m === 0 ? `~${h} giờ` : `~${h} giờ ${m} phút`;
 }
+
+/** Số phim tải mỗi lượt cho mỗi mục (ban đầu và mỗi lần cuộn thêm). */
+export const PAGE_STEP = 50;
