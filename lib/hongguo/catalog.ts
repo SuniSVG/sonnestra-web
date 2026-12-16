@@ -15,6 +15,8 @@ export interface HongguoItem {
   score: string;
   desc: string;
   tags: string[];
+  /** Ảnh bìa (URL CDN của Hồng Quả). Có thể rỗng. */
+  cover: string;
   /** Trang chính thức của phim trên Hồng Quả, nơi người xem thực sự xem phim. */
   url: string;
 }
@@ -84,6 +86,7 @@ function normCatItem(raw: unknown): HongguoItem | null {
     score: str(it.rating),
     desc: str(it.series_intro),
     tags: Array.isArray(it.tags) ? it.tags.map(str).filter(Boolean).slice(0, 4) : [],
+    cover: str(it.series_cover),
     url: itemUrl(id),
   };
 }
@@ -100,6 +103,7 @@ function normRankItem(raw: unknown): HongguoItem | null {
     score: '',
     desc: str(it.description),
     tags: Array.isArray(it.tags) ? it.tags.map(str).filter(Boolean).slice(0, 4) : [],
+    cover: str(it.cover),
     url: itemUrl(id),
   };
 }
@@ -119,6 +123,7 @@ export async function listHome(limit: number): Promise<HongguoItem[]> {
     if (!name) continue;
     const cnt = /"episode_cnt":(\d+)/.exec(win) || /"episode_count":(\d+)/.exec(win);
     const score = /"score":"?([\d.]+)"?/.exec(win);
+    const cover = /"series_cover":"([^"]+)"/.exec(win);
     seen.add(id);
     out.push({
       id,
@@ -127,6 +132,7 @@ export async function listHome(limit: number): Promise<HongguoItem[]> {
       score: score ? score[1] : '',
       desc: '',
       tags: [],
+      cover: cover ? unesc(cover[1]) : '',
       url: itemUrl(id),
     });
   }

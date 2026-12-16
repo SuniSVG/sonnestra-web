@@ -39,30 +39,47 @@ async function loadSection(section: HongguoSection): Promise<HongguoItem[] | nul
   }
 }
 
-function ItemCard({ item, locale }: { item: HongguoItem; locale: Locale }) {
+/** Poster một phim: ảnh bìa 3:4, badge số tập ở góc dưới, tên và thẻ bên dưới. Bấm sang trang chính thức. */
+function PosterCard({ item, locale }: { item: HongguoItem; locale: Locale }) {
   const t = (vi: string, en: string, zh: string) => pick<string>(locale, { vi, en, zh });
   return (
-    <li className="flex flex-col bg-[#121B2E] border border-[#26324D] rounded-2xl p-4 gap-2">
-      <h3 className="text-base font-bold text-[#F8FAFC] leading-snug">{item.title || `#${item.id}`}</h3>
-      <div className="flex flex-wrap gap-2 text-xs text-[#94A3B8]">
-        {item.episodeCount > 0 && (
-          <span>{t(`${item.episodeCount} tập`, `${item.episodeCount} episodes`, `${item.episodeCount} 集`)}</span>
+    <a
+      href={item.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="group flex-shrink-0 snap-start w-[160px] sm:w-[190px] lg:w-[200px] space-y-2"
+    >
+      <div className="relative aspect-[3/4] rounded-2xl overflow-hidden bg-[#1E293B] border border-[#26324D]">
+        {item.cover && (
+          // Ảnh bìa lấy trực tiếp từ CDN của Hồng Quả; trang chỉ hiển thị, không lưu trữ.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={item.cover}
+            alt={item.title}
+            loading="lazy"
+            decoding="async"
+            className="absolute inset-0 w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+          />
         )}
-        {item.score && <span>★ {item.score}</span>}
-        {item.tags.map((tag) => (
-          <span key={tag} className="px-2 py-0.5 rounded-full border border-[#26324D]">{tag}</span>
-        ))}
+        {item.episodeCount > 0 && (
+          <span className="absolute bottom-2 right-2 text-[11px] font-semibold px-2 py-0.5 rounded-md bg-black/60 text-white">
+            {t(`Toàn ${item.episodeCount} tập`, `${item.episodeCount} eps`, `全${item.episodeCount}集`)}
+          </span>
+        )}
       </div>
-      {item.desc && <p className="text-xs text-[#94A3B8] line-clamp-3">{item.desc}</p>}
-      <a
-        href={item.url}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="mt-auto inline-block text-center text-sm font-semibold rounded-xl px-3 py-2 bg-[#FF9F1C]/10 text-[#FF9F1C] border border-[#FF9F1C]/30 hover:bg-[#FF9F1C]/20 transition-colors"
-      >
-        {t('Xem trên Hồng Quả', 'Watch on Hongguo', '在红果观看')}
-      </a>
-    </li>
+      <h3 className="text-sm font-semibold text-[#F8FAFC] line-clamp-1 group-hover:text-[#FF9F1C] transition-colors">
+        {item.title || `#${item.id}`}
+      </h3>
+      {item.tags.length > 0 && (
+        <div className="flex flex-wrap gap-1">
+          {item.tags.slice(0, 3).map((tag) => (
+            <span key={tag} className="text-[11px] px-1.5 py-0.5 rounded bg-[#1E293B] text-[#94A3B8]">
+              {tag}
+            </span>
+          ))}
+        </div>
+      )}
+    </a>
   );
 }
 
@@ -74,40 +91,42 @@ export default async function HongguoPage() {
   return (
     <div className="min-h-screen bg-[#0B1220] text-[#F8FAFC] flex flex-col">
       <Navbar />
-      <main className="flex-1 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12 md:py-16 w-full">
+      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-14 space-y-14">
         <header className="max-w-3xl space-y-3">
           <span className="inline-block text-xs uppercase tracking-widest text-[#FF9F1C] font-bold bg-[#FF9F1C]/10 px-3 py-1 rounded-full border border-[#FF9F1C]/20">
             {t('Công khai', 'Public', '公开')}
           </span>
-          <h1 className="text-3xl sm:text-4xl font-extrabold">
-            {t('Phim ngắn Hồng Quả', 'Hongguo short dramas', '红果短剧')}
-          </h1>
+          <h1 className="text-3xl sm:text-4xl font-extrabold">{t('Phim ngắn Hồng Quả', 'Hongguo short dramas', '红果短剧')}</h1>
           <p className="text-sm leading-relaxed text-[#94A3B8]">
             {t(
-              'Danh sách phim theo mục, kèm số tập và đường dẫn tới trang chính thức của Hồng Quả. Trang này không chứa video; bấm vào phim để xem trên Hồng Quả.',
-              'Titles grouped by section, with episode counts and links to the official Hongguo site. This page hosts no video; open a title to watch it on Hongguo.',
-              '按分类列出剧目，附集数及红果官方页面链接。本页不包含视频，请点击剧目在红果观看。',
+              'Danh sách phim theo mục. Trang này không chứa video; bấm vào phim để xem trên trang chính thức của Hồng Quả.',
+              'Titles grouped by section. This page hosts no video; open a title to watch it on the official Hongguo site.',
+              '按分类列出剧目。本页不包含视频，点击剧目即可在红果官方页面观看。',
             )}
           </p>
           <p className="text-xs text-[#94A3B8]">
             {t(
-              'Hồng Quả là sản phẩm của bên thứ ba. Trang này không thuộc về, không được Hồng Quả bảo trợ hay liên kết.',
-              'Hongguo is a third-party product. This page is not owned, sponsored or affiliated with Hongguo.',
-              '红果为第三方产品。本页与红果无隶属、赞助或关联关系。',
+              'Hồng Quả là sản phẩm của bên thứ ba. Trang này không thuộc về, không được Hồng Quả bảo trợ hay liên kết. Ảnh bìa thuộc quyền của chủ sở hữu tương ứng.',
+              'Hongguo is a third-party product. This page is not owned, sponsored or affiliated with Hongguo. Cover art belongs to its respective owners.',
+              '红果为第三方产品。本页与红果无隶属、赞助或关联关系。封面图片归其各自权利人所有。',
             )}
           </p>
         </header>
 
         {sections.map(({ section, items }, idx) => (
-          <section key={`${section.kind}-${section.slug ?? idx}`} className="mt-12 space-y-4" aria-labelledby={`hg-${idx}`}>
-            <div className="flex items-baseline justify-between gap-4">
-              <h2 id={`hg-${idx}`} className="text-xl font-bold">
+          <section key={`${section.kind}-${section.slug ?? idx}`} aria-labelledby={`hg-${idx}`} className="space-y-5">
+            <a
+              href={section.slug ? `${HONGGUO_SITE}/${section.kind}/${section.slug}` : HONGGUO_SITE}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 group"
+            >
+              <h2 id={`hg-${idx}`} className="text-xl sm:text-2xl font-bold group-hover:text-[#FF9F1C] transition-colors">
                 {pick<string>(locale, section.title)}
               </h2>
-              <a href={HONGGUO_SITE} target="_blank" rel="noopener noreferrer" className="text-xs text-[#94A3B8] hover:text-[#FF9F1C]">
-                {t('Mở hongguoduanju.com', 'Open hongguoduanju.com', '打开 hongguoduanju.com')}
-              </a>
-            </div>
+              <span aria-hidden className="text-xl text-[#94A3B8] group-hover:text-[#FF9F1C]">›</span>
+            </a>
+
             {items === null ? (
               <p className="text-sm text-[#94A3B8]">
                 {t('Chưa tải được mục này. Thử lại sau.', 'This section could not be loaded. Try again later.', '暂时无法加载，请稍后再试。')}
@@ -115,11 +134,11 @@ export default async function HongguoPage() {
             ) : items.length === 0 ? (
               <p className="text-sm text-[#94A3B8]">{t('Chưa có phim.', 'No titles yet.', '暂无剧目。')}</p>
             ) : (
-              <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="flex gap-4 overflow-x-auto snap-x snap-mandatory pb-3 -mx-4 px-4 sm:mx-0 sm:px-0 [scrollbar-width:thin]">
                 {items.map((item) => (
-                  <ItemCard key={item.id} item={item} locale={locale} />
+                  <PosterCard key={item.id} item={item} locale={locale} />
                 ))}
-              </ul>
+              </div>
             )}
           </section>
         ))}
