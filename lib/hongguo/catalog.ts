@@ -1,12 +1,14 @@
-import { HONGGUO_SITE } from '@/config/hongguo';
-
 /**
  * Đọc danh sách phim từ các trang công khai của Hồng Quả (chỉ metadata, không có video).
- * Cùng cách đọc với VidHoa: dữ liệu nhúng sẵn trong HTML (series_id, series_name, episode_cnt...).
+ * Dữ liệu nằm sẵn trong HTML của trang thể loại (/category/<slug>) và bảng xếp hạng (/rank/<slug>),
+ * có phân trang bằng ?page=N và tổng số trang (totalPages).
  */
 
 const UA =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
+const BASE = 'https://hongguoduanju.com';
+
+export type HongguoListKind = 'category' | 'rank';
 
 export interface HongguoItem {
   id: string;
@@ -21,8 +23,9 @@ export interface HongguoItem {
   url: string;
 }
 
-function itemUrl(id: string): string {
-  return `${HONGGUO_SITE}/player/${id}`;
+interface PageResult {
+  items: HongguoItem[];
+  totalPages: number;
 }
 
 async function fetchText(url: string): Promise<string> {
@@ -35,16 +38,12 @@ async function fetchText(url: string): Promise<string> {
   return res.text();
 }
 
-function unesc(s: string): string {
-  return s.replace(/\\u002F/g, '/').replace(/\\\//g, '/');
-}
-
 /** Lấy một mảng JSON theo khóa, cân bằng ngoặc và bỏ qua chuỗi. */
-function extractJsonArray(html: string, key: string): unknown[] | null {
+function extractJsonArray(html: string, key: string): unknown[] {
   const i = html.indexOf('"' + key + '"');
-  if (i < 0) return null;
+  if (i < 0) return [];
   const start = html.indexOf('[', i);
-  if (start < 0) return null;
+  if (start < 0) return [];
   let depth = 0;
   let inStr = false;
   let esc = false;
@@ -60,21 +59,30 @@ function extractJsonArray(html: string, key: string): unknown[] | null {
       if (depth === 0) {
         try {
           const parsed: unknown = JSON.parse(html.slice(start, k + 1));
-          return Array.isArray(parsed) ? parsed : null;
+          return Array.isArray(parsed) ? parsed : [];
         } catch {
-          return null;
+          return [];
         }
       }
     }
   }
-  return null;
+  return [];
 }
 
 function str(v: unknown): string {
   return typeof v === 'string' || typeof v === 'number' ? String(v) : '';
 }
 
-function normCatItem(raw: unknown): HongguoItem | null {
+function tagsOf(v: unknown): string[] {
+  return Array.isArray(v) ? v.map(str).filter(Boolean).slice(0, 4) : [];
+}
+
+function totalPagesOf(html: string): number {
+  const m = /"totalPages":(\d+)/.exec(html);
+  return m ? Math.max(1, parseInt(m[1], 10)) : 1;
+}
+
+function normCategory(raw: unknown): HongguoItem | null {
   if (!raw || typeof raw !== 'object') return null;
   const it = raw as Record<string, unknown>;
   const id = str(it.series_id);
@@ -85,13 +93,13 @@ function normCatItem(raw: unknown): HongguoItem | null {
     episodeCount: parseInt(str(it.episode_cnt) || '0', 10) || 0,
     score: str(it.rating),
     desc: str(it.series_intro),
-    tags: Array.isArray(it.tags) ? it.tags.map(str).filter(Boolean).slice(0, 4) : [],
+    tags: tagsOf(it.tags),
     cover: str(it.series_cover),
-    url: itemUrl(id),
+    url: `${BASE}/player/${id}`,
   };
 }
 
-function normRankItem(raw: unknown): HongguoItem | null {
+function normRank(raw: unknown): HongguoItem | null {
   if (!raw || typeof raw !== 'object') return null;
   const it = raw as Record<string, unknown>;
   const id = str(it.seriesId ?? it.id);
@@ -102,53 +110,39 @@ function normRankItem(raw: unknown): HongguoItem | null {
     episodeCount: Array.isArray(it.episodeVids) ? it.episodeVids.length : 0,
     score: '',
     desc: str(it.description),
-    tags: Array.isArray(it.tags) ? it.tags.map(str).filter(Boolean).slice(0, 4) : [],
+    tags: tagsOf(it.tags),
     cover: str(it.cover),
-    url: itemUrl(id),
+    url: `${BASE}/player/${id}`,
   };
 }
 
-/** Phim đề xuất trên trang chủ (dữ liệu nhúng trong HTML). */
-export async function listHome(limit: number): Promise<HongguoItem[]> {
-  const html = await fetchText(`${HONGGUO_SITE}/`);
-  const out: HongguoItem[] = [];
+/** Một trang của thể loại hoặc bảng xếp hạng. page bắt đầu từ 1. */
+export async function fetchListPage(kind: HongguoListKind, slug: string, page: number): Promise<PageResult> {
+  const path = kind === 'category' ? 'category' : 'rank';
+  const qs = page > 1 ? `?page=${page}` : '';
+  const html = await fetchText(`${BASE}/${path}/${encodeURIComponent(slug)}${qs}`);
+  const raw = kind === 'category' ? extractJsonArray(html, 'recommendList') : extractJsonArray(html, 'rankList');
+  const normalize = kind === 'category' ? normCategory : normRank;
+  const items = raw.map(normalize).filter((x): x is HongguoItem => x !== null);
+  return { items, totalPages: totalPagesOf(html) };
+}
+
+/**
+ * Gom tất cả phim của một mục qua nhiều trang (tối đa maxPages trang), bỏ trùng theo id.
+ * Trang đầu lấy trước để biết tổng số trang, các trang sau tải song song.
+ */
+export async function listAll(kind: HongguoListKind, slug: string, maxPages: number): Promise<HongguoItem[]> {
+  const first = await fetchListPage(kind, slug, 1);
+  const last = Math.min(first.totalPages, maxPages);
+  const rest = last > 1
+    ? await Promise.all(Array.from({ length: last - 1 }, (_, i) => fetchListPage(kind, slug, i + 2).then((p) => p.items)))
+    : [];
   const seen = new Set<string>();
-  const re = /"series_id":"(\d{10,})"/g;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(html)) && out.length < limit) {
-    const id = m[1];
-    if (seen.has(id)) continue;
-    const win = html.slice(Math.max(0, m.index - 200), m.index + 1500);
-    const name = /"series_name":"([^"]{1,80})"/.exec(win);
-    if (!name) continue;
-    const cnt = /"episode_cnt":(\d+)/.exec(win) || /"episode_count":(\d+)/.exec(win);
-    const score = /"score":"?([\d.]+)"?/.exec(win);
-    const cover = /"series_cover":"([^"]+)"/.exec(win);
-    seen.add(id);
-    out.push({
-      id,
-      title: unesc(name[1]),
-      episodeCount: cnt ? parseInt(cnt[1], 10) : 0,
-      score: score ? score[1] : '',
-      desc: '',
-      tags: [],
-      cover: cover ? unesc(cover[1]) : '',
-      url: itemUrl(id),
-    });
+  const out: HongguoItem[] = [];
+  for (const item of [first.items, ...rest].flat()) {
+    if (seen.has(item.id)) continue;
+    seen.add(item.id);
+    out.push(item);
   }
   return out;
-}
-
-/** Một thể loại (trang đầu). */
-export async function listCategory(slug: string, limit: number): Promise<HongguoItem[]> {
-  const html = await fetchText(`${HONGGUO_SITE}/category/${encodeURIComponent(slug)}`);
-  const arr = extractJsonArray(html, 'recommendList') ?? [];
-  return arr.map(normCatItem).filter((x): x is HongguoItem => x !== null).slice(0, limit);
-}
-
-/** Một bảng xếp hạng (trang đầu). */
-export async function listRank(slug: string, limit: number): Promise<HongguoItem[]> {
-  const html = await fetchText(`${HONGGUO_SITE}/rank/${encodeURIComponent(slug)}`);
-  const arr = extractJsonArray(html, 'rankList') ?? [];
-  return arr.map(normRankItem).filter((x): x is HongguoItem => x !== null).slice(0, limit);
 }
