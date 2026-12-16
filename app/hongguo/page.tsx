@@ -1,4 +1,5 @@
 import React from 'react';
+import Link from 'next/link';
 import type { Metadata } from 'next';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
@@ -8,6 +9,7 @@ import type { Locale } from '@/lib/i18n/config';
 import { HONGGUO_SECTIONS, HONGGUO_MAX_PAGES, HONGGUO_SITE, type HongguoSection } from '@/config/hongguo';
 import { listAll, type HongguoItem } from '@/lib/hongguo/catalog';
 import { localizeItemsToVi } from '@/lib/hongguo/translate';
+import { formatDuration, formatApproxTotal } from '@/lib/hongguo/format';
 
 /** Làm mới danh sách mỗi giờ. */
 export const revalidate = 3600;
@@ -37,11 +39,43 @@ async function loadSection(section: HongguoSection): Promise<HongguoItem[] | nul
   }
 }
 
+/** Danh sách số tập (chỉ số, không có video). Mỗi số dẫn sang trang chính thức của phim, nơi chọn tập để xem. */
+function EpisodeList({ item, locale }: { item: HongguoItem; locale: Locale }) {
+  const t = (vi: string, en: string, zh: string) => pick<string>(locale, { vi, en, zh });
+  const n = item.episodeCount;
+  if (n <= 0) return null;
+  return (
+    <details className="group/eps rounded-xl border border-[#26324D] bg-[#111A2E] px-3 py-2">
+      <summary className="cursor-pointer text-xs font-semibold text-[#CBD5E1] select-none list-none flex items-center justify-between">
+        <span>{t(`Danh sách tập (${n})`, `Episodes (${n})`, `分集列表 (${n})`)}</span>
+        <span aria-hidden className="text-[#94A3B8] group-open/eps:rotate-90 transition-transform">›</span>
+      </summary>
+      <div className="mt-2 grid grid-cols-5 sm:grid-cols-6 gap-1.5 max-h-56 overflow-y-auto pr-1">
+        {Array.from({ length: n }, (_, i) => i + 1).map((ep) => (
+          <a
+            key={ep}
+            href={item.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={t(`Tập ${ep}: mở trang chính thức`, `Episode ${ep}: open official page`, `第${ep}集：打开官方页面`)}
+            className="text-center text-[11px] tabular-nums py-1.5 rounded-md bg-[#1E293B] text-[#CBD5E1] hover:bg-[#FF9F1C] hover:text-[#0B1220] transition-colors"
+          >
+            {ep}
+          </a>
+        ))}
+      </div>
+      <p className="mt-2 text-[10px] text-[#94A3B8]">
+        {t('Bấm số tập sẽ mở trang chính thức của phim.', 'Tapping an episode opens the official title page.', '点击集数将打开官方剧目页面。')}
+      </p>
+    </details>
+  );
+}
+
 /** Một phim: ảnh bìa 3:4, badge số tập ở góc dưới, tên và thẻ bên dưới. Bấm sang trang chính thức. */
 function PosterCard({ item, locale }: { item: HongguoItem; locale: Locale }) {
   const t = (vi: string, en: string, zh: string) => pick<string>(locale, { vi, en, zh });
   return (
-    <a href={item.url} target="_blank" rel="noopener noreferrer" className="group block space-y-2 min-w-0">
+    <Link href={`/hongguo/${item.id}`} className="group block space-y-2 min-w-0">
       <div className="relative aspect-[3/4] rounded-2xl overflow-hidden bg-[#1E293B] border border-[#26324D]">
         {item.cover && (
           // Ảnh bìa lấy trực tiếp từ CDN của Hồng Quả; trang chỉ hiển thị, không lưu trữ.
@@ -60,10 +94,33 @@ function PosterCard({ item, locale }: { item: HongguoItem; locale: Locale }) {
             {t(`Toàn ${item.episodeCount} tập`, `${item.episodeCount} eps`, `全${item.episodeCount}集`)}
           </span>
         )}
+        {item.epDurationSec > 0 && (
+          <span className="absolute bottom-2 left-2 text-[11px] font-semibold px-2 py-0.5 rounded-md bg-black/60 text-white tabular-nums">
+            {formatDuration(item.epDurationSec)}
+          </span>
+        )}
       </div>
       <h3 className="text-sm font-semibold text-[#F8FAFC] line-clamp-2 group-hover:text-[#FF9F1C] transition-colors">
         {item.title || `#${item.id}`}
       </h3>
+      <p className="text-[11px] text-[#94A3B8] tabular-nums">
+        {[
+          item.episodeCount > 0 ? t(`${item.episodeCount} tập`, `${item.episodeCount} eps`, `${item.episodeCount} 集`) : '',
+          item.epDurationSec > 0
+            ? t(
+                `${formatDuration(item.epDurationSec)}/tập`,
+                `${formatDuration(item.epDurationSec)}/ep`,
+                `每集${formatDuration(item.epDurationSec)}`,
+              )
+            : '',
+          item.epDurationSec > 0 && item.episodeCount > 0
+            ? formatApproxTotal(item.epDurationSec * item.episodeCount)
+            : '',
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+      </p>
+      <EpisodeList item={item} locale={locale} />
       {item.tags.length > 0 && (
         <div className="flex flex-wrap gap-1">
           {item.tags.slice(0, 3).map((tag, i) => (
@@ -73,7 +130,7 @@ function PosterCard({ item, locale }: { item: HongguoItem; locale: Locale }) {
           ))}
         </div>
       )}
-    </a>
+    </Link>
   );
 }
 
@@ -114,8 +171,29 @@ export default async function HongguoPage() {
           </p>
         </header>
 
+        <nav aria-label={t('Mục', 'Sections', '分类')} className="sticky top-0 z-10 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 py-3 bg-[#0B1220]/90 backdrop-blur border-b border-[#26324D] overflow-x-auto">
+          <ul className="flex gap-2 whitespace-nowrap">
+            {sections.map(({ section, items }, idx) => (
+              <li key={`nav-${section.kind}-${section.slug}`}>
+                <a
+                  href={`#hg-sec-${idx}`}
+                  className="inline-block text-xs sm:text-sm px-3 py-1.5 rounded-full border border-[#26324D] text-[#CBD5E1] hover:text-[#FF9F1C] hover:border-[#FF9F1C]/40 transition-colors"
+                >
+                  {pick<string>(locale, section.title)}
+                  {items && items.length > 0 && <span className="ml-1.5 text-[#94A3B8]">{items.length}</span>}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+
         {sections.map(({ section, items }, idx) => (
-          <section key={`${section.kind}-${section.slug}`} aria-labelledby={`hg-${idx}`} className="space-y-5">
+          <section
+            key={`${section.kind}-${section.slug}`}
+            id={`hg-sec-${idx}`}
+            aria-labelledby={`hg-${idx}`}
+            className="space-y-5 scroll-mt-24"
+          >
             <a
               href={`${HONGGUO_SITE}/${section.kind}/${section.slug}`}
               target="_blank"

@@ -14,6 +14,8 @@ export interface HongguoItem {
   id: string;
   title: string;
   episodeCount: number;
+  /** Thời lượng một tập (giây). 0 nếu nguồn không cung cấp. */
+  epDurationSec: number;
   score: string;
   desc: string;
   tags: string[];
@@ -82,6 +84,23 @@ function totalPagesOf(html: string): number {
   return m ? Math.max(1, parseInt(m[1], 10)) : 1;
 }
 
+
+/**
+ * Thời lượng một tập (giây), nếu nguồn có. Tên trường chưa được xác nhận từ nguồn,
+ * nên thử lần lượt nhiều tên và chỉ nhận giá trị hợp lý cho một tập (0 < x < 1 giờ).
+ * Giá trị tính bằng mili-giây (> 100000) được đổi sang giây.
+ */
+function epDurationOf(it: Record<string, unknown>): number {
+  for (const key of ['episode_duration', 'episodeDuration', 'duration', 'durationSec', 'avg_duration']) {
+    const raw = it[key];
+    const n = typeof raw === 'number' ? raw : parseFloat(str(raw));
+    if (!Number.isFinite(n) || n <= 0) continue;
+    const sec = n > 100000 ? n / 1000 : n;
+    if (sec > 0 && sec < 3600) return Math.round(sec);
+  }
+  return 0;
+}
+
 function normCategory(raw: unknown): HongguoItem | null {
   if (!raw || typeof raw !== 'object') return null;
   const it = raw as Record<string, unknown>;
@@ -91,6 +110,7 @@ function normCategory(raw: unknown): HongguoItem | null {
     id,
     title: str(it.series_name),
     episodeCount: parseInt(str(it.episode_cnt) || '0', 10) || 0,
+    epDurationSec: epDurationOf(it),
     score: str(it.rating),
     desc: str(it.series_intro),
     tags: tagsOf(it.tags),
@@ -108,6 +128,7 @@ function normRank(raw: unknown): HongguoItem | null {
     id,
     title: str(it.title),
     episodeCount: Array.isArray(it.episodeVids) ? it.episodeVids.length : 0,
+    epDurationSec: epDurationOf(it),
     score: '',
     desc: str(it.description),
     tags: tagsOf(it.tags),
@@ -145,4 +166,24 @@ export async function listAll(kind: HongguoListKind, slug: string, maxPages: num
     out.push(item);
   }
   return out;
+}
+
+/**
+ * Tìm một phim theo id trong các mục đã cấu hình. Dùng cache của fetch (revalidate 1 giờ),
+ * nên lần tải đầu tốn thời gian, các lần sau gần như tức thì.
+ */
+export async function findSeries(
+  id: string,
+  sections: { kind: HongguoListKind; slug: string }[],
+): Promise<HongguoItem | null> {
+  for (const s of sections) {
+    try {
+      const items = await listAll(s.kind, s.slug, 4);
+      const hit = items.find((it) => it.id === id);
+      if (hit) return hit;
+    } catch {
+      // Bỏ qua mục lỗi, thử mục khác.
+    }
+  }
+  return null;
 }
