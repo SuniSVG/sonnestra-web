@@ -156,12 +156,15 @@ const DATA_CACHE_SECONDS = 900;
  * trả HTML. Cache ở tầng dữ liệu giúp phần lớn lượt truy cập chỉ đọc bộ nhớ đệm.
  * Lỗi không được cache: hàm ném lỗi thì lượt sau gọi lại ngay.
  */
-export function loadSectionPagesCached(slugs: string[], limit: number, locale: Locale): Promise<Map<string, SectionPage>> {
-  return unstable_cache(
-    () => loadSectionPages(slugs, limit, locale),
+export async function loadSectionPagesCached(slugs: string[], limit: number, locale: Locale): Promise<Map<string, SectionPage>> {
+  // unstable_cache lưu kết quả bằng JSON, mà JSON không giữ được Map (Map thành {} khi đọc lại).
+  // Nên cache mảng cặp [key, value] rồi mới dựng lại Map bên ngoài.
+  const entries = await unstable_cache(
+    async () => [...(await loadSectionPages(slugs, limit, locale))],
     ['hongguo-section-pages', locale, slugs.join(','), String(limit)],
     { revalidate: DATA_CACHE_SECONDS },
   )();
+  return new Map(entries);
 }
 
 export function getSyncStatusCached(): Promise<SyncStatus> {

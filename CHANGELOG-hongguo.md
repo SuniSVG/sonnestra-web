@@ -105,3 +105,8 @@
 - `lib/hongguo/store.ts` (`loadSectionItems`): đổi `.contains('sections', JSON.stringify([slug]))` thành `.contains('sections', [slug])`.
   Chuỗi JSON bị supabase-js ghép thành `cs.["slug"]`, PostgREST không hiểu cú pháp mảng nên trả lỗi. API trả 500 và trang hiện "Chưa đọc được dữ liệu".
   Lỗi này có từ trước các thay đổi về tìm kiếm và cache, không phải do cấu hình môi trường.
+
+## Sửa lỗi render server sau khi cache (v24)
+- v20 cache kết quả `loadSectionPages` (một `Map`) bằng `unstable_cache`. Cache lưu bằng JSON nên `Map` biến thành `{}`,
+  đọc lại thì `bySection.get(...)` lỗi và trang báo "An error occurred in the Server Components render".
+- `lib/hongguo/store.ts`: `loadSectionPagesCached` cache mảng cặp `[slug, page]` và dựng lại `Map` bên ngoài cache.
