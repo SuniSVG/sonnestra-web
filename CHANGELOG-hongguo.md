@@ -89,3 +89,11 @@
 - Giờ mỗi mục vẫn render skeleton. `HongguoSection` có prop `deferred`: mục tự gọi `/api/hongguo` để lấy trang đầu ở trình duyệt.
   Lỗi thì thử lại với độ trễ tăng dần (2 s, 4 s, ... tối đa 30 s) và skeleton vẫn hiện.
 - `app/(app)/hongguo/page.tsx`: bỏ nhánh thông báo lỗi. Thanh mục và tìm kiếm vẫn hiển thị.
+
+## Cache dữ liệu trang (v20)
+- Nguyên nhân chậm: trang gọi `headers()` nên là trang động. Mỗi lượt mở trang chạy 7 truy vấn mục (có `count: exact`) và 1 truy vấn trạng thái đồng bộ, rồi mới trả HTML.
+- `lib/hongguo/store.ts`: `loadSectionPagesCached` và `getSyncStatusCached` bọc bằng `unstable_cache`, giữ 15 phút (`revalidate: 900`). Lỗi không được cache.
+- `app/(app)/hongguo/page.tsx` dùng bản có cache.
+
+## Giảm còn 20 phim mỗi thể loại (v21)
+- `lib/hongguo/format.ts`: `PAGE_STEP` từ 50 xuống 20. Áp dụng cho lượt tải đầu của mỗi mục, lượt tải thêm khi cuộn, tìm kiếm và giới hạn của API.

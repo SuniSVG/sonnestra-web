@@ -19,8 +19,8 @@ export function formatApproxTotal(totalSec: number): string {
   return m === 0 ? `~${h} giờ` : `~${h} giờ ${m} phút`;
 }
 
-/** Số phim tải mỗi lượt cho mỗi mục (ban đầu và mỗi lần cuộn thêm). */
-export const PAGE_STEP = 50;
+/** Số phim tải mỗi lượt cho mỗi mục (ban đầu và mỗi lần cuộn thêm). Giữ 20 để trang nhẹ hơn. */
+export const PAGE_STEP = 20;
 
 /** Độ dài tối đa của từ khóa tìm kiếm (ký tự). */
 export const SEARCH_MAX_LEN = 60;

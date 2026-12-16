@@ -4,7 +4,7 @@ import { getLocale } from '@/lib/i18n/server';
 import { pick } from '@/lib/i18n/pick';
 import type { Locale } from '@/lib/i18n/config';
 import { HONGGUO_SECTIONS, HONGGUO_SITE } from '@/config/hongguo';
-import { loadSectionPages, getSyncStatus } from '@/lib/hongguo/store';
+import { loadSectionPagesCached, getSyncStatusCached } from '@/lib/hongguo/store';
 import { PAGE_STEP } from '@/lib/hongguo/format';
 import { primeCovers } from '@/lib/hongguo/preload';
 import HongguoSection from '@/components/hongguo/HongguoSection';
@@ -44,8 +44,8 @@ export default async function HongguoPage() {
   let status: { lastSuccessAt: string | null; ok: boolean } = { lastSuccessAt: null, ok: false };
   try {
     [bySection, status] = await Promise.all([
-      loadSectionPages(HONGGUO_SECTIONS.map((s) => s.slug), PAGE_STEP, locale),
-      getSyncStatus(),
+      loadSectionPagesCached(HONGGUO_SECTIONS.map((s) => s.slug), PAGE_STEP, locale),
+      getSyncStatusCached(),
     ]);
   } catch (err: unknown) {
     console.error('[hongguo] không đọc được Supabase:', err instanceof Error ? err.message : err);

@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { unstable_cache } from 'next/cache';
 import { env } from '@/lib/env';
 import type { Locale } from '@/lib/i18n/config';
 
@@ -144,4 +145,25 @@ export async function getSyncStatus(): Promise<SyncStatus> {
     .eq('id', 1)
     .maybeSingle();
   return { lastSuccessAt: data?.last_success_at ?? null, ok: Boolean(data?.ok) };
+}
+
+/** Số giây giữ kết quả trong data cache của Next. Dữ liệu được đồng bộ mỗi 6 giờ nên 15 phút là an toàn. */
+const DATA_CACHE_SECONDS = 900;
+
+/**
+ * Bản có cache của loadSectionPages và getSyncStatus. Trang /hongguo gọi headers() nên không cache
+ * được HTML, nếu không mỗi lần mở trang đều phải chờ 8 truy vấn Supabase (có count exact) xong mới
+ * trả HTML. Cache ở tầng dữ liệu giúp phần lớn lượt truy cập chỉ đọc bộ nhớ đệm.
+ * Lỗi không được cache: hàm ném lỗi thì lượt sau gọi lại ngay.
+ */
+export function loadSectionPagesCached(slugs: string[], limit: number, locale: Locale): Promise<Map<string, SectionPage>> {
+  return unstable_cache(
+    () => loadSectionPages(slugs, limit, locale),
+    ['hongguo-section-pages', locale, slugs.join(','), String(limit)],
+    { revalidate: DATA_CACHE_SECONDS },
+  )();
+}
+
+export function getSyncStatusCached(): Promise<SyncStatus> {
+  return unstable_cache(() => getSyncStatus(), ['hongguo-sync-status'], { revalidate: DATA_CACHE_SECONDS })();
 }
