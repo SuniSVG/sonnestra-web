@@ -3,7 +3,7 @@ import { bridgeJson, flowTestGenerateSchema, guardFlowTest } from '@/lib/test-fl
 
 export const dynamic = 'force-dynamic';
 
-/** Gửi một yêu cầu tạo video/ảnh tới sonnestra-mcp. Chỉ admin, chỉ khi SONNESTRA_FLOW_TEST_ENABLED=1. */
+/** Gửi một yêu cầu tạo video/ảnh tới bridge (project_key + reference_ids, không có link project). Chỉ admin, chỉ khi SONNESTRA_FLOW_TEST_ENABLED=1. */
 export async function POST(req: NextRequest) {
   const denied = await guardFlowTest(req);
   if (denied) return denied;
@@ -35,7 +35,8 @@ export async function POST(req: NextRequest) {
           model: input.model,
           ratio: input.ratio,
           duration: input.duration,
-          project_url: input.project_url,
+          project_key: input.project_key,
+          reference_ids: input.reference_ids,
           auto_confirm: input.auto_confirm,
         }
       : {
@@ -44,7 +45,8 @@ export async function POST(req: NextRequest) {
           model: input.model,
           ratio: input.ratio,
           count: input.count ?? 1,
-          project_url: input.project_url,
+          project_key: input.project_key,
+          reference_ids: input.reference_ids,
           auto_confirm: input.auto_confirm,
         };
 

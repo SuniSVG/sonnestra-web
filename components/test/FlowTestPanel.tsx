@@ -20,6 +20,15 @@ interface JobFile {
   name: string;
 }
 
+interface ProjectOption {
+  key: string;
+  name: string;
+}
+
+// Giới hạn phía trình duyệt. Bridge cũng kiểm tra lại.
+const MAX_FILES = 4;
+const MAX_FILE_MB = 200;
+
 interface Job {
   id: string;
   kind: 'video' | 'image';
@@ -50,7 +59,9 @@ export default function FlowTestPanel() {
   const [ratio, setRatio] = useState<'9:16' | '16:9'>('9:16');
   const [duration, setDuration] = useState<4 | 6 | 8 | 10>(8);
   const [count, setCount] = useState(1);
-  const [projectUrl, setProjectUrl] = useState('');
+  const [projects, setProjects] = useState<ProjectOption[]>([]);
+  const [projectKey, setProjectKey] = useState('');
+  const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
   const [status, setStatus] = useState<StatusBody | null>(null);
@@ -72,6 +83,36 @@ export default function FlowTestPanel() {
     }
   }
 
+  async function loadProjects() {
+    try {
+      const res = await fetch('/api/test-flow/projects', { cache: 'no-store' });
+      const body = (await res.json()) as { ok: boolean; projects?: ProjectOption[] };
+      if (body.ok && body.projects) setProjects(body.projects);
+    } catch {
+      /* để danh sách trống */
+    }
+  }
+
+  // Tải một file lên VPS bằng link có chữ ký. Trả về tên file để gửi kèm yêu cầu.
+  async function uploadOne(file: File): Promise<string> {
+    const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
+    const ticketRes = await fetch('/api/test-flow/upload-ticket', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ ext }),
+    });
+    const ticket = (await ticketRes.json()) as { ok: boolean; url?: string; message?: string };
+    if (!ticketRes.ok || !ticket.ok || !ticket.url) throw new Error(ticket.message ?? 'Không lấy được link tải lên');
+    const up = await fetch(ticket.url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/octet-stream' },
+      body: file,
+    });
+    const body = (await up.json()) as { ok: boolean; id?: string; message?: string; code?: string };
+    if (!up.ok || !body.ok || !body.id) throw new Error(`${file.name}: ${body.message ?? body.code ?? up.status}`);
+    return body.id;
+  }
+
   async function loadJobs() {
     try {
       const res = await fetch('/api/test-flow/jobs', { cache: 'no-store' });
@@ -85,6 +126,7 @@ export default function FlowTestPanel() {
   useEffect(() => {
     void loadStatus();
     void loadJobs();
+    void loadProjects();
     const a = setInterval(() => void loadStatus(), 10000);
     const b = setInterval(() => void loadJobs(), 4000);
     return () => {
@@ -96,12 +138,14 @@ export default function FlowTestPanel() {
   async function submit(autoConfirm: boolean) {
     if (autoConfirm && !window.confirm('Gửi thật sẽ tốn credit Google Flow. Tiếp tục?')) return;
     setBusy(true);
-    setMessage({ text: autoConfirm ? 'Đang gửi…' : 'Đang chuẩn bị (không gửi)…', ok: true });
-    const payload =
-      kind === 'video'
-        ? { kind, prompt, model, ratio, duration, project_url: projectUrl, auto_confirm: autoConfirm }
-        : { kind, prompt, model, ratio, count, project_url: projectUrl, auto_confirm: autoConfirm };
+    setMessage({ text: files.length > 0 ? 'Đang tải asset lên VPS…' : autoConfirm ? 'Đang gửi…' : 'Đang chuẩn bị (không gửi)…', ok: true });
     try {
+      const referenceIds: string[] = [];
+      for (const file of files) referenceIds.push(await uploadOne(file));
+      const payload =
+        kind === 'video'
+          ? { kind, prompt, model, ratio, duration, project_key: projectKey, reference_ids: referenceIds, auto_confirm: autoConfirm }
+          : { kind, prompt, model, ratio, count, project_key: projectKey, reference_ids: referenceIds, auto_confirm: autoConfirm };
       const res = await fetch('/api/test-flow/generate', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -110,12 +154,13 @@ export default function FlowTestPanel() {
       const body = (await res.json()) as { ok: boolean; job_id?: string; message?: string; code?: string };
       if (res.ok && body.ok) {
         setMessage({ text: `Đã nhận yêu cầu ${body.job_id?.slice(0, 8)}. Theo dõi bên dưới.`, ok: true });
+        setFiles([]);
         void loadJobs();
       } else {
         setMessage({ text: `Lỗi: ${body.message ?? body.code ?? res.status}`, ok: false });
       }
     } catch (err) {
-      setMessage({ text: `Lỗi mạng: ${err instanceof Error ? err.message : String(err)}`, ok: false });
+      setMessage({ text: `Lỗi: ${err instanceof Error ? err.message : String(err)}`, ok: false });
     } finally {
       setBusy(false);
     }
@@ -195,20 +240,51 @@ export default function FlowTestPanel() {
             </div>
           )}
 
-          <label className={labelCls} htmlFor="project">Link project Flow</label>
+          <label className={labelCls} htmlFor="project">Project Flow</label>
+          <select id="project" className={inputCls} value={projectKey} onChange={(e) => setProjectKey(e.target.value)}>
+            <option value="">— Chọn project —</option>
+            {projects.map((p) => (
+              <option key={p.key} value={p.key}>{p.name}</option>
+            ))}
+          </select>
+          {projects.length === 0 && <p className="mt-1 text-xs text-zinc-500">Chưa có project nào trên VPS.</p>}
+
+          <label className={labelCls} htmlFor="assets">Asset tham chiếu (ảnh hoặc video, tối đa {MAX_FILES})</label>
           <input
-            id="project"
-            className={inputCls}
-            value={projectUrl}
-            onChange={(e) => setProjectUrl(e.target.value)}
-            placeholder="https://labs.google/fx/tools/flow/project/..."
+            id="assets"
+            type="file"
+            multiple
+            accept="image/png,image/jpeg,image/webp,video/mp4,video/webm,video/quicktime"
+            className="block w-full text-sm"
+            onChange={(e) => {
+              const picked = Array.from(e.target.files ?? []);
+              const tooBig = picked.find((f) => f.size > MAX_FILE_MB * 1024 * 1024);
+              if (tooBig) {
+                setMessage({ text: `${tooBig.name} vượt ${MAX_FILE_MB} MB`, ok: false });
+                e.target.value = '';
+                return;
+              }
+              if (picked.length > MAX_FILES) {
+                setMessage({ text: `Chỉ tối đa ${MAX_FILES} asset`, ok: false });
+                e.target.value = '';
+                return;
+              }
+              setFiles(picked);
+            }}
           />
-          <p className="mt-1 text-xs text-zinc-500">Chrome trên máy chạy sonnestra-mcp phải đã đăng nhập Google Flow.</p>
+          {files.length > 0 && (
+            <ul className="mt-2 text-xs text-zinc-600 dark:text-zinc-400">
+              {files.map((f) => (
+                <li key={f.name + f.size}>{f.name} · {(f.size / 1024 / 1024).toFixed(1)} MB</li>
+              ))}
+            </ul>
+          )}
+          <p className="mt-1 text-xs text-zinc-500">Chrome trên VPS phải đã đăng nhập Google Flow.</p>
 
           <div className="mt-4 flex flex-wrap gap-2">
             <button
               type="button"
-              disabled={busy || !prompt.trim() || !projectUrl.trim()}
+              disabled={busy || !prompt.trim() || !projectKey}
               onClick={() => void submit(false)}
               className="rounded-lg border border-zinc-300 px-4 py-2 text-sm disabled:opacity-50 dark:border-zinc-700"
             >
@@ -216,7 +292,7 @@ export default function FlowTestPanel() {
             </button>
             <button
               type="button"
-              disabled={busy || !prompt.trim() || !projectUrl.trim()}
+              disabled={busy || !prompt.trim() || !projectKey}
               onClick={() => void submit(true)}
               className="rounded-lg bg-indigo-600 px-4 py-2 text-sm text-white disabled:opacity-50"
             >
@@ -355,11 +431,7 @@ function JobRow({ job }: { job: Job }) {
       )}
       {files.map((f) =>
         /\.(mp4|webm)$/i.test(f.name) ? (
-          <CleanedVideo
-            key={f.name}
-            name={f.name}
-            src={`/api/test-flow/files/${encodeURIComponent(f.name)}`}
-          />
+          <CleanedVideo key={f.name} name={f.name} src={`/api/test-flow/files/${encodeURIComponent(f.name)}`} />
         ) : (
           <div key={f.name} className="mt-2">
             {/* eslint-disable-next-line @next/next/no-img-element */}
