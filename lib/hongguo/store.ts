@@ -12,11 +12,15 @@ import type { Locale } from '@/lib/i18n/config';
 export interface HongguoItem {
   id: string;
   title: string;
+  /** Tên gốc tiếng Trung, luôn có. Hiển thị kèm tên đã dịch trên thẻ phim. */
+  titleOriginal: string;
   episodeCount: number;
   epDurationSec: number;
   score: string;
   desc: string;
   tags: string[];
+  /** Thẻ gốc tiếng Trung, cùng thứ tự với `tags`. */
+  tagsOriginal: string[];
   cover: string;
   url: string;
   sections: string[];
@@ -61,11 +65,13 @@ function toItem(r: Row, locale: Locale): HongguoItem {
   return {
     id: r.id,
     title: vi && r.title_vi ? r.title_vi : r.title,
+    titleOriginal: r.title,
     episodeCount: r.episode_count,
     epDurationSec: r.ep_duration_sec,
     score: r.score,
     desc: vi && r.description_vi ? r.description_vi : r.description,
     tags: vi && r.tags_vi ? r.tags.map((t, i) => r.tags_vi?.[i] || t) : r.tags,
+    tagsOriginal: r.tags,
     cover: r.cover,
     url: r.official_url,
     sections: r.sections ?? [],

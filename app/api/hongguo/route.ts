@@ -4,7 +4,8 @@ import { loadSectionItems, searchSeries } from '@/lib/hongguo/store';
 import { isLocale } from '@/lib/i18n/config';
 import { PAGE_STEP, normalizeSearchQuery } from '@/lib/hongguo/format';
 
-const CACHE_HEADERS = { 'Cache-Control': 'public, s-maxage=900, stale-while-revalidate=86400' };
+// CDN giữ 5 phút. Chỉ cho phép dùng bản cũ thêm 60 giây khi đang tải lại, để dữ liệu sau khi đồng bộ hiện ra nhanh.
+const CACHE_HEADERS = { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=60' };
 
 function badRequest() {
   return NextResponse.json({ error: 'Yêu cầu không hợp lệ' }, { status: 400 });

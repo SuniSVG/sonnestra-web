@@ -46,46 +46,58 @@ export function PosterCard({ item, locale, eager = false }: { item: HongguoItem;
   ].filter(Boolean).join(' · ');
 
   return (
-    <Link href={`/hongguo/${item.id}`} className="group block space-y-2 min-w-0">
-      <div className="relative aspect-[3/4] rounded-2xl overflow-hidden bg-[#1E293B] border border-[#26324D]">
-        {item.cover && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={item.cover}
-            alt={item.title}
-            loading={eager ? 'eager' : 'lazy'}
-            fetchPriority={eager ? 'high' : 'auto'}
-            decoding="async"
-            referrerPolicy="no-referrer"
-            className="absolute inset-0 w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-          />
+    // Link chỉ bao poster và tiêu đề. Danh sách tập (các thẻ <a>) nằm ngoài link, vì <a> lồng trong <a>
+    // là HTML không hợp lệ: trình duyệt tự sửa DOM và gây lỗi hydration (React #418).
+    <div className="space-y-2 min-w-0">
+      <Link href={`/hongguo/${item.id}`} className="group block space-y-2 min-w-0">
+        <div className="relative aspect-[3/4] rounded-2xl overflow-hidden bg-[#1E293B] border border-[#26324D]">
+          {item.cover && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={item.cover}
+              alt={item.title}
+              loading={eager ? 'eager' : 'lazy'}
+              fetchPriority={eager ? 'high' : 'auto'}
+              decoding="async"
+              referrerPolicy="no-referrer"
+              className="absolute inset-0 w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+            />
+          )}
+          {item.episodeCount > 0 && (
+            <span className="absolute bottom-2 right-2 text-[11px] font-semibold px-2 py-0.5 rounded-md bg-black/60 text-white">
+              {t(`Toàn ${item.episodeCount} tập`, `${item.episodeCount} eps`, `全${item.episodeCount}集`)}
+            </span>
+          )}
+          {item.epDurationSec > 0 && (
+            <span className="absolute bottom-2 left-2 text-[11px] font-semibold px-2 py-0.5 rounded-md bg-black/60 text-white tabular-nums">
+              {formatDuration(item.epDurationSec)}
+            </span>
+          )}
+        </div>
+        <h3 className="text-sm font-semibold text-[#F8FAFC] line-clamp-2 group-hover:text-[#FF9F1C] transition-colors">
+          {item.title || `#${item.id}`}
+        </h3>
+        {/* Tên gốc tiếng Trung hiện dưới tên đã dịch. Dữ liệu cache cũ có thể thiếu trường này. */}
+        {item.titleOriginal && item.titleOriginal !== item.title && (
+          <p lang="zh" className="-mt-1 text-[11px] text-[#94A3B8] line-clamp-1">{item.titleOriginal}</p>
         )}
-        {item.episodeCount > 0 && (
-          <span className="absolute bottom-2 right-2 text-[11px] font-semibold px-2 py-0.5 rounded-md bg-black/60 text-white">
-            {t(`Toàn ${item.episodeCount} tập`, `${item.episodeCount} eps`, `全${item.episodeCount}集`)}
-          </span>
-        )}
-        {item.epDurationSec > 0 && (
-          <span className="absolute bottom-2 left-2 text-[11px] font-semibold px-2 py-0.5 rounded-md bg-black/60 text-white tabular-nums">
-            {formatDuration(item.epDurationSec)}
-          </span>
-        )}
-      </div>
-      <h3 className="text-sm font-semibold text-[#F8FAFC] line-clamp-2 group-hover:text-[#FF9F1C] transition-colors">
-        {item.title || `#${item.id}`}
-      </h3>
-      {meta && <p className="text-[11px] text-[#94A3B8] tabular-nums">{meta}</p>}
+        {meta && <p className="text-[11px] text-[#94A3B8] tabular-nums">{meta}</p>}
+      </Link>
       <EpisodeList item={item} locale={locale} />
       {item.tags.length > 0 && (
         <div className="flex flex-wrap gap-1">
-          {item.tags.slice(0, 3).map((tag, i) => (
-            <span key={`${tag}-${i}`} className="text-[11px] px-1.5 py-0.5 rounded bg-[#1E293B] text-[#94A3B8]">
-              {tag}
-            </span>
-          ))}
+          {item.tags.slice(0, 3).map((tag, i) => {
+            const original = item.tagsOriginal?.[i];
+            return (
+              <span key={`${tag}-${i}`} className="text-[11px] px-1.5 py-0.5 rounded bg-[#1E293B] text-[#94A3B8]">
+                {tag}
+                {original && original !== tag && <span lang="zh" className="text-[#64748B]"> · {original}</span>}
+              </span>
+            );
+          })}
         </div>
       )}
-    </Link>
+    </div>
   );
 }
 

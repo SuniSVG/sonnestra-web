@@ -110,3 +110,17 @@
 - v20 cache kết quả `loadSectionPages` (một `Map`) bằng `unstable_cache`. Cache lưu bằng JSON nên `Map` biến thành `{}`,
   đọc lại thì `bySection.get(...)` lỗi và trang báo "An error occurred in the Server Components render".
 - `lib/hongguo/store.ts`: `loadSectionPagesCached` cache mảng cặp `[slug, page]` và dựng lại `Map` bên ngoài cache.
+
+## Sửa lỗi hydration React #418 (v25)
+- `components/hongguo/HongguoCards.tsx`: `PosterCard` bọc toàn bộ thẻ trong `<Link>`, bên trong có `EpisodeList` chứa các `<a>` đánh số tập.
+  `<a>` lồng trong `<a>` không hợp lệ. Trình duyệt tự sửa DOM khi parse HTML từ server nên React báo lỗi #418 (hydration mismatch).
+  Giờ link chỉ bao poster và tiêu đề, danh sách tập nằm ngoài link.
+
+## Hiển thị song ngữ trên thẻ phim (v26)
+- `lib/hongguo/store.ts`: `HongguoItem` có thêm `titleOriginal` và `tagsOriginal` (tên và thẻ gốc tiếng Trung).
+- `components/hongguo/HongguoCards.tsx`: thẻ phim hiện tên tiếng Việt, tên gốc tiếng Trung ngay dưới. Mỗi thẻ thể loại hiện dạng "Việt · 中文".
+  Cache cũ có thể thiếu trường mới nên mọi chỗ dùng đều kiểm tra trước.
+
+## Rút ngắn cache CDN (v27)
+- Phát hiện: CDN trả bản `/api/hongguo` đã cũ 82 phút (header `age: 4948`, `ttl` âm). Cấu hình cũ `s-maxage=900, stale-while-revalidate=86400` cho phép dùng bản cũ tới một ngày, nên số tập đã đồng bộ không hiện ra trên web.
+- `next.config.ts` (mọi đường dẫn /hongguo và /api/hongguo) và `app/api/hongguo/route.ts`: đổi thành `s-maxage=300, stale-while-revalidate=60`.
