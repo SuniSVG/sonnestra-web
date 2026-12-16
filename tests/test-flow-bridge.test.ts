@@ -7,7 +7,6 @@ const base = {
   model: 'veo-3.1-fast',
   ratio: '9:16',
   duration: 8,
-  project_key: 'chu-cho',
   auto_confirm: false,
 };
 
@@ -25,11 +24,7 @@ export function runTestFlowBridgeTests() {
   check(!flowTestGenerateSchema.safeParse({ ...base, prompt: 'a'.repeat(2001) }).success, 'prompt quá dài phải bị từ chối');
   check(!flowTestGenerateSchema.safeParse({ ...base, kind: 'audio' }).success, 'loại lạ phải bị từ chối');
   check(!flowTestGenerateSchema.safeParse({ ...base, auto_confirm: 'yes' }).success, 'auto_confirm không phải boolean phải bị từ chối');
-  check(!flowTestGenerateSchema.safeParse({ ...base, project_key: 'Chu Cho!' }).success, 'project_key sai định dạng phải bị từ chối');
-  check(!flowTestGenerateSchema.safeParse({ ...base, project_key: '' }).success, 'thiếu project_key phải bị từ chối');
-  check(!flowTestGenerateSchema.safeParse({ ...base, project_url: 'https://evil.example/project/1', project_key: undefined }).success,
-    'gửi link project thay cho project_key phải bị từ chối');
-  console.log('✓ Từ chối đúng các trường sai (thời lượng, tỉ lệ, prompt, project_key)');
+  console.log('✓ Từ chối đúng các trường sai (thời lượng, tỉ lệ, prompt)');
 
   const ref = '8f3c2a10-1b2c-4d5e-8f90-a1b2c3d4e5f6.mp4';
   check(flowTestGenerateSchema.safeParse({ ...base, reference_ids: [ref] }).success, 'asset tham chiếu hợp lệ phải qua');

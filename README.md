@@ -155,14 +155,14 @@ Bucket `reference-images` riêng tư, tối đa 10MB, chỉ PNG/JPEG/WebP. Ngư�
 - Tab Chat (`/chat`) và trợ lý Artes: đã xóa khỏi code và menu. Bảng `chat_settings` (migration 035) vẫn còn trong DB, chưa xóa.
 - Upsampling prompt: đã xóa khỏi trang tạo video, nhạc và luồng tạo job. Không còn trừ 1 token cho bước này.
 
-## Trang thử nghiệm /test (Google Flow qua sonnestra-mcp)
+## Trang thử nghiệm /test (Google Flow qua Progen)
 Trang `/test` dùng để thử tạo video/ảnh Google Flow từ web. Chỉ admin mới truy cập được, và chỉ khi bật cờ dưới đây.
 
 Biến môi trường (chỉ cần khi dùng local):
-- `SONNESTRA_FLOW_TEST_ENABLED=1`: bật trang và các API `/api/test-flow/*`. Mặc định tắt, nên production không hiện trang này.
-- `SONNESTRA_MCP_TEST_URL`: địa chỉ của `sonnestra-mcp web`. Local: `http://127.0.0.1:3100`. VPS: `https://mcp.ten-mien.com`.
-- `SONNESTRA_MCP_TEST_TOKEN`: token khớp với `SONNESTRA_TEST_TOKEN` trên VPS. Bắt buộc khi dùng VPS.
+- `PROGEN_ENABLED=1`: bật trang và các API `/api/progen/*`. Mặc định tắt, nên production không hiện trang này.
+- `PROGEN_BRIDGE_URL`: địa chỉ của `progen api`. Local: `http://127.0.0.1:3100`. VPS: `https://mcp.ten-mien.com`.
+- `PROGEN_BRIDGE_TOKEN`: token khớp với `SONNESTRA_TEST_TOKEN` trên VPS. Bắt buộc khi dùng VPS.
 
-Cách chạy: khởi động `node dist/cli.js web` trong thư mục sonnestra-mcp, rồi `npm run dev` ở đây, đăng nhập admin và mở `/test`. Hướng dẫn đầy đủ nằm trong `docs/HUONG-DAN-CAI-DAT.md` của sonnestra-mcp.
+Cách chạy: khởi động `node dist/cli.js web` trong thư mục Progen, rồi `npm run dev` ở đây, đăng nhập admin và mở `/test`. Hướng dẫn đầy đủ nằm trong `docs/HUONG-DAN-CAI-DAT.md` của Progen.
 
 Lưu ý: trang này tốn credit Google Flow khi bấm "Tạo thật". Không bật cờ này trên production nếu chưa có kế hoạch cho việc đó.

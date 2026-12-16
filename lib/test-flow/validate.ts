@@ -6,7 +6,7 @@ export const MAX_REFERENCES = 4;
 /** Tên file asset do bridge trả về: <uuid>.<ext>. */
 const UPLOAD_NAME = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|jpg|jpeg|webp|mp4|webm|mov)$/i;
 
-/** Dữ liệu từ form /test. Link project nằm trên VPS, web chỉ gửi project_key. */
+/** Dữ liệu từ form /test. Project do bridge trên VPS xoay vòng chọn, web không gửi project. */
 export const flowTestGenerateSchema = z
   .object({
     kind: z.enum(['video', 'image']),
@@ -15,7 +15,6 @@ export const flowTestGenerateSchema = z
     ratio: z.enum(['9:16', '16:9', '1:1', '4:3', '3:4']),
     duration: z.union([z.literal(4), z.literal(6), z.literal(8), z.literal(10)]).optional(),
     count: z.number().int().min(1).max(4).optional(),
-    project_key: z.string().trim().regex(/^[a-z0-9-]{1,40}$/, 'Chưa chọn project'),
     reference_ids: z
       .array(z.string().regex(UPLOAD_NAME, 'Asset không hợp lệ'))
       .max(MAX_REFERENCES, `Tối đa ${MAX_REFERENCES} asset`)
