@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Inter, Manrope, Noto_Sans_SC } from 'next/font/google';
+import { Inter, Manrope } from 'next/font/google';
 import Script from 'next/script';
 import { GoogleTagManager } from '@next/third-parties/google';
 import CookieConsent from '@/components/CookieConsent';
@@ -12,8 +12,6 @@ import './globals.css';
 
 const manrope = Manrope({ subsets: ['latin', 'vietnamese'], variable: '--font-heading', display: 'swap' });
 const inter = Inter({ subsets: ['latin', 'vietnamese'], variable: '--font-body', display: 'swap' });
-/** Chữ Hán cho bản tiếng Trung. Chỉ tải các ký tự thực sự xuất hiện (tách theo unicode-range). */
-const notoSc = Noto_Sans_SC({ weight: ['400', '500', '700'], variable: '--font-cjk', display: 'swap', preload: false });
 import { BRAND } from '@/config/brand';
 import { CREDIT_PACKS } from '@/config/pricing';
 import { env } from '@/lib/env';
@@ -131,7 +129,7 @@ export default async function RootLayout({
 
   return (
     // translate="no": trình duyệt không tự dịch chữ Việt, tránh thay đổi DOM làm lệch hydration
-    <html lang={HTML_LANG[locale]} translate="no" className={`scroll-smooth ${manrope.variable} ${inter.variable} ${notoSc.variable}`}>
+    <html lang={HTML_LANG[locale]} translate="no" className={`scroll-smooth ${manrope.variable} ${inter.variable}`}>
       <head>
         <meta name="google" content="notranslate" />
         {/* Khởi tạo dataLayer trước khi GTM tải (mã từ Google Tag Manager) */}

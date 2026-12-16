@@ -7,6 +7,7 @@ import { pick } from '@/lib/i18n/pick';
 import type { Locale } from '@/lib/i18n/config';
 import { HONGGUO_SECTIONS, HONGGUO_SECTION_LIMIT, HONGGUO_SITE, type HongguoSection } from '@/config/hongguo';
 import { listCategory, listHome, listRank, type HongguoItem } from '@/lib/hongguo/catalog';
+import { localizeItemsToVi } from '@/lib/hongguo/translate';
 
 /** Làm mới danh sách mỗi giờ. */
 export const revalidate = 3600;
@@ -86,7 +87,14 @@ function PosterCard({ item, locale }: { item: HongguoItem; locale: Locale }) {
 export default async function HongguoPage() {
   const locale = await getLocale();
   const t = (vi: string, en: string, zh: string) => pick<string>(locale, { vi, en, zh });
-  const sections = await Promise.all(HONGGUO_SECTIONS.map(async (s) => ({ section: s, items: await loadSection(s) })));
+  const sections = await Promise.all(
+    HONGGUO_SECTIONS.map(async (s) => {
+      const items = await loadSection(s);
+      // Chỉ dịch khi xem bản tiếng Việt; bản tiếng Anh và tiếng Trung giữ nguyên chữ gốc.
+      const localized = items && locale === 'vi' ? await localizeItemsToVi(items) : items;
+      return { section: s, items: localized };
+    }),
+  );
 
   return (
     <div className="min-h-screen bg-[#0B1220] text-[#F8FAFC] flex flex-col">
@@ -106,7 +114,7 @@ export default async function HongguoPage() {
           </p>
           <p className="text-xs text-[#94A3B8]">
             {t(
-              'Hồng Quả là sản phẩm của bên thứ ba. Trang này không thuộc về, không được Hồng Quả bảo trợ hay liên kết. Ảnh bìa thuộc quyền của chủ sở hữu tương ứng.',
+              'Hồng Quả là sản phẩm của bên thứ ba. Trang này không thuộc về, không được Hồng Quả bảo trợ hay liên kết. Ảnh bìa thuộc quyền của chủ sở hữu tương ứng. Tên, mô tả và thẻ phim được dịch tự động từ tiếng Trung nên có thể chưa chính xác.',
               'Hongguo is a third-party product. This page is not owned, sponsored or affiliated with Hongguo. Cover art belongs to its respective owners.',
               '红果为第三方产品。本页与红果无隶属、赞助或关联关系。封面图片归其各自权利人所有。',
             )}
