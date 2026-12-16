@@ -7,7 +7,7 @@ import { requireServerAdmin } from "@/lib/supabase/server";
  * Chạy được khi:
  *  - PROGEN_ENABLED=1 (mặc định tắt, để không lộ chức năng tốn credit ra production)
  *  - người gọi là admin (kiểm tra ở server, không tin client)
- *  - PROGEN_BRIDGE_URL trỏ tới server Progen, ví dụ https://progen.sonnestra.io.vn
+ *  - PROGEN_BRIDGE_URL trỏ tới server Progen, ví dụ https://<ten-mien-api>
  *  - PROGEN_BRIDGE_TOKEN khớp với PROGEN_TOKEN bên Progen (bắt buộc khi dùng VPS)
  *
  * Server Progen phải chạy trên máy đã cài Chrome và đăng nhập Google Flow.
