@@ -40,7 +40,7 @@ export default async function HongguoPage() {
   const locale = await getLocale();
   const t = (vi: string, en: string, zh: string) => pick<string>(locale, { vi, en, zh });
 
-  let bySection: Awaited<ReturnType<typeof loadSectionPages>> | null = null;
+  let bySection: Awaited<ReturnType<typeof loadSectionPagesCached>> | null = null;
   let status: { lastSuccessAt: string | null; ok: boolean } = { lastSuccessAt: null, ok: false };
   try {
     [bySection, status] = await Promise.all([

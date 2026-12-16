@@ -97,3 +97,6 @@
 
 ## Giảm còn 20 phim mỗi thể loại (v21)
 - `lib/hongguo/format.ts`: `PAGE_STEP` từ 50 xuống 20. Áp dụng cho lượt tải đầu của mỗi mục, lượt tải thêm khi cuộn, tìm kiếm và giới hạn của API.
+
+## Sửa lỗi build (v22)
+- `app/(app)/hongguo/page.tsx`: kiểu của `bySection` vẫn tham chiếu `loadSectionPages` sau khi import đổi sang `loadSectionPagesCached` (v20), gây lỗi `Cannot find name 'loadSectionPages'` khi build trên Netlify. Đã sửa.
