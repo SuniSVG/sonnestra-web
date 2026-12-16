@@ -17,26 +17,80 @@ type Props = {
   initialTotal: number;
   /** Số thẻ đầu tiên tải eager (phần trên màn hình). */
   eagerCount: number;
+  /**
+   * Server không đọc được dữ liệu: mục tự tải trang đầu ở trình duyệt. Trong lúc đó hiện skeleton,
+   * lỗi thì đợi rồi thử lại, không hiện thông báo lỗi.
+   */
+  deferred?: boolean;
 };
+
+const RETRY_MIN_MS = 2000;
+const RETRY_MAX_MS = 30000;
+
+async function requestPage(slug: string, locale: Locale, offset: number): Promise<{ items: HongguoItem[]; total: number }> {
+  const url = `/api/hongguo?section=${encodeURIComponent(slug)}&locale=${locale}&offset=${offset}&limit=${PAGE_STEP}`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return (await res.json()) as { items: HongguoItem[]; total: number };
+}
 
 /**
  * Một mục phim. Trang đầu do server render sẵn. Khi cuộn gần cuối mục, tải thêm PAGE_STEP phim
  * từ /api/hongguo. Trong lúc tải hiện skeleton.
  */
-export default function HongguoSection({ id, slug, title, href, locale, initialItems, initialTotal, eagerCount }: Props) {
+export default function HongguoSection({
+  id,
+  slug,
+  title,
+  href,
+  locale,
+  initialItems,
+  initialTotal,
+  eagerCount,
+  deferred = false,
+}: Props) {
   const t = (vi: string, en: string, zh: string) => pick<string>(locale, { vi, en, zh });
 
   const [items, setItems] = useState<HongguoItem[]>(initialItems);
   const [fetched, setFetched] = useState(initialItems.length);
   const [total, setTotal] = useState(initialTotal);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(deferred);
   const [failed, setFailed] = useState(false);
 
   // Ref để đọc giá trị mới nhất trong callback của IntersectionObserver.
   const fetchedRef = useRef(initialItems.length);
   const totalRef = useRef(initialTotal);
-  const loadingRef = useRef(false);
+  const loadingRef = useRef(deferred);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
+
+  // Trang server không đọc được dữ liệu: tự tải trang đầu, lỗi thì thử lại với độ trễ tăng dần.
+  useEffect(() => {
+    if (!deferred) return;
+    let cancelled = false;
+    const run = async (attempt: number) => {
+      try {
+        const data = await requestPage(slug, locale, 0);
+        if (cancelled) return;
+        fetchedRef.current = data.items.length;
+        totalRef.current = data.total;
+        loadingRef.current = false;
+        setItems(data.items);
+        setFetched(data.items.length);
+        setTotal(data.total);
+        setLoading(false);
+      } catch {
+        if (cancelled) return;
+        const delay = Math.min(RETRY_MIN_MS * 2 ** attempt, RETRY_MAX_MS);
+        window.setTimeout(() => {
+          if (!cancelled) void run(attempt + 1);
+        }, delay);
+      }
+    };
+    void run(0);
+    return () => {
+      cancelled = true;
+    };
+  }, [deferred, slug, locale]);
 
   const loadMore = async () => {
     if (loadingRef.current || fetchedRef.current >= totalRef.current) return;
@@ -44,12 +98,7 @@ export default function HongguoSection({ id, slug, title, href, locale, initialI
     setLoading(true);
     setFailed(false);
     try {
-      const url =
-        `/api/hongguo?section=${encodeURIComponent(slug)}&locale=${locale}` +
-        `&offset=${fetchedRef.current}&limit=${PAGE_STEP}`;
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = (await res.json()) as { items: HongguoItem[]; total: number };
+      const data = await requestPage(slug, locale, fetchedRef.current);
 
       if (data.items.length === 0) {
         // Không có gì thêm dù tổng số báo còn: dừng để tránh gọi lặp.
@@ -104,9 +153,11 @@ export default function HongguoSection({ id, slug, title, href, locale, initialI
         <p className="text-sm text-[#94A3B8]">{t('Chưa có phim.', 'No titles yet.', '暂无剧目。')}</p>
       ) : (
         <>
-          <p className="text-xs text-[#94A3B8]" aria-live="polite">
-            {t(`Hiển thị ${items.length} / ${total} phim`, `Showing ${items.length} of ${total} titles`, `显示 ${items.length} / ${total} 部`)}
-          </p>
+          {items.length > 0 && (
+            <p className="text-xs text-[#94A3B8]" aria-live="polite">
+              {t(`Hiển thị ${items.length} / ${total} phim`, `Showing ${items.length} of ${total} titles`, `显示 ${items.length} / ${total} 部`)}
+            </p>
+          )}
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-x-4 gap-y-6">
             {items.map((item, i) => (
               <PosterCard key={item.id} item={item} locale={locale} eager={i < eagerCount} />

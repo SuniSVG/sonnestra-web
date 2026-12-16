@@ -8,6 +8,7 @@ import { loadSectionPages, getSyncStatus } from '@/lib/hongguo/store';
 import { PAGE_STEP } from '@/lib/hongguo/format';
 import { primeCovers } from '@/lib/hongguo/preload';
 import HongguoSection from '@/components/hongguo/HongguoSection';
+import HongguoSearch from '@/components/hongguo/HongguoSearch';
 
 // Không khai báo revalidate: trang gọi headers() qua getLocale() nên là trang động.
 // Việc cache HTML được xử lý bằng Cache-Control trong next.config.ts (s-maxage) để CDN giữ bản render.
@@ -83,46 +84,41 @@ export default async function HongguoPage() {
           </p>
         </header>
 
-        {bySection === null ? (
-          <p className="text-sm text-[#94A3B8]">
-            {t('Chưa đọc được dữ liệu. Thử lại sau.', 'Data could not be loaded. Try again later.', '暂时无法读取数据，请稍后再试。')}
-          </p>
-        ) : (
-          <>
-            <nav aria-label={t('Mục', 'Sections', '分类')} className="overflow-x-auto py-1">
-              <ul className="flex gap-2 whitespace-nowrap">
-                {HONGGUO_SECTIONS.map((s, idx) => {
-                  const total = bySection.get(s.slug)?.total ?? 0;
-                  return (
-                    <li key={`nav-${s.slug}`}>
-                      <a href={`#hg-sec-${idx}`} className="inline-block text-xs sm:text-sm px-3 py-1.5 rounded-full border border-[#26324D] text-[#CBD5E1] hover:text-[#FF9F1C] hover:border-[#FF9F1C]/40 transition-colors">
-                        {pick<string>(locale, s.title)}
-                        {total > 0 && <span className="ml-1.5 text-[#94A3B8]">{total}</span>}
-                      </a>
-                    </li>
-                  );
-                })}
-              </ul>
-            </nav>
+        <HongguoSearch locale={locale}>
+          <nav aria-label={t('Mục', 'Sections', '分类')} className="overflow-x-auto py-1">
+            <ul className="flex gap-2 whitespace-nowrap">
+              {HONGGUO_SECTIONS.map((s, idx) => {
+                const total = bySection?.get(s.slug)?.total ?? 0;
+                return (
+                  <li key={`nav-${s.slug}`}>
+                    <a href={`#hg-sec-${idx}`} className="inline-block text-xs sm:text-sm px-3 py-1.5 rounded-full border border-[#26324D] text-[#CBD5E1] hover:text-[#FF9F1C] hover:border-[#FF9F1C]/40 transition-colors">
+                      {pick<string>(locale, s.title)}
+                      {total > 0 && <span className="ml-1.5 text-[#94A3B8]">{total}</span>}
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
 
-            {HONGGUO_SECTIONS.map((section, idx) => {
-              const page = bySection.get(section.slug);
-              return (
-                <HongguoSection
-                  key={`${section.kind}-${section.slug}`}
-                  id={`hg-sec-${idx}`}
-                  slug={section.slug}
-                  title={pick<string>(locale, section.title)}
-                  href={`${HONGGUO_SITE}/${section.kind}/${section.slug}`}
-                  locale={locale}
-                  initialItems={page?.items ?? []}
-                  initialTotal={page?.total ?? 0}
-                  eagerCount={idx === 0 ? 6 : 0}
-                />
-              );
-            })}
-          </>
-        )}
+          {HONGGUO_SECTIONS.map((section, idx) => {
+            const page = bySection?.get(section.slug);
+            return (
+              <HongguoSection
+                key={`${section.kind}-${section.slug}`}
+                id={`hg-sec-${idx}`}
+                slug={section.slug}
+                title={pick<string>(locale, section.title)}
+                href={`${HONGGUO_SITE}/${section.kind}/${section.slug}`}
+                locale={locale}
+                initialItems={page?.items ?? []}
+                initialTotal={page?.total ?? 0}
+                eagerCount={idx === 0 ? 6 : 0}
+                deferred={bySection === null}
+              />
+            );
+          })}
+        </HongguoSearch>
       </div>
     </div>
   );

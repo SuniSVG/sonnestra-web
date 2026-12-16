@@ -98,6 +98,27 @@ export async function loadSectionItems(
   };
 }
 
+/**
+ * Tìm phim theo tên (tiếng Việt và tiếng Trung gốc) trên toàn bộ bảng, không giới hạn theo mục.
+ * `query` phải đã qua normalizeSearchQuery. Kết quả sắp theo số tập giảm dần, giống các mục.
+ */
+export async function searchSeries(query: string, offset: number, limit: number, locale: Locale): Promise<SectionPage> {
+  if (!query) return { items: [], total: 0 };
+  const pattern = `*${query}*`;
+  const { data, error, count } = await db()
+    .from('hongguo_series')
+    .select(SERIES_COLUMNS, { count: 'exact' })
+    .or(`title.ilike.${pattern},title_vi.ilike.${pattern}`)
+    .order('episode_count', { ascending: false })
+    .order('id', { ascending: true })
+    .range(offset, offset + limit - 1);
+  if (error) throw new Error(error.message);
+  return {
+    items: ((data ?? []) as unknown as Row[]).map((r) => toItem(r, locale)),
+    total: count ?? 0,
+  };
+}
+
 /** Trang đầu của từng mục (dùng khi render HTML). */
 export async function loadSectionPages(slugs: string[], limit: number, locale: Locale): Promise<Map<string, SectionPage>> {
   const entries = await Promise.all(

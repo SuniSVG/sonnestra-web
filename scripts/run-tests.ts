@@ -40,6 +40,7 @@ import { runPixelTests } from '../tests/pixel.test.ts';
 import { runPixelMotionTests } from '../tests/pixel-motion.test.ts';
 import { runPixelGifTests } from '../tests/pixel-gif.test.ts';
 import { runCharacterFourViewsTests } from '../tests/character-four-views.test.ts';
+import { runHongguoSearchTests } from '../tests/hongguo-search.test.ts';
 
 async function main() {
   console.log('========================================');
@@ -68,6 +69,7 @@ async function main() {
     runProfileTests();
     runFreeVideoTests();
     runFreeImageTests();
+    runHongguoSearchTests();
     runLookbookGraphTests();
     runLookbookProgressTests();
     runN8nSignatureTests();

@@ -21,3 +21,21 @@ export function formatApproxTotal(totalSec: number): string {
 
 /** Số phim tải mỗi lượt cho mỗi mục (ban đầu và mỗi lần cuộn thêm). */
 export const PAGE_STEP = 50;
+
+/** Độ dài tối đa của từ khóa tìm kiếm (ký tự). */
+export const SEARCH_MAX_LEN = 60;
+
+/**
+ * Làm sạch từ khóa trước khi đưa vào bộ lọc PostgREST (ilike, or). Bỏ các ký tự có nghĩa đặc biệt
+ * trong cú pháp lọc hoặc là wildcard: dấu phẩy, ngoặc, nháy, dấu gạch chéo ngược, %, _ và *.
+ * Gộp khoảng trắng và cắt độ dài. Trả về '' nếu không còn chữ nào.
+ */
+export function normalizeSearchQuery(raw: string): string {
+  return raw
+    .normalize('NFC')
+    .replace(/[,()"'\\%_*]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, SEARCH_MAX_LEN)
+    .trim();
+}

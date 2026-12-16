@@ -70,3 +70,22 @@
 - `app/(app)/hongguo/loading.tsx`: skeleton hiện ngay khi trang đang tải, trước khi danh sách xuất hiện.
 - Skeleton 6 thẻ hiện ở cuối mục trong lúc tải thêm.
 - `middleware.ts` và `next.config.ts`: `/api/hongguo` cũng không có `Vary: Cookie` và có Cache-Control giống trang.
+
+## Tìm kiếm theo tên (v18)
+- Ô tìm kiếm trên `/hongguo` (`components/hongguo/HongguoSearch.tsx`, client). Gõ được tìm theo tên, debounce 300 ms.
+  Khi có từ khóa, kết quả thay các mục bằng một lưới phim, có cuộn để tải thêm như các mục. Xóa từ khóa (nút ×, phím Esc) thì hiện lại các mục.
+- Từ khóa lưu trên URL (`/hongguo?q=...`, dùng replaceState) nên tải lại hoặc quay lại vẫn giữ kết quả, và đường dẫn có thể chia sẻ.
+- `app/api/hongguo/route.ts`: thêm `?q=` (không cần `section`). Gọi `searchSeries` trong `lib/hongguo/store.ts`,
+  tìm trên `title` và `title_vi` (ilike, không phân biệt hoa thường) trên toàn bảng `hongguo_series`.
+- `normalizeSearchQuery` trong `lib/hongguo/format.ts`: bỏ ký tự đặc biệt của cú pháp lọc PostgREST và wildcard, cắt tối đa 60 ký tự.
+- Test: `tests/hongguo-search.test.ts`.
+- Giới hạn hiện tại:
+  - Không khớp không dấu: gõ "tong tai" không tìm ra "Tổng tài". Muốn có cần bật extension `unaccent` trên Supabase và đổi bộ lọc.
+  - Chỉ tìm theo tên. Không tìm theo thẻ (tags) hay mô tả.
+- Cache: `/api/hongguo` vẫn dùng `s-maxage=900` theo từng URL, nên mỗi từ khóa được CDN cache riêng. HTML của trang không đổi theo `q`.
+
+## Skeleton khi server không đọc được dữ liệu (v19)
+- Trước đây khi `loadSectionPages` lỗi, trang hiện "Chưa đọc được dữ liệu. Thử lại sau.".
+- Giờ mỗi mục vẫn render skeleton. `HongguoSection` có prop `deferred`: mục tự gọi `/api/hongguo` để lấy trang đầu ở trình duyệt.
+  Lỗi thì thử lại với độ trễ tăng dần (2 s, 4 s, ... tối đa 30 s) và skeleton vẫn hiện.
+- `app/(app)/hongguo/page.tsx`: bỏ nhánh thông báo lỗi. Thanh mục và tìm kiếm vẫn hiển thị.
