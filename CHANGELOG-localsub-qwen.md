@@ -54,3 +54,11 @@
 - Kiểm thử: VPS `tests/translate-publish.test.ts` (9 ca). Web `tests/translate-queue.test.ts` (đăng ký trong `scripts/run-tests.ts`).
 - Lưu ý: job do admin tạo vẫn trừ 1 credit như thường. Cần đảm bảo tài khoản admin còn credit.
 - Lưu ý: nginx phải cho phép body tới 2 GB cho `/ingest/admin/source/`, giống đường `/admin/public/`.
+
+## Tối ưu nhận diện và dịch (v105)
+- Cắt đoạn tối đa 10 giây (trước là 15), ưu tiên chỗ ngắt câu; bỏ im lặng ở hai đầu đoạn; không gửi đoạn im lặng.
+- Nhận dạng 3 đoạn song song.
+- Câu tiếng Trung/Nhật dài được tách thành nhiều phụ đề.
+- Không còn cắt từ lặp giữa hai đoạn nối tiếp nhau.
+- Dịch kèm 4 câu ngữ cảnh, lô hỏng được chia đôi, bản dịch còn sót chữ gốc được dịch lại.
+- Chưa áp dụng cho mã trên VPS (engine/qwen-segments.ts, translate/batch.ts).

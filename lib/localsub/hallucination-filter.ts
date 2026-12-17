@@ -158,8 +158,33 @@ function isNoiseOrBracketedOnly(text: string): boolean {
   return alnum.length === 0;
 }
 
+function wrapCjk(text: string, maxChars: number): string[] {
+  if (text.length <= maxChars) return [text];
+  const out: string[] = [];
+  let buffer = '';
+  for (const clause of text.split(/(?<=[。！？，；、.!?,;])/)) {
+    if (buffer && buffer.length + clause.length > maxChars) {
+      out.push(buffer.trim());
+      buffer = '';
+    }
+    buffer += clause;
+    // Câu dài không có dấu: chia đều để không còn mẩu một hai chữ.
+    if (buffer.length > maxChars) {
+      const size = Math.ceil(buffer.length / Math.ceil(buffer.length / maxChars));
+      while (buffer.length > size) {
+        out.push(buffer.slice(0, size).trim());
+        buffer = buffer.slice(size);
+      }
+    }
+  }
+  if (buffer.trim()) out.push(buffer.trim());
+  return out;
+}
+
 function splitTextForSubtitle(text: string, maxChars: number): string[] {
   const cleaned = text.replace(/\s+/g, ' ').trim();
+  // Chữ Trung/Nhật không có dấu cách và chiếm gấp đôi bề ngang: tách theo dấu câu, rồi theo số chữ.
+  if (/[\u3040-\u30ff\u3400-\u9fff]/.test(cleaned)) return wrapCjk(cleaned, Math.ceil(maxChars / 2));
   if (cleaned.length <= maxChars) return [cleaned];
 
   // First try splitting at sentence/clause punctuation
@@ -350,12 +375,16 @@ export function filterAndBuildCues(
       const timeGap = start - prev.end;
 
       // Exact or near-duplicate chunk across window/stride boundary
+      // Chỉ coi là trùng khi hai đoạn chồng thời gian (timeGap < 0). Đoạn nối tiếp nhau
+      // có thể lặp chữ hợp lệ (好的 好的, "Được rồi" rồi "Rồi được"), không được xóa.
+      const overlapping = timeGap < 0;
+      const enoughWords = norm.split(' ').filter(Boolean).length >= 4;
       if (
-        (norm === lastNormalized &&
-          (Math.abs(start - lastStart) < 4 || timeGap < 1.5)) ||
-        (timeGap < 2.2 && getWordOverlapSimilarity(prev.text, rawText) >= 0.78)
+        overlapping &&
+        (norm === lastNormalized ||
+          (enoughWords && getWordOverlapSimilarity(prev.text, rawText) >= 0.78))
       ) {
-        if (rawText.length > prev.text.length && timeGap < 2.2) {
+        if (rawText.length > prev.text.length) {
           prev.text = rawText;
         }
         if (start <= prev.end + 1.5) {
@@ -366,7 +395,8 @@ export function filterAndBuildCues(
       }
 
       // Trim duplicated stride prefix words if overlapping closely in time
-      if (timeGap < 1.8) {
+      // Chỉ cắt chữ trùng khi hai đoạn thật sự chồng thời gian; đoạn nối tiếp nhau có thể lặp từ hợp lệ.
+      if (timeGap < 0) {
         const trimmed = trimOverlapPrefix(prev.text, rawText);
         if (!trimmed) {
           prev.end = Math.max(prev.end, end);

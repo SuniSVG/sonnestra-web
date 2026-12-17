@@ -20,9 +20,10 @@ import { pick } from '@/lib/i18n/pick';
 type Stage = 'idle' | 'debiting' | 'extracting' | 'transcribing' | 'translating' | 'done' | 'error' | 'cancelled';
 
 const TRANSLATORS = [
-  { id: 'qwen-omni', label: 'Online · Qwen3.5-Omni (khuyến nghị, có thử lại)', labelEn: 'Online · Qwen3.5-Omni (recommended, with retry)' },
+  { id: 'transformers-nllb', label: 'Cục bộ · NLLB-200 (khuyến nghị, chạy trong trình duyệt, không cần key, tải ~600 MB lần đầu)', labelEn: 'Local · NLLB-200 (recommended, runs in browser, no key, ~600 MB first download)' },
+  { id: 'chrome-builtin', label: 'Cục bộ · Chrome Translator của Google (nhanh, chỉ Chrome)', labelEn: 'Local · Google Chrome Translator (fast, Chrome only)' },
+  { id: 'qwen-omni', label: 'Online · Qwen3.5-Omni (có ngữ cảnh, cần mạng)', labelEn: 'Online · Qwen3.5-Omni (with context, needs network)' },
   { id: 'transformers-opus', label: 'Offline · Opus-MT (trong trình duyệt)', labelEn: 'Offline · Opus-MT (in browser)' },
-  { id: 'transformers-nllb', label: 'Offline · NLLB-200 (chính xác hơn, ~600 MB)', labelEn: 'Offline · NLLB-200 (more accurate, ~600 MB)' },
   { id: 'mymemory', label: 'Online · MyMemory (giới hạn lượt)', labelEn: 'Online · MyMemory (rate-limited)' },
 ] as const;
 
@@ -64,7 +65,7 @@ export default function TranslateStudio() {
   const [duration, setDuration] = useState<number | null>(null);
   const [sourceLang, setSourceLang] = useState('en');
   const [targetLang, setTargetLang] = useState('vi');
-  const [translatorId, setTranslatorId] = useState<(typeof TRANSLATORS)[number]['id']>('qwen-omni');
+  const [translatorId, setTranslatorId] = useState<(typeof TRANSLATORS)[number]['id']>('transformers-nllb');
   /** Tiêu đề và tên file tự động (Qwen3.5-Omni). Null khi chưa dịch xong. */
   const [autoTitle, setAutoTitle] = useState<TitleResult | null>(null);
   const [stage, setStage] = useState<Stage>('idle');

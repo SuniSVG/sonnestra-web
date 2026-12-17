@@ -5,8 +5,8 @@ import type { RawWhisperChunk } from '@/lib/localsub/hallucination-filter';
 import {
   asrText,
   encodeWav16,
-  planSegments,
-  silenceSpans,
+  mapPool,
+  speechSegments,
   stripThink,
   withRetry,
 } from './pure';
@@ -48,32 +48,38 @@ export async function qwenTranscribe(
   duration: number,
   opts: { language: string; onProgress?: (pct: number) => void; signal?: AbortSignal },
 ): Promise<QwenTranscribeResult> {
-  const spans = planSegments(duration, silenceSpans(pcm));
-  const chunks: RawWhisperChunk[] = [];
-  let detected = '';
-  for (let i = 0; i < spans.length; i++) {
+  const spans = speechSegments(pcm, duration);
+  let done = 0;
+  // 3 đoạn song song: nhanh hơn mà ít bị Space công khai giới hạn.
+  const results = await mapPool(spans, 3, async (span, i) => {
     if (opts.signal?.aborted) throw new Error('ABORTED');
-    const span = spans[i];
     const s = Math.floor(span.start * 16000);
     const e = Math.min(pcm.length, Math.ceil(span.end * 16000));
     const wav = encodeWav16(pcm.subarray(s, e), 16000);
     // File có tên và đuôi .wav, để Space nhận đúng kiểu file (Blob trơn bị gửi với tên "blob").
     const file = new File([wav as BlobPart], `segment-${i}.wav`, { type: 'audio/wav' });
-    const res: any = await withRetry(async () => {
-      const client = await spaceClient(QWEN_ASR_SPACE);
-      return client.predict('/asr_inference', {
-        audio_file: handle_file(file),
-        context: '',
-        language: opts.language,
-        enable_itn: false,
-      });
-    });
-    const r = asrText(Array.isArray(res?.data) ? res.data : []);
-    if (!detected && r.language) detected = r.language;
-    if (r.text) chunks.push({ timestamp: [span.start, span.end], text: r.text });
-    opts.onProgress?.(Math.round(((i + 1) / spans.length) * 100));
-  }
-  return { chunks, detectedLanguage: detected };
+    const res: any = await withRetry(
+      async () => {
+        if (opts.signal?.aborted) throw new Error('ABORTED');
+        const client = await spaceClient(QWEN_ASR_SPACE);
+        return client.predict('/asr_inference', {
+          audio_file: handle_file(file),
+          context: '',
+          language: opts.language,
+          enable_itn: false,
+        });
+      },
+      { tries: 4 },
+    );
+    opts.onProgress?.(Math.round((++done / spans.length) * 100));
+    return asrText(Array.isArray(res?.data) ? res.data : []);
+  });
+
+  const chunks: RawWhisperChunk[] = [];
+  results.forEach((r, i) => {
+    if (r.text) chunks.push({ timestamp: [spans[i].start, spans[i].end], text: r.text });
+  });
+  return { chunks, detectedLanguage: results.find((r) => r.language)?.language ?? '' };
 }
 
 /** Gửi một lượt văn bản đến Qwen3.5-Omni và trả về phần trả lời (đã bỏ <think>). */

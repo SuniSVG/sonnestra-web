@@ -1,20 +1,21 @@
 import type { SubtitleTranslatorProvider } from './types';
-import { buildTranslationPrompt, chunkForTranslation, parseTranslationReply, TranslationParseError } from '../qwen/pure';
-import { withRetry } from '../qwen/pure';
+import { translateLines } from '../qwen/pure';
 import { qwenChat } from '../qwen/client';
+import { transformersNllbTranslator } from './transformers-translator';
 
 const SYSTEM = 'Bạn là biên dịch viên phụ đề. Chỉ trả về mảng JSON đúng yêu cầu.';
-const PARSE_ATTEMPTS = 3;
 
 /**
- * Bộ dịch Qwen3.5-Omni (Space công khai). Dịch theo lô, mỗi lô được thử lại khi JSON hỏng hoặc thiếu id,
- * và được thử lại khi Space lỗi tạm. Không ghép phụ đề thiếu câu.
+ * Bộ dịch Qwen3.5-Omni (Space công khai) là bộ dịch chính: dịch theo lô kèm ngữ cảnh,
+ * giữ xưng hô và tên Hán Việt tốt hơn bộ dịch chạy trong trình duyệt.
+ * Nếu Space lỗi kéo dài (ví dụ 429 hoặc Space ngừng), tự chuyển sang NLLB-200 chạy trong trình duyệt
+ * để video không hỏng. Không chuyển khi người dùng hủy hoặc khi nguồn là "auto" (NLLB cần mã ngôn ngữ cụ thể).
  */
 export const qwenOmniTranslator: SubtitleTranslatorProvider = {
   id: 'qwen-omni',
   name: 'Qwen3.5-Omni (Hugging Face Space)',
   shortLabel: 'Qwen3.5-Omni',
-  description: 'Dịch cả lô câu bằng Qwen3.5-Omni qua Hugging Face Space công khai. Cần mạng.',
+  description: 'Dịch cả lô câu bằng Qwen3.5-Omni qua Hugging Face Space công khai. Cần mạng. Tự chuyển sang NLLB-200 trong trình duyệt nếu Space lỗi.',
   modeLabel: 'Online · Qwen3.5-Omni',
   isOffline: false,
   async isAvailable() {
@@ -22,36 +23,20 @@ export const qwenOmniTranslator: SubtitleTranslatorProvider = {
   },
   async translateBatch(texts, ctx) {
     if (ctx.sourceLang === ctx.targetLang) return [...texts];
-    const chunks = chunkForTranslation(texts);
-    const out: string[] = new Array(texts.length);
-    let done = 0;
-    for (const chunk of chunks) {
-      if (ctx.signal?.aborted) throw new Error('ABORTED');
-      const ids = chunk.map((l) => l.id);
-      let map: Map<number, string> | null = null;
-      let lastErr = '';
-      for (let attempt = 1; attempt <= PARSE_ATTEMPTS && !map; attempt++) {
-        try {
-          const reply = await withRetry(() =>
-            qwenChat({
-              system: SYSTEM,
-              prompt: buildTranslationPrompt(chunk, ctx.sourceLang, ctx.targetLang),
-              signal: ctx.signal,
-            }),
-          );
-          map = parseTranslationReply(reply, ids);
-        } catch (e) {
-          if (!(e instanceof TranslationParseError)) throw e;
-          lastErr = e.message;
-        }
-      }
-      if (!map) throw new Error(`Dịch lô thất bại sau ${PARSE_ATTEMPTS} lần: ${lastErr}`);
-      for (const l of chunk) {
-        out[l.id - 1] = map.get(l.id)!;
-        done++;
-      }
-      ctx.onProgress?.(done, texts.length);
+    try {
+      return await translateLines(
+        texts,
+        ctx.sourceLang,
+        ctx.targetLang,
+        (prompt) => qwenChat({ system: SYSTEM, prompt, signal: ctx.signal }),
+        ctx.onProgress,
+        (index, text) => console.warn(`[localsub] Câu ${index + 1} không dịch được, giữ nguyên: ${text}`),
+      );
+    } catch (e) {
+      const aborted = ctx.signal?.aborted || (e instanceof Error && e.message === 'ABORTED');
+      if (aborted || ctx.sourceLang === 'auto') throw e;
+      ctx.onProgress?.(0, texts.length, 'Qwen đang lỗi, chuyển sang NLLB-200 trong trình duyệt...');
+      return transformersNllbTranslator.translateBatch(texts, ctx);
     }
-    return out;
   },
 };

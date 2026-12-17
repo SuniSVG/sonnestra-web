@@ -8,10 +8,14 @@ import {
   planSegments,
   qwenAsrLanguage,
   silenceSpans,
+  speechSegments,
+  mapPool,
+  translateLines,
   stripThink,
   TranslationParseError,
   withRetry,
 } from '../lib/localsub/qwen/pure.ts';
+import { filterAndBuildCues } from '../lib/localsub/hallucination-filter.ts';
 
 export async function runLocalsubQwenTests() {
   console.log('\n--- Testing LocalSub Qwen (ASR, dịch, thử lại) ---');
@@ -84,4 +88,23 @@ export async function runLocalsubQwenTests() {
   check(parseErr, 'Thiếu id phải ném TranslationParseError để thử lại lô');
   check(stripThink('<think>nghĩ [x]</think>[{"id":1,"text":"a"}]') === '[{"id":1,"text":"a"}]', 'Bỏ khối suy luận trước khi đọc JSON');
   console.log('✓ Chia lô và đọc bản dịch đúng');
+
+  // Đoạn nói: bỏ im lặng, cắt khi không có khoảng lặng
+  const speech = speechSegments(pcm, 6);
+  check(speech.length === 2 && speech[0].end < 2.4 && speech[1].start > 3.7, 'Mốc phụ đề không được gồm khoảng im lặng');
+  check(speechSegments(new Float32Array(sr * 3), 3).length === 0, 'Âm thanh im lặng không gửi lên Space');
+  check(planSegments(25, []).every((s) => s.end - s.start <= 10), 'Không có khoảng lặng vẫn giữ tối đa 10 giây');
+  check((await mapPool([3, 1, 2], 2, async (n) => n * 2)).join() === '6,2,4', 'Song song phải giữ thứ tự');
+
+  // Lô lỗi được chia đôi
+  const out = await translateLines(['a', 'b'], 'en', 'vi', async (p) => {
+    const lines = JSON.parse(p.slice(p.lastIndexOf('\n') + 1)) as { id: number; src: string }[];
+    return lines.length > 1 ? 'hỏng' : JSON.stringify(lines.map((l) => ({ id: l.id, text: l.src.toUpperCase() })));
+  });
+  check(out.join() === 'A,B', 'Lô hỏng phải được chia nhỏ để dịch tiếp');
+
+  // Câu tiếng Trung dài phải được tách
+  const zh = filterAndBuildCues([{ timestamp: [0, 8], text: '我们今天要去北京看望一位很久没有见面的老朋友然后一起吃饭聊天到很晚才回家' }], 8).cues;
+  check(zh.length > 1 && zh.every((c) => c.text.length <= 30), 'Câu tiếng Trung dài phải tách thành nhiều phụ đề');
+  console.log('✓ Đoạn nói, dịch chia lô và tách câu tiếng Trung đúng');
 }
