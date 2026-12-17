@@ -13,7 +13,7 @@ const TOOLS = [
   { icon: Film, server: 'sonnestra', items: 'sonnestra_create_and_download (tạo video, chờ, tải MP4)' },
   { icon: Plug, server: 'sonnestra_pika_audio', items: 'sonnestra_create_video_with_audio (Pika H3 Flex, có ảnh tham chiếu)' },
   { icon: Mic, server: 'sonnestra_voice', items: 'sonnestra_create_and_download_voice (giọng VieNeu, tải WAV)' },
-  { icon: Music, server: 'sonnestra_music', items: 'sonnestra_create_and_download_music (nhạc MiniMax, tải mp3/wav)' },
+  { icon: Music, server: 'sonnestra_music', items: 'sonnestra_create_and_download_music (nhạc Artes 1.0 Music, tải mp3/wav)' },
 ];
 
 const STEPS = [

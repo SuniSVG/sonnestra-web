@@ -330,7 +330,10 @@ export function translateTokenCost(durationSeconds: number): number {
   return Math.max(1, Math.ceil((seconds * 5) / 100));
 }
 
-/* ───────────── Tạo nhạc (MiniMax-Music3) ───────────── */
+/* ───────────── Tạo nhạc (Artes 1.0 Music) ───────────── */
+
+/** Tên model nhạc hiển thị cho người dùng. */
+export const MUSIC_MODEL_NAME = 'Artes 1.0 Music';
 
 export const MUSIC_MIN_SECONDS = 5;
 export const MUSIC_MAX_SECONDS = 300;
@@ -342,7 +345,7 @@ export function musicCreditCost(seconds: number): number {
 }
 /** Nhãn provider cho job nhạc. */
 export function musicProviderLabel(): string {
-  return 'minimax-music-3';
+  return 'artes-1.0-music';
 }
 
 /* ───────────── Pixel hóa (job kind pixel) ───────────── */

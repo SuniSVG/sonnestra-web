@@ -25,7 +25,7 @@ export default function MusicPage() {
             next="/music"
             title={pick(locale, { en: 'Sign in to create music', vi: 'Đăng nhập để tạo nhạc' })}
             description={
-              pick(locale, { en: 'Songs are created with MiniMax-Music3 and tokens are deducted from your account. Sign in to start.', vi: 'Bài nhạc được tạo bằng MiniMax-Music3 và trừ token trên tài khoản của bạn. Đăng nhập để bắt đầu.' })
+              pick(locale, { en: 'Songs are created with Artes 1.0 Music and tokens are deducted from your account. Sign in to start.', vi: 'Bài nhạc được tạo bằng Artes 1.0 Music và trừ token trên tài khoản của bạn. Đăng nhập để bắt đầu.' })
             }
           >
             <MusicContent />

@@ -162,7 +162,7 @@ export const PAGE_SEO = {
       zh: 'SONNESTRA 平台 - AI 视频、语音、音乐与 MCP',
     },
     description: {
-      vi: 'SONNESTRA Platform: tạo video AI, giọng đọc VieNeu tiếng Việt, nhạc MiniMax, ảnh, quảng cáo ngắn và tích hợp MCP cho Antigravity.',
+      vi: 'SONNESTRA Platform: tạo video AI, giọng đọc VieNeu tiếng Việt, nhạc Artes 1.0 Music, ảnh, quảng cáo ngắn và tích hợp MCP cho Antigravity.',
       en: 'SONNESTRA Platform: AI video, Vietnamese voice (VieNeu-TTS), music, images, short ads and MCP integration for Antigravity.',
       zh: 'SONNESTRA 平台：AI 视频生成、越南语语音 VieNeu-TTS、音乐、图片、短广告以及 Antigravity 的 MCP 集成。',
     },

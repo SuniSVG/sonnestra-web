@@ -79,7 +79,7 @@ export interface JobOptions {
   };
   /** Tuỳ chọn giọng đọc VieNeu (kind voice). */
   voice?: { text: string; voice?: string; gender?: 'nu' | 'nam'; speed?: number };
-  /** Tuỳ chọn tạo nhạc (MiniMax-Music3). */
+  /** Tuỳ chọn tạo nhạc (Artes 1.0 Music). */
   music?: {
     mode: 'simple' | 'studio';
     title?: string;

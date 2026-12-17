@@ -163,7 +163,7 @@ export const createJobSchema = z.object({
   minimalAds: minimalAdsSchema.optional(),
   affiliate: affiliateOptionsSchema.optional(),
   translate: translateOptionsSchema.optional(),
-  /** Tạo nhạc (MiniMax-Music3). Simple: mô tả. Studio: lời, global metadata, giọng hát, arrangement. */
+  /** Tạo nhạc (Artes 1.0 Music). Simple: mô tả. Studio: lời, global metadata, giọng hát, arrangement. */
   music: z
     .object({
       mode: z.enum(['simple', 'studio']).default('simple'),

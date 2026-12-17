@@ -141,7 +141,7 @@ File tải về có định dạng `wav`. Job không nhận `referenceImages` ha
 
 ### Nhạc (`kind: music`)
 
-Tạo bài nhạc bằng MiniMax-Music3. Trường `prompt` là mô tả bài hát, tối thiểu 10 ký tự.
+Tạo bài nhạc bằng Artes 1.0 Music. Trường `prompt` là mô tả bài hát, tối thiểu 10 ký tự.
 
 ```json
 { "kind": "music", "prompt": "Bài nhạc acoustic nhẹ nhàng về buổi sáng Hà Nội",
