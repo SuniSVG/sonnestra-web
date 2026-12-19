@@ -1,6 +1,8 @@
 'use client';
 
-import type { ArtesErrorCode, ArtifactDTO, ConversationDTO, MessageDTO } from './types';
+import type {
+  ArtesErrorCode, ArtifactDTO, ConversationDTO, FeedbackDTO, FeedbackReason, FeedbackRating, MessageDTO,
+} from './types';
 
 /** Lỗi phía trình duyệt, mang mã để hiển thị đúng thông điệp. */
 export class ArtesClientError extends Error {
@@ -39,16 +41,36 @@ export interface ChatAccepted {
   title: string;
 }
 
+export interface FeedbackBody {
+  rating: FeedbackRating;
+  reasons?: FeedbackReason[];
+  comment?: string;
+  correctedText?: string | null;
+}
+
 export const api = {
   list: (q: string) =>
     apiJson<{ items: ConversationDTO[] }>(`/api/artes-chat/conversations${q ? `?q=${encodeURIComponent(q)}` : ''}`),
   get: (id: string) =>
-    apiJson<{ conversation: ConversationDTO; messages: MessageDTO[]; artifacts: ArtifactDTO[] }>(
-      `/api/artes-chat/conversations/${id}`,
-    ),
-  /** Gửi câu hỏi (hoặc tạo lại). Server trả 202 ngay; câu trả lời đến sau qua get(). */
-  chat: (body: { conversationId?: string; message?: string; regenerate?: true }) =>
+    apiJson<{
+      conversation: ConversationDTO;
+      messages: MessageDTO[];
+      artifacts: ArtifactDTO[];
+      feedback: FeedbackDTO[];
+    }>(`/api/artes-chat/conversations/${id}`),
+  /** Gửi câu hỏi, tạo lại hoặc sửa tin. Server trả 202 ngay; câu trả lời đến sau qua get(). */
+  chat: (body: { conversationId?: string; message?: string; regenerate?: true; editMessageId?: string }) =>
     apiJson<ChatAccepted>('/api/artes-chat/chat', { method: 'POST', body: JSON.stringify(body) }),
+  /** Dừng một tin đang sinh. Câu trả lời dở (nếu có) vẫn được giữ. */
+  stop: (messageId: string) =>
+    apiJson<{ stopped: boolean }>(`/api/artes-chat/messages/${messageId}/stop`, { method: 'POST' }),
+  feedback: (messageId: string, body: FeedbackBody) =>
+    apiJson<{ feedback: FeedbackDTO }>(`/api/artes-chat/messages/${messageId}/feedback`, {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    }),
+  clearFeedback: (messageId: string) =>
+    apiJson<void>(`/api/artes-chat/messages/${messageId}/feedback`, { method: 'DELETE' }),
   patch: (id: string, body: { title?: string; isPinned?: boolean; archived?: boolean }) =>
     apiJson<{ conversation: ConversationDTO }>(`/api/artes-chat/conversations/${id}`, {
       method: 'PATCH',

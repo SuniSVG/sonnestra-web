@@ -1,21 +1,25 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { PanelLeft, Table2 } from 'lucide-react';
+import { Copy, Download, PanelLeft, Table2, Volume2 } from 'lucide-react';
 import Sidebar from './Sidebar';
 import ArtesCharacter from './ArtesCharacter';
 import MessageList from './MessageList';
 import Composer from './Composer';
 import PanelBang from './PanelBang';
+import { useArtesSpeech } from './useArtesSpeech';
+import { useVieneuRuntime } from '@/components/voice/useVoiceRuntime';
 import { api, ArtesClientError } from '@/lib/artes-chat/client';
 import { USER_MESSAGES } from '@/lib/artes-chat/errors';
-import { isInflight } from '@/lib/artes-chat/status';
-import type { ArtifactDTO, ConversationDTO, MessageDTO } from '@/lib/artes-chat/types';
+import { isInflight, isStoppable } from '@/lib/artes-chat/status';
+import { buildTranscript, transcriptFilename } from '@/lib/artes-chat/transcript';
+import type { FeedbackDetails } from './FeedbackPanel';
+import type { ArtifactDTO, ConversationDTO, FeedbackDTO, MessageDTO } from '@/lib/artes-chat/types';
 import { ARTES_PERSONA } from '@/lib/artes-chat/persona';
 
 /**
  * Web chỉ RENDER. Mọi nội dung hiển thị lấy từ Supabase qua API:
- * sau khi gửi, giao diện hỏi lại (poll) cho đến khi tin trợ lý không còn pending.
+ * sau khi gửi, giao diện hỏi lại (poll) cho đến khi tin trợ lý không còn chờ.
  * Không giữ hội thoại trong bộ nhớ trang: tải lại vẫn thấy đủ.
  */
 
@@ -44,6 +48,7 @@ function placeholderUser(content: string): MessageDTO {
     latencyMs: null,
     tokensInEst: 0,
     tokensOutEst: 0,
+    replacesId: null,
     createdAt: new Date().toISOString(),
   };
 }
@@ -54,18 +59,43 @@ export default function ArtesChatApp() {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [messages, setMessages] = useState<MessageDTO[]>([]);
   const [artifacts, setArtifacts] = useState<ArtifactDTO[]>([]);
+  const [feedback, setFeedback] = useState<Record<string, FeedbackDTO>>({});
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [sideOpen, setSideOpen] = useState(true);
   const [panelOpen, setPanelOpen] = useState(false);
   const [activeArtifact, setActiveArtifact] = useState<string | null>(null);
+
   const artifactCount = useRef(0);
+  /** Hội thoại đang hiển thị. Dùng để bỏ kết quả đến muộn của hội thoại cũ. */
+  const activeRef = useRef<string | null>(null);
+  const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const prevInflight = useRef(false);
+
+  const speech = useArtesSpeech();
+  const runtime = useVieneuRuntime();
 
   const inflight = messages.some((m) => isInflight(m.status));
+  const stoppableId = messages.find((m) => isStoppable(m.status))?.id ?? null;
   const busy = sending || inflight;
 
   const queryRef = useRef(query);
-  queryRef.current = query;
+  useEffect(() => {
+    queryRef.current = query;
+  }, [query]);
+
+  const flash = useCallback((text: string) => {
+    setNotice(text);
+    if (noticeTimer.current) clearTimeout(noticeTimer.current);
+    noticeTimer.current = setTimeout(() => setNotice(null), 2200);
+  }, []);
+
+  const selectConversation = (id: string | null) => {
+    activeRef.current = id;
+    setActiveId(id);
+  };
 
   const refreshList = useCallback(async () => {
     try {
@@ -76,13 +106,17 @@ export default function ArtesChatApp() {
     }
   }, []);
 
-  /** Đọc lại trạng thái hội thoại từ Supabase và thay thế hiển thị. */
-  const sync = useCallback(async (id: string) => {
+  /**
+   * Đọc lại hội thoại từ Supabase. Kết quả của hội thoại không còn hiển thị bị bỏ.
+   * announce: khi có bảng mới xuất hiện (từ lượt đang chờ), mở panel Bảng.
+   */
+  const sync = useCallback(async (id: string, announce = false) => {
     const r = await api.get(id);
+    if (activeRef.current !== id) return r;
     setMessages(r.messages);
     setArtifacts(r.artifacts);
-    if (r.artifacts.length > artifactCount.current) {
-      // Có bảng mới: mở panel ở mục mới nhất.
+    setFeedback(Object.fromEntries(r.feedback.map((f) => [f.messageId, f])));
+    if (announce && r.artifacts.length > artifactCount.current) {
       setActiveArtifact(r.artifacts[r.artifacts.length - 1].id);
       setPanelOpen(true);
     }
@@ -105,16 +139,20 @@ export default function ArtesChatApp() {
   };
 
   const loadConversation = useCallback(async (id: string) => {
+    selectConversation(id);
+    setEditingId(null);
+    artifactCount.current = 0;
     try {
       await sync(id);
-      setActiveId(id);
       setError(null);
       setUrl(id);
     } catch (err) {
+      if (activeRef.current !== id) return;
       setUrl(null);
-      setActiveId(null);
+      selectConversation(null);
       setMessages([]);
       setArtifacts([]);
+      setFeedback({});
       setError(errMessage(err));
     }
   }, [sync]);
@@ -128,17 +166,30 @@ export default function ArtesChatApp() {
   useEffect(() => {
     if (!activeId || !inflight) return;
     const t = setInterval(() => {
-      sync(activeId)
+      sync(activeId, true)
         .then(() => refreshList())
         .catch((err) => setError(errMessage(err)));
     }, POLL_MS);
     return () => clearInterval(t);
   }, [activeId, inflight, sync, refreshList]);
 
+  // Chế độ tự đọc: khi lượt trả lời vừa xong, đọc tin trợ lý cuối cùng.
+  const { autoRead, speak } = speech;
+  useEffect(() => {
+    const was = prevInflight.current;
+    prevInflight.current = inflight;
+    if (!was || inflight || !autoRead) return;
+    const last = [...messages].reverse().find((m) => m.role === 'assistant');
+    if (last && last.status === 'complete') void speak(last.id, last.content);
+  }, [inflight, messages, autoRead, speak]);
+
   const newChat = () => {
-    setActiveId(null);
+    speech.stop();
+    selectConversation(null);
     setMessages([]);
     setArtifacts([]);
+    setFeedback({});
+    setEditingId(null);
     artifactCount.current = 0;
     setPanelOpen(false);
     setError(null);
@@ -146,20 +197,27 @@ export default function ArtesChatApp() {
     if (window.innerWidth < 900) setSideOpen(false);
   };
 
-  const send = async (text: string) => {
+  /** Gửi tin mới. Trả true khi server đã nhận; false thì giữ lại nội dung trong ô nhập. */
+  const send = async (text: string): Promise<boolean> => {
     setError(null);
     setSending(true);
     const tmp = placeholderUser(text);
     setMessages((prev) => [...prev, tmp]);
     try {
       const r = await api.chat({ conversationId: activeId ?? undefined, message: text });
-      setActiveId(r.conversationId);
+      selectConversation(r.conversationId);
       setUrl(r.conversationId);
-      await sync(r.conversationId);
       refreshList();
+      try {
+        await sync(r.conversationId, true);
+      } catch (err) {
+        setError(errMessage(err));
+      }
+      return true;
     } catch (err) {
       setMessages((prev) => prev.filter((m) => m.id !== tmp.id));
       setError(errMessage(err));
+      return false;
     } finally {
       setSending(false);
     }
@@ -171,11 +229,85 @@ export default function ArtesChatApp() {
     setSending(true);
     try {
       await api.chat({ conversationId: activeId, regenerate: true });
-      await sync(activeId);
+      await sync(activeId, true);
     } catch (err) {
       setError(errMessage(err));
     } finally {
       setSending(false);
+    }
+  };
+
+  const editAndSend = async (messageId: string, text: string) => {
+    if (!activeId || busy) return;
+    setError(null);
+    setSending(true);
+    try {
+      await api.chat({ conversationId: activeId, editMessageId: messageId, message: text });
+      setEditingId(null);
+      await sync(activeId, true);
+      refreshList();
+    } catch (err) {
+      setError(errMessage(err));
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const stopMessage = async (messageId: string) => {
+    try {
+      await api.stop(messageId);
+      if (activeId) await sync(activeId);
+    } catch (err) {
+      setError(errMessage(err));
+    }
+  };
+
+  /** Phản hồi: rating null là bỏ đánh giá. Cập nhật lạc quan, hoàn lại nếu lỗi. */
+  const rate = async (messageId: string, rating: 'like' | 'dislike' | null, details?: FeedbackDetails) => {
+    const prev = feedback[messageId];
+    if (rating === null) {
+      setFeedback((f) => {
+        const next = { ...f };
+        delete next[messageId];
+        return next;
+      });
+      try {
+        await api.clearFeedback(messageId);
+      } catch (err) {
+        if (prev) setFeedback((f) => ({ ...f, [messageId]: prev }));
+        setError(errMessage(err));
+      }
+      return;
+    }
+
+    const body = {
+      rating,
+      reasons: details?.reasons ?? [],
+      comment: details?.comment ?? '',
+      correctedText: details?.correctedText ?? null,
+    };
+    setFeedback((f) => ({
+      ...f,
+      [messageId]: {
+        messageId,
+        rating,
+        reasons: body.reasons,
+        comment: body.comment,
+        correctedText: body.correctedText,
+        updatedAt: new Date().toISOString(),
+      },
+    }));
+    try {
+      const r = await api.feedback(messageId, body);
+      setFeedback((f) => ({ ...f, [messageId]: r.feedback }));
+    } catch (err) {
+      setFeedback((f) => {
+        const next = { ...f };
+        if (prev) next[messageId] = prev;
+        else delete next[messageId];
+        return next;
+      });
+      setError(errMessage(err));
     }
   };
 
@@ -210,8 +342,35 @@ export default function ArtesChatApp() {
     }
   };
 
+  const copyChat = async () => {
+    const text = buildTranscript(messages, { title });
+    try {
+      await navigator.clipboard.writeText(text);
+      flash('Đã sao chép toàn bộ cuộc trò chuyện');
+    } catch {
+      flash('Trình duyệt không cho phép sao chép');
+    }
+  };
+
+  const exportChat = () => {
+    const blob = new Blob([buildTranscript(messages, { title, format: 'markdown' })], {
+      type: 'text/markdown;charset=utf-8',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = transcriptFilename(title, 'md');
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  };
+
   const title = items.find((i) => i.id === activeId)?.title ?? (activeId ? 'Cuộc trò chuyện' : 'Chat mới');
   const isEmpty = messages.length === 0;
+  const hasContent = messages.some((m) => m.content.trim().length > 0);
+  const loadingVoice = runtime.status === 'loading' && runtime.stage !== '' ? runtime : null;
+  const shownError = error ?? speech.error;
 
   return (
     <div className={`ac-root${sideOpen ? ' side-open' : ''}${panelOpen ? ' panel-open' : ''}`}>
@@ -242,17 +401,61 @@ export default function ArtesChatApp() {
             </button>
           )}
           <div className="ac-topbar-title" title={title}>{title}</div>
-          {artifacts.length > 0 && !panelOpen && (
-            <button type="button" className="ac-chip" onClick={() => setPanelOpen(true)}>
-              <Table2 size={14} /> Bảng ({artifacts.length})
+
+          <div className="ac-tools">
+            <select
+              className="ac-select"
+              aria-label="Giọng đọc"
+              title="Giọng đọc VieNeu"
+              value={speech.voice}
+              onChange={(e) => speech.setVoice(e.target.value)}
+            >
+              {speech.voices.map((v) => (
+                <option key={v.id} value={v.id}>{v.label}</option>
+              ))}
+            </select>
+            <button
+              type="button"
+              className={`ac-chip${speech.autoRead ? ' ac-chip-on' : ''}`}
+              aria-pressed={speech.autoRead}
+              title="Tự đọc câu trả lời mới"
+              onClick={() => speech.setAutoRead(!speech.autoRead)}
+            >
+              <Volume2 size={14} /> Tự đọc
             </button>
-          )}
+            {activeId && hasContent && (
+              <>
+                <button type="button" className="ac-chip" onClick={copyChat} title="Sao chép toàn bộ cuộc trò chuyện">
+                  <Copy size={14} /> Sao chép
+                </button>
+                <button type="button" className="ac-chip" onClick={exportChat} title="Tải về file .md">
+                  <Download size={14} /> Xuất
+                </button>
+              </>
+            )}
+            {artifacts.length > 0 && !panelOpen && (
+              <button type="button" className="ac-chip" onClick={() => setPanelOpen(true)}>
+                <Table2 size={14} /> Bảng ({artifacts.length})
+              </button>
+            )}
+          </div>
         </header>
 
-        {error && (
-          <div className="ac-banner" role="alert">
-            <span>{error}</span>
-            <button type="button" onClick={() => setError(null)}>Đóng</button>
+        {(shownError || loadingVoice || notice) && (
+          <div className="ac-stack">
+            {shownError && (
+              <div className="ac-banner" role="alert">
+                <span>{shownError}</span>
+                <button type="button" onClick={() => { setError(null); speech.stop(); }}>Đóng</button>
+              </div>
+            )}
+            {loadingVoice && (
+              <div className="ac-notice">
+                Đang tải giọng đọc VieNeu lần đầu ({loadingVoice.stage}
+                {loadingVoice.total ? ` · ${Math.round((loadingVoice.loaded / loadingVoice.total) * 100)}%` : ''}). Lần sau sẽ nhanh hơn.
+              </div>
+            )}
+            {notice && <div className="ac-notice ac-notice-ok" role="status">{notice}</div>}
           </div>
         )}
 
@@ -264,10 +467,20 @@ export default function ArtesChatApp() {
               <MessageList
                 messages={messages}
                 artifacts={artifacts}
+                feedback={feedback}
                 streaming={inflight}
                 pendingReply={sending && messages[messages.length - 1]?.role === 'user'}
+                editingId={editingId}
+                speech={speech.state}
+                onEditStart={setEditingId}
+                onEditCancel={() => setEditingId(null)}
+                onEditSubmit={editAndSend}
                 onRegenerate={regenerate}
                 onRetry={regenerate}
+                onStop={stopMessage}
+                onRate={rate}
+                onSpeak={(id, text) => speech.speak(id, text)}
+                onStopSpeech={speech.stop}
                 onOpenArtifact={(id) => {
                   setActiveArtifact(id);
                   setPanelOpen(true);
@@ -278,7 +491,13 @@ export default function ArtesChatApp() {
         </div>
 
         <div className="ac-dock">
-          <Composer busy={busy} onSend={send} autoFocusKey={activeId ?? 'new'} />
+          <Composer
+            busy={busy}
+            stoppable={!!stoppableId}
+            onSend={send}
+            onStop={() => stoppableId && stopMessage(stoppableId)}
+            autoFocusKey={activeId ?? 'new'}
+          />
         </div>
       </main>
 
@@ -294,7 +513,7 @@ export default function ArtesChatApp() {
   );
 }
 
-function EmptyState({ onPick }: { onPick: (text: string) => void }) {
+function EmptyState({ onPick }: { onPick: (text: string) => Promise<boolean> }) {
   return (
     <div className="ac-empty">
       <div className="ac-empty-mark">
@@ -304,7 +523,7 @@ function EmptyState({ onPick }: { onPick: (text: string) => void }) {
       <h1>Tôi có thể giúp gì cho bạn?</h1>
       <div className="ac-suggest">
         {SUGGESTIONS.map((s) => (
-          <button key={s} type="button" className="ac-suggest-item" onClick={() => onPick(s)}>{s}</button>
+          <button key={s} type="button" className="ac-suggest-item" onClick={() => void onPick(s)}>{s}</button>
         ))}
       </div>
     </div>

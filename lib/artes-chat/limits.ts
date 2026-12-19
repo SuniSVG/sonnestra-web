@@ -4,5 +4,8 @@ export const ARTES_LIMITS = {
   maxHistoryTurns: 10,
   maxHistoryChars: 24_000,
   rateLimitPerMinute: 12,
+  feedbackRateLimitPerMinute: 60,
   listLimit: 100,
+  /** Số ký tự tối đa đọc bằng giọng VieNeu trong một lần (giới hạn của engine). */
+  maxSpeechChars: 1_000,
 } as const;

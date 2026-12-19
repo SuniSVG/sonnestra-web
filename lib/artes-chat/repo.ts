@@ -1,7 +1,7 @@
 import { getSupabaseAdmin } from '@/lib/supabase/server';
 import { ArtesError } from './errors';
 import { STALE_MS, isInflight } from './status';
-import type { ArtifactDTO, ConversationDTO, MessageDTO, MessageStatus } from './types';
+import type { ArtifactDTO, ConversationDTO, FeedbackDTO, MessageDTO, MessageStatus } from './types';
 import type { ExtractedArtifact } from './artifacts';
 
 /**
@@ -24,7 +24,7 @@ type ConvRow = {
 type MsgRow = {
   id: string; seq: number; role: 'user' | 'assistant'; content: string; status: MessageStatus;
   error_code: string | null; latency_ms: number | null; tokens_in_est: number;
-  tokens_out_est: number; created_at: string;
+  tokens_out_est: number; replaces_id: string | null; created_at: string;
 };
 type ArtRow = {
   id: string; message_id: string | null; kind: 'code' | 'table'; title: string;
@@ -51,6 +51,7 @@ const toMsg = (r: MsgRow): MessageDTO => ({
   latencyMs: r.latency_ms,
   tokensInEst: r.tokens_in_est,
   tokensOutEst: r.tokens_out_est,
+  replacesId: r.replaces_id,
   createdAt: r.created_at,
 });
 
@@ -166,7 +167,7 @@ export async function softDeleteConversation(userId: string, id: string): Promis
 export async function listMessages(userId: string, conversationId: string): Promise<MessageDTO[]> {
   const { data, error } = await db()
     .from('artes_messages')
-    .select('id,seq,role,content,status,error_code,latency_ms,tokens_in_est,tokens_out_est,created_at')
+    .select('id,seq,role,content,status,error_code,latency_ms,tokens_in_est,tokens_out_est,replaces_id,created_at')
     .eq('conversation_id', conversationId)
     .eq('user_id', userId)
     .neq('status', 'superseded')
@@ -202,6 +203,7 @@ export async function insertMessage(row: {
   content: string;
   status: MessageStatus;
   parentId?: string | null;
+  replacesId?: string | null;
   tokensInEst?: number;
 }): Promise<string> {
   const { data, error } = await db()
@@ -214,6 +216,7 @@ export async function insertMessage(row: {
       content: row.content,
       status: row.status,
       parent_id: row.parentId ?? null,
+      replaces_id: row.replacesId ?? null,
       tokens_in_est: row.tokensInEst ?? 0,
     })
     .select('id')
@@ -222,12 +225,17 @@ export async function insertMessage(row: {
   return (data as { id: string }).id;
 }
 
+/**
+ * Ghi kết quả cuối của một tin trợ lý. Chỉ ghi khi tin vẫn đang pending/streaming,
+ * nên câu trả lời đến muộn sau khi người dùng đã bấm dừng hoặc sửa tin sẽ bị bỏ.
+ * Trả true khi thực sự ghi.
+ */
 export async function finishMessage(
   userId: string,
   messageId: string,
   patch: { content: string; status: MessageStatus; errorCode?: string | null; latencyMs?: number },
-): Promise<void> {
-  await db()
+): Promise<boolean> {
+  const { data } = await db()
     .from('artes_messages')
     .update({
       content: patch.content,
@@ -237,7 +245,11 @@ export async function finishMessage(
       tokens_out_est: estimateTokens(patch.content),
     })
     .eq('id', messageId)
-    .eq('user_id', userId);
+    .eq('user_id', userId)
+    .in('status', ['pending', 'streaming'])
+    .select('id')
+    .maybeSingle();
+  return !!data;
 }
 
 /**
@@ -269,7 +281,7 @@ export async function loadHistoryPairs(
   let pendingUser: string | null = null;
   for (const r of rows) {
     if (r.role === 'user') pendingUser = r.content;
-    else if (pendingUser !== null) {
+    else if (pendingUser !== null && r.content.trim()) {
       pairs.push({ user: pendingUser, assistant: r.content });
       pendingUser = null;
     }
@@ -289,7 +301,10 @@ export async function loadHistoryPairs(
 export async function supersedeLastAssistant(
   userId: string,
   conversationId: string,
-): Promise<{ userText: string; userSeq: number; userMessageId: string } | null> {
+): Promise<{
+  userText: string; userSeq: number; userMessageId: string;
+  supersededId: string; supersededSeq: number; supersededContent: string;
+} | null> {
   const { data } = await db()
     .from('artes_messages')
     .select('id,seq,role,content,status')
@@ -305,12 +320,24 @@ export async function supersedeLastAssistant(
   if (!userRow || userRow.role !== 'user') return null;
 
   await db().from('artes_messages').update({ status: 'superseded' }).eq('id', last.id).eq('user_id', userId);
-  return { userText: userRow.content, userSeq: userRow.seq, userMessageId: userRow.id };
+  return { userText: userRow.content, userSeq: userRow.seq, userMessageId: userRow.id,
+    supersededId: last.id, supersededSeq: last.seq, supersededContent: last.content };
 }
 
 /* ---------- Bảng (artifacts) ---------- */
 
 export async function listArtifacts(userId: string, conversationId: string): Promise<ArtifactDTO[]> {
+  const { data: visible, error: vErr } = await db()
+    .from('artes_messages')
+    .select('id')
+    .eq('conversation_id', conversationId)
+    .eq('user_id', userId)
+    .neq('status', 'superseded');
+  if (vErr) throw new ArtesError('internal', vErr.message, 500);
+  const shown = new Set(((visible ?? []) as { id: string }[]).map((r) => r.id));
+  if (shown.size === 0) return [];
+
+  // Lọc trong bộ nhớ: tránh URL dài khi hội thoại có nhiều tin.
   const { data, error } = await db()
     .from('artes_artifacts')
     .select('id,message_id,kind,title,language,content,created_at')
@@ -318,7 +345,7 @@ export async function listArtifacts(userId: string, conversationId: string): Pro
     .eq('user_id', userId)
     .order('created_at', { ascending: true });
   if (error) throw new ArtesError('internal', error.message, 500);
-  return (data as ArtRow[]).map(toArt);
+  return (data as ArtRow[]).filter((r) => r.message_id && shown.has(r.message_id)).map(toArt);
 }
 
 export async function saveArtifacts(
@@ -350,6 +377,8 @@ export interface Job {
   userId: string;
   conversationId: string;
   assistantId: string;
+  assistantSeq: number;
+  userMessageId: string;
   userSeq: number;
   userText: string;
 }
@@ -358,7 +387,7 @@ export interface Job {
 export async function getJob(assistantId: string): Promise<Job | null> {
   const { data: a } = await db()
     .from('artes_messages')
-    .select('id,conversation_id,user_id,status,parent_id')
+    .select('id,conversation_id,user_id,status,parent_id,seq')
     .eq('id', assistantId)
     .eq('role', 'assistant')
     .maybeSingle();
@@ -375,6 +404,8 @@ export async function getJob(assistantId: string): Promise<Job | null> {
     userId: a.user_id as string,
     conversationId: a.conversation_id as string,
     assistantId,
+    assistantSeq: a.seq as number,
+    userMessageId: a.parent_id as string,
     userSeq: u.seq as number,
     userText: u.content as string,
   };
@@ -391,3 +422,154 @@ export async function claimJob(assistantId: string): Promise<boolean> {
     .maybeSingle();
   return !!data;
 }
+
+/* ---------- Sửa, dừng, phản hồi ---------- */
+
+export interface SupersededRow {
+  id: string;
+  seq: number;
+  role: string;
+  content: string;
+  parent_id: string | null;
+}
+
+/**
+ * Sửa một tin người dùng: tin đó và mọi tin sau nó được đánh dấu superseded
+ * (vẫn giữ trong DB để huấn luyện). Chỉ sửa tin đã hoàn tất.
+ */
+export async function prepareEdit(
+  userId: string,
+  conversationId: string,
+  messageId: string,
+): Promise<{ seq: number; superseded: SupersededRow[] } | null> {
+  const { data: target } = await db()
+    .from('artes_messages')
+    .select('id,seq,role,status')
+    .eq('id', messageId)
+    .eq('conversation_id', conversationId)
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (!target || target.role !== 'user' || target.status !== 'complete') return null;
+
+  const { data, error } = await db()
+    .from('artes_messages')
+    .update({ status: 'superseded' })
+    .eq('conversation_id', conversationId)
+    .eq('user_id', userId)
+    .gte('seq', target.seq as number)
+    .neq('status', 'superseded')
+    .select('id,seq,role,content,parent_id');
+  if (error) throw new ArtesError('internal', error.message, 500);
+  return { seq: target.seq as number, superseded: (data ?? []) as SupersededRow[] };
+}
+
+export interface StoppedRow {
+  id: string;
+  conversationId: string;
+  seq: number;
+  content: string;
+  parentId: string | null;
+}
+
+/** Dừng một tin trợ lý đang chờ/đang sinh. Trả null nếu tin đã xong hoặc không thuộc người dùng. */
+export async function stopMessage(userId: string, messageId: string): Promise<StoppedRow | null> {
+  const { data } = await db()
+    .from('artes_messages')
+    .update({ status: 'stopped' })
+    .eq('id', messageId)
+    .eq('user_id', userId)
+    .eq('role', 'assistant')
+    .in('status', ['pending', 'streaming'])
+    .select('id,conversation_id,seq,content,parent_id')
+    .maybeSingle();
+  if (!data) return null;
+  const row = data as { id: string; conversation_id: string; seq: number; content: string; parent_id: string | null };
+  return {
+    id: row.id,
+    conversationId: row.conversation_id,
+    seq: row.seq,
+    content: row.content,
+    parentId: row.parent_id,
+  };
+}
+
+type FbRow = {
+  message_id: string;
+  rating: 'like' | 'dislike';
+  reasons: string[];
+  comment: string;
+  corrected_text: string | null;
+  updated_at: string;
+};
+
+const toFeedback = (r: FbRow): FeedbackDTO => ({
+  messageId: r.message_id,
+  rating: r.rating,
+  reasons: r.reasons as FeedbackDTO['reasons'],
+  comment: r.comment,
+  correctedText: r.corrected_text,
+  updatedAt: r.updated_at,
+});
+
+/** Tin trợ lý của người dùng (để kiểm tra trước khi nhận phản hồi). */
+export async function getOwnAssistantMessage(
+  userId: string,
+  messageId: string,
+): Promise<{ id: string; conversationId: string; status: MessageStatus } | null> {
+  const { data } = await db()
+    .from('artes_messages')
+    .select('id,conversation_id,status,role')
+    .eq('id', messageId)
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (!data || data.role !== 'assistant') return null;
+  return { id: data.id as string, conversationId: data.conversation_id as string, status: data.status as MessageStatus };
+}
+
+export async function upsertFeedback(
+  userId: string,
+  conversationId: string,
+  messageId: string,
+  fb: { rating: 'like' | 'dislike'; reasons: string[]; comment: string; correctedText: string | null },
+): Promise<FeedbackDTO> {
+  const { data, error } = await db()
+    .from('artes_feedback')
+    .upsert(
+      {
+        message_id: messageId,
+        conversation_id: conversationId,
+        user_id: userId,
+        rating: fb.rating,
+        reasons: fb.reasons,
+        comment: fb.comment,
+        corrected_text: fb.correctedText,
+      },
+      { onConflict: 'message_id,user_id' },
+    )
+    .select('message_id,rating,reasons,comment,corrected_text,updated_at')
+    .single();
+  if (error || !data) throw new ArtesError('internal', error?.message ?? 'feedback upsert failed', 500);
+  return toFeedback(data as FbRow);
+}
+
+export async function deleteFeedback(userId: string, messageId: string): Promise<boolean> {
+  const { data } = await db()
+    .from('artes_feedback')
+    .delete()
+    .eq('message_id', messageId)
+    .eq('user_id', userId)
+    .select('message_id')
+    .maybeSingle();
+  return !!data;
+}
+
+export async function listFeedback(userId: string, conversationId: string): Promise<FeedbackDTO[]> {
+  const { data, error } = await db()
+    .from('artes_feedback')
+    .select('message_id,rating,reasons,comment,corrected_text,updated_at')
+    .eq('conversation_id', conversationId)
+    .eq('user_id', userId);
+  if (error) throw new ArtesError('internal', error.message, 500);
+  return (data as FbRow[]).map(toFeedback);
+}
+

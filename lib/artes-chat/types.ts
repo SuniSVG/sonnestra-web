@@ -9,6 +9,37 @@ export type MessageStatus =
   | 'error'
   | 'superseded';
 
+export type FeedbackRating = 'like' | 'dislike';
+
+/** Lý do khi không thích câu trả lời. Dùng chung client và server (không import API của Node). */
+export const FEEDBACK_REASONS = [
+  'inaccurate',
+  'incomplete',
+  'unhelpful',
+  'off_topic',
+  'bad_format',
+  'too_long',
+  'too_short',
+  'wrong_language',
+  'unsafe',
+  'other',
+] as const;
+
+export type FeedbackReason = (typeof FEEDBACK_REASONS)[number];
+
+export const FEEDBACK_REASON_LABELS: Record<FeedbackReason, string> = {
+  inaccurate: 'Sai thông tin',
+  incomplete: 'Thiếu ý',
+  unhelpful: 'Không giải quyết được việc',
+  off_topic: 'Lạc đề',
+  bad_format: 'Trình bày khó đọc',
+  too_long: 'Quá dài',
+  too_short: 'Quá ngắn',
+  wrong_language: 'Sai ngôn ngữ',
+  unsafe: 'Không phù hợp',
+  other: 'Lý do khác',
+};
+
 export interface ConversationDTO {
   id: string;
   title: string;
@@ -29,7 +60,18 @@ export interface MessageDTO {
   latencyMs: number | null;
   tokensInEst: number;
   tokensOutEst: number;
+  /** Với tin đã sửa: id của tin gốc. */
+  replacesId: string | null;
   createdAt: string;
+}
+
+export interface FeedbackDTO {
+  messageId: string;
+  rating: FeedbackRating;
+  reasons: FeedbackReason[];
+  comment: string;
+  correctedText: string | null;
+  updatedAt: string;
 }
 
 export interface ArtifactDTO {
@@ -41,13 +83,6 @@ export interface ArtifactDTO {
   content: string;
   createdAt: string;
 }
-
-/** Sự kiện SSE từ POST /api/artes-chat/chat. */
-export type ChatEvent =
-  | { type: 'meta'; conversationId: string; userMessageId: string; assistantMessageId: string; title: string }
-  | { type: 'delta'; text: string }
-  | { type: 'done'; status: MessageStatus; latencyMs: number; tokensOutEst: number; artifacts: number }
-  | { type: 'error'; code: ArtesErrorCode; message: string };
 
 export type ArtesErrorCode =
   | 'unauthorized'

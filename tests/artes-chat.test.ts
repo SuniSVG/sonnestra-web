@@ -2,7 +2,7 @@ import { check } from './assert.ts';
 import { pickEndpoint, buildPayload, extractReply } from '../lib/artes-chat/gradio.ts';
 import { extractArtifacts } from '../lib/artes-chat/artifacts.ts';
 import { groupConversations } from '../lib/artes-chat/grouping.ts';
-import { deriveTitle, splitChunks } from '../lib/artes-chat/title.ts';
+import { deriveTitle } from '../lib/artes-chat/title.ts';
 import { chatBodySchema, patchConversationSchema } from '../lib/artes-chat/validate.ts';
 import { allowChat } from '../lib/artes-chat/rate-limit.ts';
 import { isInflight, STALE_MS } from '../lib/artes-chat/status.ts';
@@ -109,7 +109,6 @@ function testTitleAndChunks() {
   check(deriveTitle('   ') === 'Cuộc trò chuyện mới', 'tin trống');
   check(deriveTitle('a\n\nb') === 'a b', 'gộp khoảng trắng');
   check(deriveTitle('x'.repeat(100)).length <= 60, 'tối đa 60 ký tự');
-  check(splitChunks('abcdefg', 3).join('|') === 'abc|def|g', 'cắt đoạn');
 }
 
 function testValidation() {

@@ -6,18 +6,23 @@ import { ARTES_CHAT } from '@/config/artes-chat';
  * bảng artes_messages (theo created_at) hoặc dùng Redis/Upstash.
  */
 const WINDOW_MS = 60_000;
-const hits = new Map<string, number[]>();
 
-export function allowChat(userId: string, now = Date.now()): boolean {
-  const recent = (hits.get(userId) ?? []).filter((t) => now - t < WINDOW_MS);
-  if (recent.length >= ARTES_CHAT.rateLimitPerMinute) {
+function makeLimiter(limit: number) {
+  const hits = new Map<string, number[]>();
+  return (userId: string, now = Date.now()): boolean => {
+    const recent = (hits.get(userId) ?? []).filter((t) => now - t < WINDOW_MS);
+    if (recent.length >= limit) {
+      hits.set(userId, recent);
+      return false;
+    }
+    recent.push(now);
     hits.set(userId, recent);
-    return false;
-  }
-  recent.push(now);
-  hits.set(userId, recent);
-  if (hits.size > 10_000) {
-    for (const [k, v] of hits) if (!v.some((t) => now - t < WINDOW_MS)) hits.delete(k);
-  }
-  return true;
+    if (hits.size > 10_000) {
+      for (const [k, v] of hits) if (!v.some((t) => now - t < WINDOW_MS)) hits.delete(k);
+    }
+    return true;
+  };
 }
+
+export const allowChat = makeLimiter(ARTES_CHAT.rateLimitPerMinute);
+export const allowFeedback = makeLimiter(ARTES_CHAT.feedbackRateLimitPerMinute);

@@ -356,3 +356,71 @@
 }
 .ac-send:disabled { background: #1E293B; color: #64748B; box-shadow: none; opacity: 1; }
 .ac-foot { margin: 8px 0 0; font-size: 11px; color: #64748B; }
+
+/* ---------- v109: thanh công cụ, phản hồi, sửa tin, đọc to ---------- */
+
+.ac-root .ac-topbar { gap: 8px; }
+.ac-root .ac-topbar-title { flex: 1 1 auto; min-width: 0; }
+.ac-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.ac-select {
+  max-width: 200px; height: 30px; padding: 0 8px; border-radius: 999px; font-size: 13px;
+  border: 1px solid var(--ac-border); background: var(--ac-bg); color: var(--ac-text);
+}
+.ac-select:focus-visible { outline: 2px solid var(--ac-focus); outline-offset: 2px; }
+.ac-chip-on { background: var(--ac-green-soft); border-color: var(--ac-green); color: var(--ac-green); }
+.ac-chip-danger { color: var(--ac-red); border-color: var(--ac-red); }
+.ac-chip-danger:hover { background: var(--ac-red-soft); }
+.ac-root .ac-icon-btn.ac-on { color: var(--ac-green); background: var(--ac-green-soft); }
+.ac-root .ac-icon-btn.ac-on-good { color: var(--ac-green); background: var(--ac-green-soft); }
+.ac-root .ac-icon-btn.ac-on-bad { color: var(--ac-red); background: var(--ac-red-soft); }
+.ac-spacer { flex: 1 1 auto; }
+
+.ac-stack { display: flex; flex-direction: column; gap: 6px; padding: 0 16px; }
+.ac-notice {
+  margin-top: 6px; padding: 8px 12px; border-radius: 10px; font-size: 13px;
+  background: var(--ac-side); border: 1px solid var(--ac-border); color: var(--ac-muted);
+}
+.ac-notice-ok { color: var(--ac-green); background: var(--ac-green-soft); border-color: transparent; }
+
+.ac-user-actions {
+  display: flex; gap: 2px; margin-top: 2px; opacity: 0; transition: opacity .15s;
+}
+.ac-row-user:hover .ac-user-actions, .ac-row-user:focus-within .ac-user-actions { opacity: 1; }
+@media (hover: none) { .ac-user-actions { opacity: 1; } }
+
+.ac-user-editor {
+  width: min(100%, 680px); display: flex; flex-direction: column; gap: 8px;
+  background: var(--ac-user-bubble); border-radius: var(--ac-radius); padding: 10px;
+}
+.ac-user-editor textarea {
+  width: 100%; resize: vertical; min-height: 72px; padding: 10px 12px; border-radius: 10px;
+  border: 1px solid var(--ac-border); background: var(--ac-bg); color: var(--ac-text); font: inherit;
+}
+.ac-user-editor textarea:focus { outline: 2px solid var(--ac-focus); outline-offset: 0; }
+
+.ac-fb-panel {
+  margin-top: 8px; padding: 12px; border-radius: var(--ac-radius);
+  border: 1px solid var(--ac-border); background: var(--ac-side); max-width: 680px;
+  display: flex; flex-direction: column; gap: 10px;
+}
+.ac-fb-title { margin: 0; font-weight: 600; font-size: 14px; }
+.ac-fb-reasons { display: flex; flex-wrap: wrap; gap: 6px; }
+.ac-fb-label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--ac-muted); }
+.ac-fb-label textarea {
+  width: 100%; resize: vertical; padding: 8px 10px; border-radius: 10px; font: inherit; font-size: 14px;
+  border: 1px solid var(--ac-border); background: var(--ac-bg); color: var(--ac-text);
+}
+.ac-fb-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ac-send-chip {
+  padding: 6px 14px; border-radius: 999px; font-size: 13px; background: var(--ac-primary);
+  color: var(--ac-primary-text);
+}
+.ac-send-chip:disabled { opacity: .45; cursor: not-allowed; }
+.ac-fb-note { display: block; margin-top: 4px; font-size: 12px; }
+.ac-speech-status { margin-top: 6px; font-size: 12px; color: var(--ac-muted); }
+.ac-stopped { display: block; margin-top: 4px; font-size: 13px; }
+
+@media (max-width: 899px) {
+  .ac-tools .ac-chip span, .ac-tools .ac-chip-label { display: none; }
+  .ac-select { max-width: 140px; }
+}
