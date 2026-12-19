@@ -441,6 +441,24 @@ export async function markFailedIfInflight(assistantId: string, errorCode: strin
   return !!data;
 }
 
+/**
+ * Các tin trợ lý đang chờ, mới nhất trong maxAgeMs. Worker trên VPS dùng để tự lấy việc.
+ * Không tự claim: runJob gọi claimJob (UPDATE có điều kiện), nên chạy trùng cũng an toàn.
+ */
+export async function listPendingAssistantIds(maxAgeMs: number, limit: number): Promise<string[]> {
+  const since = new Date(Date.now() - maxAgeMs).toISOString();
+  const { data, error } = await db()
+    .from('artes_messages')
+    .select('id')
+    .eq('role', 'assistant')
+    .eq('status', 'pending')
+    .gte('created_at', since)
+    .order('created_at', { ascending: true })
+    .limit(limit);
+  if (error) throw new Error(`listPendingAssistantIds: ${error.message}`);
+  return ((data ?? []) as { id: string }[]).map((r) => r.id);
+}
+
 export async function claimJob(assistantId: string): Promise<boolean> {
   const { data, error } = await db()
     .from('artes_messages')

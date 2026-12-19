@@ -9,6 +9,8 @@ import { classifyEnqueueStatus, type EnqueueResult } from './diagnose';
  * Trả về 'queued', 'not_configured' (thiếu hoặc sai khóa bí mật) hoặc 'failed' (worker không tới được).
  */
 export async function enqueueJob(assistantId: string): Promise<EnqueueResult> {
+  // Chế độ quét: tin đã nằm trong Supabase ở trạng thái pending, worker trên VPS sẽ tự lấy.
+  if (ARTES_CHAT.workerPoll) return 'queued';
   if (!ARTES_CHAT.workerUrl) {
     void runJob(assistantId);
     return 'queued';

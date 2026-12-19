@@ -30,6 +30,8 @@ export const ARTES_CHAT = {
   auth: (process.env.ARTES_GRADIO_AUTH || '').trim(),
   timeoutMs: Number(process.env.ARTES_TIMEOUT_MS) || 240_000,
   workerUrl: (process.env.ARTES_WORKER_URL || '').trim(),
+  /** true: web không gọi worker nào; worker trên VPS tự quét Supabase lấy tin đang chờ. */
+  workerPoll: (process.env.ARTES_WORKER_POLL || '').trim().toLowerCase() === 'true',
   workerSecret: (process.env.ARTES_WORKER_SECRET || '').trim(),
   trainUrl: (process.env.ARTES_TRAIN_URL || '').trim(),
   trainSecret,
