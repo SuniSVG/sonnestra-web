@@ -19,7 +19,7 @@
   --ac-primary: #1F1E1D;
   --ac-primary-text: #FAF9F5;
   --ac-focus: #1E7A4C;
-  --ac-sidebar-w: 268px;
+  --ac-sidebar-w: 300px;
   --ac-panel-w: min(460px, 46vw);
   --ac-radius: 14px;
 
@@ -142,13 +142,13 @@
 }
 .ac-topbar-title { flex: 1; min-width: 0; font-weight: 560; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ac-scroll { flex: 1; overflow-y: auto; scroll-behavior: smooth; }
-.ac-column, .ac-thread { width: min(760px, 100%); margin: 0 auto; padding: 8px 20px 24px; }
+.ac-column, .ac-thread { width: min(1020px, 100%); margin: 0 auto; padding: 8px 28px 24px; }
 .ac-dock { flex: none; padding: 0 16px 12px; background: linear-gradient(to top, var(--ac-bg) 70%, transparent); }
 
 .ac-row { display: flex; margin: 18px 0; }
 .ac-row-user { justify-content: flex-end; }
 .ac-bubble-user {
-  max-width: min(85%, 560px);
+  max-width: min(85%, 720px);
   background: var(--ac-user-bubble);
   padding: 10px 16px; border-radius: 18px 18px 6px 18px;
   white-space: pre-wrap; word-break: break-word;
@@ -232,7 +232,7 @@
   background: linear-gradient(135deg, var(--ac-green) 0 55%, var(--ac-red) 55% 100%);
 }
 .ac-empty h1 { font-family: ui-serif, Georgia, "Times New Roman", serif; font-weight: 500; font-size: 28px; margin: 0; letter-spacing: -.01em; }
-.ac-suggest { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 680px; }
+.ac-suggest { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 860px; }
 .ac-suggest-item {
   padding: 8px 14px; border-radius: 999px; border: 1px solid var(--ac-border);
   background: var(--ac-bg); font-size: 14px;
@@ -240,7 +240,7 @@
 .ac-suggest-item:hover { background: var(--ac-hover); }
 
 /* ---------- Composer ---------- */
-.ac-composer-wrap { width: min(760px, 100%); margin: 0 auto; }
+.ac-composer-wrap { width: min(1020px, 100%); margin: 0 auto; }
 .ac-composer {
   display: flex; flex-direction: column;
   background: var(--ac-bg); border: 1px solid var(--ac-border); border-radius: 18px;
@@ -424,3 +424,28 @@
   .ac-tools .ac-chip span, .ac-tools .ac-chip-label { display: none; }
   .ac-select { max-width: 140px; }
 }
+
+/* Chỉ báo trạng thái Gradio (chỉ admin) */
+.ac-gstat { position: relative; }
+.ac-gstat-btn {
+  display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px;
+  border: 1px solid var(--ac-border, #e5e3dc); border-radius: 999px; background: transparent;
+  font: inherit; font-size: 12px; color: inherit; cursor: pointer;
+}
+.ac-gstat-dot { width: 8px; height: 8px; border-radius: 50%; background: #888; }
+.ac-gstat-ok .ac-gstat-dot { background: #1f8a4c; }
+.ac-gstat-warn .ac-gstat-dot { background: #c98a14; }
+.ac-gstat-bad .ac-gstat-dot { background: #c0392b; }
+.ac-gstat-panel {
+  position: absolute; right: 0; top: 34px; z-index: 30; width: min(360px, 90vw);
+  padding: 10px 12px; border-radius: 10px; font-size: 12px; line-height: 1.5;
+  background: var(--ac-surface, #fff); border: 1px solid var(--ac-border, #e5e3dc);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+.ac-gstat-msg { margin-top: 4px; }
+.ac-gstat-cfg { margin-top: 6px; opacity: 0.75; word-break: break-all; }
+.ac-gstat-warn { margin-top: 6px; color: #9a6a0c; }
+
+/* Dòng đang suy nghĩ: số giây chờ và gợi ý khi chờ lâu */
+.ac-thinking { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.ac-slow-hint { font-size: 13px; color: #B7791F; }

@@ -39,3 +39,25 @@ Tất cả file có tên mới (`artes-chat`), không ghi đè file nào đang c
 ## Cần làm trước khi deploy (bổ sung)
 - Vẫn phải chạy `supabase/migrations/046_artes_chat.sql` và đặt biến môi trường như mục trên.
 - Nếu muốn persona hiệu lực, Space Gradio cần có tham số system (kiểm tra bằng `view_api`).
+
+
+# v109 (sửa tin, dừng, phản hồi, đọc to, đồng bộ huấn luyện)
+
+Thêm
+- Sửa tin người dùng (tạo nhánh mới), dừng trả lời, thích / không thích có lý do và câu trả lời mong muốn.
+- Đọc to bằng VieNeu (engine có sẵn), chọn giọng, chế độ tự đọc.
+- Sao chép và xuất `.md` toàn bộ cuộc trò chuyện.
+- Gửi hội thoại, tin nhắn và phản hồi sang VPS huấn luyện (`ARTES_TRAIN_URL`, `ARTES_TRAIN_SECRET`).
+- Migration 047.
+
+Sửa
+- Câu trả lời đến muộn sau khi dừng hoặc sửa không còn ghi đè.
+- Bảng của tin đã tạo lại không còn hiện trong panel Bảng.
+- Chuyển hội thoại nhanh không còn ghi kết quả hội thoại cũ vào màn hình.
+- Gửi lỗi không còn làm mất nội dung đang gõ.
+- Tin đã dừng rỗng không còn đi vào lịch sử gửi cho model.
+- Sửa cảnh báo ref khi render; bỏ `splitChunks` và kiểu SSE không còn dùng.
+- Sửa tài liệu: đường dẫn `/api/artes-chat/...` và tên function worker.
+
+Tests
+- `tests/artes-chat-v2.test.ts` (đăng ký trong `scripts/run-tests.ts`).

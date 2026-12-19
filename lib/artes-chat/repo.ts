@@ -412,6 +412,21 @@ export async function getJob(assistantId: string): Promise<Job | null> {
 }
 
 /** Chiếm công việc: pending → streaming. Chỉ một worker thắng, tránh chạy trùng. */
+/**
+ * Đưa một tin đang chờ về trạng thái lỗi, chỉ khi nó vẫn đang pending/streaming.
+ * Không cần userId vì id đã được worker kiểm tra là UUID. Trả true khi thực sự ghi.
+ */
+export async function markFailedIfInflight(assistantId: string, errorCode: string): Promise<boolean> {
+  const { data } = await db()
+    .from('artes_messages')
+    .update({ status: 'error', error_code: errorCode, content: '' })
+    .eq('id', assistantId)
+    .in('status', ['pending', 'streaming'])
+    .select('id')
+    .maybeSingle();
+  return !!data;
+}
+
 export async function claimJob(assistantId: string): Promise<boolean> {
   const { data } = await db()
     .from('artes_messages')

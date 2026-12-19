@@ -11,6 +11,7 @@ import { useArtesSpeech } from './useArtesSpeech';
 import { useVieneuRuntime } from '@/components/voice/useVoiceRuntime';
 import { api, ArtesClientError } from '@/lib/artes-chat/client';
 import { USER_MESSAGES } from '@/lib/artes-chat/errors';
+import GradioStatus from './GradioStatus';
 import { isInflight, isStoppable } from '@/lib/artes-chat/status';
 import { buildTranscript, transcriptFilename } from '@/lib/artes-chat/transcript';
 import type { FeedbackDetails } from './FeedbackPanel';
@@ -403,6 +404,7 @@ export default function ArtesChatApp() {
           <div className="ac-topbar-title" title={title}>{title}</div>
 
           <div className="ac-tools">
+            <GradioStatus />
             <select
               className="ac-select"
               aria-label="Giọng đọc"

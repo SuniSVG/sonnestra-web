@@ -27,18 +27,21 @@ database lưu hội thoại, và API gọi chatbot Gradio.
 | `components/artes-chat/chat/artes-chat.css` | Style, tiền tố `ac-`, không ảnh hưởng phần còn lại của site |
 | `tests/artes-chat.test.ts` | 13 test cho logic thuần |
 | `scripts/artes-chat-probe.sh` | Đọc API của Space Gradio để kiểm tra cấu hình |
+| `lib/artes-chat/diagnose.ts` | Cảnh báo cấu hình, phân loại kết quả worker, đổi định dạng lịch sử (logic thuần) |
+| `app/api/artes-chat/health/route.ts` | GET chẩn đoán cho admin (không gọi model) |
+| `components/artes-chat/chat/GradioStatus.tsx` | Chỉ báo trạng thái Gradio trên thanh tiêu đề (chỉ admin) |
 | `docs/artes-screens/` | Ảnh chụp trình duyệt (trang trống, đang chờ, đã có bảng) |
 
 ## Kiến trúc: web chỉ render, Supabase giữ mọi thứ
 
 ```
-Trình duyệt ──POST /api/artes/chat──▶ Next API: ghi câu hỏi + tin trợ lý "pending" vào Supabase
+Trình duyệt ──POST /api/artes-chat/chat──▶ Next API: ghi câu hỏi + tin trợ lý "pending" vào Supabase
      ▲                                  │ 202 ngay
      │                                  ▼
      │                        Netlify background function (artes-worker-background)
      │                                  │ runJob: gọi Gradio, ghi câu trả lời
      │                                  ▼
-     └──── GET /api/artes/conversations/:id ◀──── Supabase (artes_messages, artes_artifacts)
+     └──── GET /api/artes-chat/conversations/:id ◀──── Supabase (artes_messages, artes_artifacts)
            (poll 1.2s khi có tin pending)
 ```
 
@@ -93,10 +96,12 @@ auth.users 1─┬─* artes_conversations 1─* artes_messages 1─* ...
 
 ## API
 
-- `POST /api/artes/chat` — body `{ conversationId?, message }` hoặc `{ conversationId, regenerate: true }`. Trả 202 ngay; kết quả đọc qua GET.
-- `GET /api/artes/conversations?q=&archived=0|1&limit=` — danh sách, tìm theo tiêu đề và nội dung.
-- `POST /api/artes/conversations` — tạo hội thoại rỗng.
-- `GET|PATCH|DELETE /api/artes/conversations/:id` — chi tiết kèm tin và bảng; đổi tên, ghim, lưu trữ; xóa mềm.
+- `POST /api/artes-chat/chat` — body `{ conversationId?, message }`, `{ conversationId, regenerate: true }` hoặc `{ conversationId, editMessageId, message }` (sửa tin, tạo nhánh mới). Trả 202 ngay; kết quả đọc qua GET.
+- `POST /api/artes-chat/messages/:id/stop` — dừng một tin đang chờ. Kết quả đến muộn bị bỏ.
+- `PUT|DELETE /api/artes-chat/messages/:id/feedback` — thích / không thích (kèm lý do, ghi chú, câu trả lời mong muốn), hoặc bỏ đánh giá.
+- `GET /api/artes-chat/conversations?q=&archived=0|1&limit=` — danh sách, tìm theo tiêu đề và nội dung.
+- `POST /api/artes-chat/conversations` — tạo hội thoại rỗng.
+- `GET|PATCH|DELETE /api/artes-chat/conversations/:id` — chi tiết kèm tin và bảng; đổi tên, ghim, lưu trữ; xóa mềm.
 
 Lỗi trả về dạng `{ error: { code, message } }` với mã cố định (`unauthorized`, `rate_limited`, `upstream_timeout`, ...). Thông điệp đã được dịch sang tiếng Việt và không lộ chi tiết nội bộ.
 
@@ -125,3 +130,33 @@ Lỗi trả về dạng `{ error: { code, message } }` với mã cố định (`
 - Rate limit đếm trong bộ nhớ của từng instance serverless, chỉ là lớp bảo vệ cơ bản.
 - Không có nút dừng (xem phần kiến trúc).
 - Chỉ có giao diện sáng và tối theo hệ điều hành. Chưa có chuyển theme thủ công.
+
+
+## v109: sửa tin, dừng, phản hồi, đọc to, sao chép, đồng bộ huấn luyện
+
+- Migration mới: `047_artes_feedback_train.sql` (bảng `artes_feedback`, cột `replaces_id` và `train_synced_at` trên `artes_messages`). Chạy trước khi deploy.
+- Sửa tin người dùng: tin đó và các tin sau được đánh dấu `superseded` (giữ trong DB), tin mới trỏ về tin gốc qua `replaces_id`.
+- Dừng: tin trợ lý chuyển sang `stopped`. Worker đến sau không ghi đè (`finishMessage` chỉ ghi khi tin còn `pending`/`streaming`). Yêu cầu phía Gradio có thể vẫn chạy nốt trên Space nhưng kết quả bị bỏ.
+- Phản hồi: nút hữu ích / chưa tốt. Chưa tốt mở khung lý do, ghi chú và câu trả lời mong muốn.
+- Đọc to: dùng `generateAudio` của engine VieNeu có sẵn trong dự án (`lib/vieneu/runtime.ts`). Lần đầu tải model. Giọng và chế độ tự đọc lưu trong localStorage. Văn bản đọc được làm sạch markdown và giới hạn 1000 ký tự (`MAX_TEXT_CHARS` của engine).
+- Sao chép và xuất `.md` toàn bộ cuộc trò chuyện (bỏ tin superseded và lỗi).
+- Panel Bảng chỉ hiện bảng của tin đang hiển thị.
+
+### Đồng bộ sang VPS huấn luyện
+
+Web gửi sự kiện (`conversation`, `message`, `feedback`) sang `ARTES_TRAIN_URL`, ký HMAC như VPS film. Gửi thất bại chỉ ghi log, không chặn chat. Nguồn chính vẫn là Supabase. Chi tiết VPS: repo `artes-log`.
+
+Biến môi trường mới trên Netlify:
+- `ARTES_TRAIN_URL` — ví dụ `https://train.example.com/events`
+- `ARTES_TRAIN_SECRET` — ≥ 32 ký tự, giống `ARTES_LOG_SECRET` trên VPS
+- `ARTES_TRAIN_ENABLED` — `false` để tắt
+
+### Giới hạn đã biết
+- Gửi sự kiện là best-effort, chưa có hàng đợi thử lại. Nếu VPS down lâu, dữ liệu thiếu. Có thể bù bằng cách đọc lại từ Supabase (cột `train_synced_at` đã sẵn để làm việc này).
+- Chưa kiểm thử với Supabase, Netlify, Gradio thật và giao diện trên trình duyệt.
+- Câu thông báo "Cuộc trò chuyện và phản hồi được lưu để cải thiện Artes" hiện hiển thị cố định. Nếu tắt `ARTES_TRAIN_ENABLED` thì cần đổi câu này.
+
+
+## Chẩn đoán khi Artes không trả lời (v110)
+
+Mở `/api/artes-chat/health` khi đã đăng nhập bằng tài khoản admin. Kết quả cho biết bước lỗi (`connect`, `view_api`, `endpoint`, `params`), cấu hình đang dùng (không có khóa bí mật), và các cảnh báo. Chỉ báo "Artes sẵn sàng / Artes lỗi" trên thanh tiêu đề đọc cùng endpoint này. Chi tiết nguyên nhân thường gặp và thứ tự kiểm tra: `CHANGELOG-artes-chat-v110.md`.

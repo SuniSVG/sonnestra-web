@@ -1,6 +1,11 @@
 import { Client } from '@gradio/client';
 import { ARTES_CHAT } from '@/config/artes-chat';
 import { ArtesError } from './errors';
+import { ARTES_PERSONA } from './persona';
+import { otherHistoryFormat, shouldRetryOtherFormat } from './diagnose';
+import type { GradioDiagnosis, GradioStage } from './types-stage';
+
+export type { GradioDiagnosis, GradioStage } from './types-stage';
 
 /**
  * Adapter gọi Space/Gradio chatbot. CHỈ chạy trên server (route handler).
@@ -151,7 +156,8 @@ async function openSession(): Promise<GradioClientLike> {
   if (!ARTES_CHAT.gradioUrl) throw new ArtesError('not_configured', 'Thiếu ARTES_GRADIO_URL', 500);
   const auth = parseAuth(ARTES_CHAT.auth);
   try {
-    return (await Client.connect(ARTES_CHAT.gradioUrl, (auth ? { auth } : {}) as never)) as unknown as GradioClientLike;
+    const connecting = Client.connect(ARTES_CHAT.gradioUrl, (auth ? { auth } : {}) as never);
+    return (await withTimeout(connecting, CONNECT_TIMEOUT_MS, 'kết nối')) as unknown as GradioClientLike;
   } catch (err) {
     throw new ArtesError('upstream_unavailable', `Không kết nối được Gradio: ${(err as Error).message}`, 503);
   }
@@ -174,16 +180,49 @@ async function getSchema(client: GradioClientLike): Promise<Schema> {
 }
 
 /**
- * Gửi một lượt hỏi và chờ câu trả lời đầy đủ.
- * Gradio không gửi từng chữ ở chế độ này, nên trả về cả khối; client tự
- * hiệu ứng gõ dần.
+ * Space không có tham số lịch sử đặt tên (ChatInterface giữ lịch sử phía server
+ * theo session, mà mỗi lượt Artes mở session mới). Khi đó nhúng lịch sử vào nội
+ * dung câu hỏi để model vẫn có ngữ cảnh. Lịch sử đã được giới hạn độ dài ở repo.
  */
-export async function askArtes(input: { message: string; history: HistoryPair[]; system?: string }): Promise<string> {
+export function withEmbeddedHistory(
+  input: { message: string; history: HistoryPair[]; system?: string },
+  params: GradioParam[],
+): { message: string; history: HistoryPair[]; system?: string } {
+  const hasHistoryParam = params.some((p) => HISTORY_KEY.test(`${p.parameter_name ?? ''} ${p.label ?? ''}`));
+  if (hasHistoryParam || input.history.length === 0) return input;
+  const transcript = input.history.map((h) => `Người dùng: ${h.user}\nArtes: ${h.assistant}`).join('\n\n');
+  return {
+    ...input,
+    message: `Lịch sử trò chuyện trước đó:\n${transcript}\n\nCâu hỏi hiện tại: ${input.message}`,
+  };
+}
+
+const CONNECT_RETRY_DELAY_MS = 3000;
+const STEP_TIMEOUT_MS = 15_000;
+/** Space đang ngủ có thể mất một lúc để thức dậy, nhưng không được treo vô hạn. */
+const CONNECT_TIMEOUT_MS = 60_000;
+
+function sleep(ms: number) {
+  return new Promise((r) => setTimeout(r, ms));
+}
+
+function withTimeout<T>(p: Promise<T>, ms: number, label: string): Promise<T> {
+  let t: ReturnType<typeof setTimeout> | undefined;
+  const guard = new Promise<never>((_, reject) => {
+    t = setTimeout(() => reject(new Error(`Quá ${ms / 1000}s ở bước ${label}`)), ms);
+  });
+  return Promise.race([p, guard]).finally(() => clearTimeout(t));
+}
+
+async function askOnce(
+  input: { message: string; history: HistoryPair[]; system?: string },
+  format: 'pairs' | 'messages',
+): Promise<string> {
   const client = await openSession();
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const schema = await getSchema(client);
-    const data = buildPayload(schema.params, input);
+    const data = buildPayload(schema.params, withEmbeddedHistory(input, schema.params), format);
 
     const timeout = new Promise<never>((_, reject) => {
       timer = setTimeout(
@@ -201,5 +240,94 @@ export async function askArtes(input: { message: string; history: HistoryPair[];
     throw new ArtesError(code, msg || 'Lỗi Gradio', 502);
   } finally {
     clearTimeout(timer);
+  }
+}
+
+/** Thử lại một lần khi Space đang khởi động, bận hoặc kết nối chập chờn. */
+async function askWithRetry(
+  input: { message: string; history: HistoryPair[]; system?: string },
+  format: 'pairs' | 'messages',
+): Promise<string> {
+  try {
+    return await askOnce(input, format);
+  } catch (err) {
+    if (err instanceof ArtesError && err.code === 'upstream_unavailable') {
+      await sleep(CONNECT_RETRY_DELAY_MS);
+      return askOnce(input, format);
+    }
+    throw err;
+  }
+}
+
+/**
+ * Gửi một lượt hỏi và chờ câu trả lời đầy đủ.
+ * Gradio không gửi từng chữ ở chế độ này, nên trả về cả khối; client tự
+ * hiệu ứng gõ dần.
+ *
+ * Nếu Gradio từ chối định dạng lịch sử, thử định dạng còn lại một lần.
+ */
+export async function askArtes(input: { message: string; history: HistoryPair[]; system?: string }): Promise<string> {
+  const primary = ARTES_CHAT.historyFormat;
+  try {
+    return await askWithRetry(input, primary);
+  } catch (err) {
+    if (err instanceof ArtesError && shouldRetryOtherFormat(err.code, err.message, input.history.length)) {
+      return askWithRetry(input, otherHistoryFormat(primary));
+    }
+    throw err;
+  }
+}
+
+/**
+ * Chẩn đoán kết nối Gradio mà KHÔNG gọi model, nên không tốn lượt trả lời.
+ * Dừng ở bước đầu tiên bị lỗi và cho biết bước đó để dễ sửa.
+ */
+export async function diagnoseGradio(): Promise<GradioDiagnosis> {
+  const t0 = Date.now();
+  let stage: GradioStage = 'connect';
+  const fail = (message: string, extra: Partial<GradioDiagnosis> = {}): GradioDiagnosis => ({
+    ok: false,
+    stage,
+    message,
+    latencyMs: Date.now() - t0,
+    ...extra,
+  });
+
+  try {
+    const client = await withTimeout(openSession(), STEP_TIMEOUT_MS, 'kết nối');
+
+    stage = 'view_api';
+    const info = await withTimeout(client.view_api(), STEP_TIMEOUT_MS, 'đọc API');
+    const names = Object.keys(info.named_endpoints ?? {});
+
+    stage = 'endpoint';
+    const endpoint = pickEndpoint(names, ARTES_CHAT.apiName);
+    if (!endpoint) {
+      return fail(`Không có endpoint chat. Endpoint hiện có: ${names.join(', ') || '(trống)'}`, { endpoints: names });
+    }
+
+    stage = 'params';
+    const params = info.named_endpoints?.[endpoint]?.parameters ?? [];
+    const paramNames = params.map((p) => p.parameter_name ?? p.label ?? '?');
+    try {
+      buildPayload(params, { message: 'ping', history: [], system: ARTES_PERSONA.systemPrompt });
+    } catch (err) {
+      return fail((err as Error).message, { endpoint, endpoints: names, params: paramNames });
+    }
+
+    stage = 'done';
+    const hasHistory = params.some((p) => /history|conversation|context/i.test(`${p.parameter_name ?? ''} ${p.label ?? ''}`));
+    return {
+      ok: true,
+      historyMode: hasHistory ? 'param' : 'embedded',
+      stage,
+      message: 'Sẵn sàng nhận câu hỏi',
+      endpoint,
+      endpoints: names,
+      params: paramNames,
+      latencyMs: Date.now() - t0,
+    };
+  } catch (err) {
+    return fail(err instanceof Error ? err.message : String(err));
   }
 }
