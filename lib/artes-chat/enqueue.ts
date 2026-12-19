@@ -12,7 +12,10 @@ export async function enqueueJob(assistantId: string): Promise<boolean> {
     void runJob(assistantId);
     return true;
   }
-  if (!ARTES_CHAT.workerSecret) return false;
+  if (!ARTES_CHAT.workerSecret) {
+    console.warn('[artes/enqueue] ARTES_WORKER_SECRET is empty');
+    return false;
+  }
   try {
     const res = await fetch(ARTES_CHAT.workerUrl, {
       method: 'POST',
@@ -20,8 +23,10 @@ export async function enqueueJob(assistantId: string): Promise<boolean> {
       body: JSON.stringify({ assistantId }),
       signal: AbortSignal.timeout(8_000),
     });
+    if (!res.ok) console.warn('[artes/enqueue] worker responded', res.status);
     return res.ok;
-  } catch {
+  } catch (err) {
+    console.warn('[artes/enqueue] fetch failed', err instanceof Error ? err.name : 'unknown');
     return false;
   }
 }

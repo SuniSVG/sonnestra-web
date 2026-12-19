@@ -14,8 +14,10 @@ interface Event {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const handler = async (event: Event) => {
+  console.log('[artes/worker] invoked');
   const provided = event.headers['x-artes-secret'] ?? event.headers['X-Artes-Secret'];
   if (!secretMatches(provided, process.env.ARTES_WORKER_SECRET)) {
+    console.warn('[artes/worker] secret mismatch or missing');
     return { statusCode: 401, body: '' };
   }
 

@@ -64,8 +64,8 @@ export default function Composer({ busy, disabled, onSend, autoFocusKey }: Props
           disabled={disabled}
         />
         <div className="ac-composer-bar">
-          <span className={`ac-count ${count > MAX * 0.8 ? 'ac-count-warn' : ''}`}>
-            {count > MAX * 0.8 ? `${count}/${MAX}` : ''}
+          <span className={`ac-hint${count > MAX * 0.8 ? ' ac-count-warn' : ''}`}>
+            {count > MAX * 0.8 ? `${count}/${MAX}` : 'Enter để gửi · Shift + Enter để xuống dòng'}
           </span>
           <button type="submit" className="ac-send" disabled={!canSend} aria-label="Gửi" title="Gửi (Enter)">
             <ArrowUp size={18} />

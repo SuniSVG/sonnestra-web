@@ -321,3 +321,38 @@
 .ac-empty-mark .ac-character { border-radius: 24px; }
 .ac-empty-side { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .ac-empty-side p { margin: 0; }
+
+/* ---------- Đồng bộ với giao diện ứng dụng (nền tối) và khung nhập ---------- */
+.ac-root, .ac-root:not([data-theme="light"]) {
+  --ac-bg: #0A0F1A;
+  --ac-side: #0B1220;
+  --ac-border: #1E293B;
+  --ac-text: #E2E8F0;
+  --ac-muted: #94A3B8;
+  --ac-user-bubble: #1E293B;
+  --ac-hover: #131D31;
+  --ac-green: #34D399;
+  --ac-green-soft: rgba(52, 211, 153, .12);
+  --ac-red: #F87171;
+  --ac-red-soft: rgba(248, 113, 113, .12);
+  --ac-primary: #34D399;
+  --ac-primary-text: #052E1F;
+  --ac-focus: #34D399;
+  --ac-sidebar-w: 240px;
+}
+.ac-dock { padding: 8px 16px 14px; background: none; }
+.ac-composer {
+  background: var(--ac-side); border-color: var(--ac-border); border-radius: 20px;
+  padding: 12px 14px 10px; box-shadow: 0 12px 32px -20px rgba(0, 0, 0, .7);
+}
+.ac-composer:focus-within { border-color: rgba(52, 211, 153, .5); box-shadow: 0 0 0 3px rgba(52, 211, 153, .12); }
+.ac-composer textarea::placeholder { color: #64748B; }
+.ac-composer-bar { margin-top: 4px; }
+.ac-hint { margin-right: auto; font-size: 12px; color: #64748B; padding-left: 4px; }
+.ac-hint.ac-count-warn { color: #F87171; }
+.ac-send {
+  width: 36px; height: 36px; background: linear-gradient(135deg, #34D399, #10B981); color: #052E1F;
+  box-shadow: 0 6px 16px -8px rgba(52, 211, 153, .8);
+}
+.ac-send:disabled { background: #1E293B; color: #64748B; box-shadow: none; opacity: 1; }
+.ac-foot { margin: 8px 0 0; font-size: 11px; color: #64748B; }
