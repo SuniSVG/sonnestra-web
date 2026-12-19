@@ -1,0 +1,40 @@
+import { ARTES_CHAT } from '@/config/artes';
+import { askArtes } from './gradio';
+import { ArtesError } from './errors';
+import { extractArtifacts } from './artifacts';
+import { claimJob, finishMessage, getJob, loadHistoryPairs, saveArtifacts } from './repo';
+
+/**
+ * Xử lý MỘT tin trợ lý đang chờ: gọi Gradio và ghi kết quả vào Supabase.
+ * Được gọi từ background function (production) hoặc trực tiếp (dev).
+ * Mọi lỗi đều được ghi vào database; hàm không ném lỗi ra ngoài.
+ */
+export async function runJob(assistantId: string): Promise<void> {
+  const job = await getJob(assistantId);
+  if (!job) return; // đã xử lý, đã hủy, hoặc id không hợp lệ
+  if (!(await claimJob(assistantId))) return; // worker khác đã nhận
+
+  const t0 = Date.now();
+  try {
+    const history = await loadHistoryPairs(
+      job.userId,
+      job.conversationId,
+      ARTES_CHAT.maxHistoryTurns,
+      ARTES_CHAT.maxHistoryChars,
+      job.userSeq,
+    );
+    const reply = (await askArtes({ message: job.userText, history })).trim();
+    if (!reply) throw new ArtesError('upstream_error', 'empty_reply', 502);
+
+    await finishMessage(job.userId, assistantId, {
+      content: reply,
+      status: 'complete',
+      latencyMs: Date.now() - t0,
+    });
+    await saveArtifacts(job.userId, job.conversationId, assistantId, extractArtifacts(reply));
+  } catch (err) {
+    const code = err instanceof ArtesError ? err.code : 'internal';
+    await finishMessage(job.userId, assistantId, { content: '', status: 'error', errorCode: code }).catch(() => {});
+    console.warn('[artes/job]', code, err instanceof ArtesError ? '' : (err as Error).name);
+  }
+}

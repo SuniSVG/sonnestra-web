@@ -1,0 +1,78 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { getSessionUser } from '@/lib/auth/session';
+import { jsonError } from '@/lib/artes/http';
+import { patchConversationSchema, uuidSchema } from '@/lib/artes/validate';
+import { ArtesError } from '@/lib/artes/errors';
+import {
+  getConversation, listArtifacts, listMessages, softDeleteConversation, updateConversation,
+} from '@/lib/artes/repo';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+type Ctx = { params: Promise<{ id: string }> };
+
+async function resolveId(ctx: Ctx): Promise<string | null> {
+  const { id } = await ctx.params;
+  const ok = uuidSchema.safeParse(id);
+  return ok.success ? ok.data : null;
+}
+
+/** GET: hội thoại + toàn bộ tin nhắn + bảng. Không có quyền thì trả 404 (không lộ tồn tại). */
+export async function GET(req: NextRequest, ctx: Ctx) {
+  const user = await getSessionUser(req);
+  if (!user) return jsonError('unauthorized');
+  const id = await resolveId(ctx);
+  if (!id) return jsonError('not_found');
+
+  try {
+    const conversation = await getConversation(user.id, id);
+    if (!conversation) return jsonError('not_found');
+    const [messages, artifacts] = await Promise.all([
+      listMessages(user.id, id),
+      listArtifacts(user.id, id),
+    ]);
+    return NextResponse.json({ conversation, messages, artifacts }, { headers: { 'Cache-Control': 'private, no-store' } });
+  } catch (err) {
+    return jsonError(err instanceof ArtesError ? err.code : 'internal');
+  }
+}
+
+/** PATCH: đổi tên, ghim, lưu trữ. Chỉ nhận đúng các trường đã khai báo. */
+export async function PATCH(req: NextRequest, ctx: Ctx) {
+  const user = await getSessionUser(req);
+  if (!user) return jsonError('unauthorized');
+  const id = await resolveId(ctx);
+  if (!id) return jsonError('not_found');
+
+  let patch;
+  try {
+    patch = patchConversationSchema.parse(await req.json());
+  } catch {
+    return jsonError('bad_request');
+  }
+
+  try {
+    const conversation = await updateConversation(user.id, id, patch);
+    if (!conversation) return jsonError('not_found');
+    return NextResponse.json({ conversation });
+  } catch (err) {
+    return jsonError(err instanceof ArtesError ? err.code : 'internal');
+  }
+}
+
+/** DELETE: xóa mềm. */
+export async function DELETE(req: NextRequest, ctx: Ctx) {
+  const user = await getSessionUser(req);
+  if (!user) return jsonError('unauthorized');
+  const id = await resolveId(ctx);
+  if (!id) return jsonError('not_found');
+
+  try {
+    const ok = await softDeleteConversation(user.id, id);
+    if (!ok) return jsonError('not_found');
+    return new NextResponse(null, { status: 204 });
+  } catch (err) {
+    return jsonError(err instanceof ArtesError ? err.code : 'internal');
+  }
+}

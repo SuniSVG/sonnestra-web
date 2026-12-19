@@ -1,0 +1,393 @@
+import { getSupabaseAdmin } from '@/lib/supabase/server';
+import { ArtesError } from './errors';
+import { STALE_MS, isInflight } from './status';
+import type { ArtifactDTO, ConversationDTO, MessageDTO, MessageStatus } from './types';
+import type { ExtractedArtifact } from './artifacts';
+
+/**
+ * Truy cập database của Artes. Chỉ gọi từ route handler, sau khi đã xác thực.
+ * Mọi hàm nhận userId và lọc theo user_id: không tin id hội thoại từ client.
+ */
+
+const db = () => getSupabaseAdmin();
+
+
+/** Ước tính token theo ký tự (bộ đếm dự án, không phải tokenizer của model). */
+export function estimateTokens(text: string): number {
+  return Math.ceil(text.length / 3.5);
+}
+
+type ConvRow = {
+  id: string; title: string; is_pinned: boolean; message_count: number;
+  last_message_at: string | null; updated_at: string; created_at: string;
+};
+type MsgRow = {
+  id: string; seq: number; role: 'user' | 'assistant'; content: string; status: MessageStatus;
+  error_code: string | null; latency_ms: number | null; tokens_in_est: number;
+  tokens_out_est: number; created_at: string;
+};
+type ArtRow = {
+  id: string; message_id: string | null; kind: 'code' | 'table'; title: string;
+  language: string | null; content: string; created_at: string;
+};
+
+const toConv = (r: ConvRow): ConversationDTO => ({
+  id: r.id,
+  title: r.title,
+  isPinned: r.is_pinned,
+  messageCount: r.message_count,
+  lastMessageAt: r.last_message_at,
+  updatedAt: r.updated_at,
+  createdAt: r.created_at,
+});
+
+const toMsg = (r: MsgRow): MessageDTO => ({
+  id: r.id,
+  seq: r.seq,
+  role: r.role,
+  content: r.content,
+  status: r.status,
+  errorCode: r.error_code,
+  latencyMs: r.latency_ms,
+  tokensInEst: r.tokens_in_est,
+  tokensOutEst: r.tokens_out_est,
+  createdAt: r.created_at,
+});
+
+const toArt = (r: ArtRow): ArtifactDTO => ({
+  id: r.id,
+  messageId: r.message_id,
+  kind: r.kind,
+  title: r.title,
+  language: r.language,
+  content: r.content,
+  createdAt: r.created_at,
+});
+
+/* ---------- Hội thoại ---------- */
+
+export async function listConversations(
+  userId: string,
+  opts: { q?: string; archived?: boolean; limit: number },
+): Promise<ConversationDTO[]> {
+  let query = db()
+    .from('artes_conversations')
+    .select('id,title,is_pinned,message_count,last_message_at,updated_at,created_at')
+    .eq('user_id', userId)
+    .is('deleted_at', null)
+    .order('is_pinned', { ascending: false })
+    .order('updated_at', { ascending: false })
+    .limit(opts.limit);
+
+  query = opts.archived ? query.not('archived_at', 'is', null) : query.is('archived_at', null);
+
+  if (opts.q) {
+    // Tìm trong tiêu đề, và trong nội dung tin nhắn (qua bảng tin).
+    const ids = await searchConversationIds(userId, opts.q);
+    const safe = opts.q.replace(/[%_,()]/g, ' ');
+    query = ids.length
+      ? query.or(`title.ilike.%${safe}%,id.in.(${ids.join(',')})`)
+      : query.ilike('title', `%${safe}%`);
+  }
+
+  const { data, error } = await query;
+  if (error) throw new ArtesError('internal', error.message, 500);
+  return (data as ConvRow[]).map(toConv);
+}
+
+async function searchConversationIds(userId: string, q: string): Promise<string[]> {
+  const { data, error } = await db()
+    .from('artes_messages')
+    .select('conversation_id')
+    .eq('user_id', userId)
+    .textSearch('content', q.trim().split(/\s+/).join(' & '), { config: 'simple', type: 'plain' })
+    .limit(200);
+  if (error) return [];
+  return Array.from(new Set((data ?? []).map((r: { conversation_id: string }) => r.conversation_id)));
+}
+
+export async function createConversation(userId: string, title?: string): Promise<ConversationDTO> {
+  const { data, error } = await db()
+    .from('artes_conversations')
+    .insert({ user_id: userId, title: title || 'Cuộc trò chuyện mới' })
+    .select('id,title,is_pinned,message_count,last_message_at,updated_at,created_at')
+    .single();
+  if (error || !data) throw new ArtesError('internal', error?.message ?? 'insert failed', 500);
+  return toConv(data as ConvRow);
+}
+
+export async function getConversation(userId: string, id: string): Promise<ConversationDTO | null> {
+  const { data } = await db()
+    .from('artes_conversations')
+    .select('id,title,is_pinned,message_count,last_message_at,updated_at,created_at')
+    .eq('id', id)
+    .eq('user_id', userId)
+    .is('deleted_at', null)
+    .maybeSingle();
+  return data ? toConv(data as ConvRow) : null;
+}
+
+export async function updateConversation(
+  userId: string,
+  id: string,
+  patch: { title?: string; isPinned?: boolean; archived?: boolean },
+): Promise<ConversationDTO | null> {
+  const row: Record<string, unknown> = {};
+  if (patch.title !== undefined) row.title = patch.title;
+  if (patch.isPinned !== undefined) row.is_pinned = patch.isPinned;
+  if (patch.archived !== undefined) row.archived_at = patch.archived ? new Date().toISOString() : null;
+
+  const { data } = await db()
+    .from('artes_conversations')
+    .update(row)
+    .eq('id', id)
+    .eq('user_id', userId)
+    .is('deleted_at', null)
+    .select('id,title,is_pinned,message_count,last_message_at,updated_at,created_at')
+    .maybeSingle();
+  return data ? toConv(data as ConvRow) : null;
+}
+
+/** Xóa mềm: giữ dữ liệu, ẩn khỏi mọi truy vấn. */
+export async function softDeleteConversation(userId: string, id: string): Promise<boolean> {
+  const { data } = await db()
+    .from('artes_conversations')
+    .update({ deleted_at: new Date().toISOString() })
+    .eq('id', id)
+    .eq('user_id', userId)
+    .is('deleted_at', null)
+    .select('id')
+    .maybeSingle();
+  return !!data;
+}
+
+/* ---------- Tin nhắn ---------- */
+
+export async function listMessages(userId: string, conversationId: string): Promise<MessageDTO[]> {
+  const { data, error } = await db()
+    .from('artes_messages')
+    .select('id,seq,role,content,status,error_code,latency_ms,tokens_in_est,tokens_out_est,created_at')
+    .eq('conversation_id', conversationId)
+    .eq('user_id', userId)
+    .neq('status', 'superseded')
+    .order('seq', { ascending: true });
+  if (error) throw new ArtesError('internal', error.message, 500);
+  // Function bị cắt giữa chừng (Netlify) thì tin có thể kẹt ở "streaming".
+  // Quá STALE_MS thì hiển thị là lỗi để người dùng bấm thử lại.
+  const now = Date.now();
+  return (data as MsgRow[]).map((r) => {
+    const stale = isInflight(r.status) && now - new Date(r.created_at).getTime() > STALE_MS;
+    return toMsg(stale ? { ...r, status: 'error', error_code: 'upstream_timeout' } : r);
+  });
+}
+
+/** Cấp seq nguyên tử và kiểm tra quyền (hàm SQL artes_allocate_seq). */
+export async function allocateSeq(userId: string, conversationId: string): Promise<number> {
+  const { data, error } = await db().rpc('artes_allocate_seq', {
+    p_conversation: conversationId,
+    p_user: userId,
+  });
+  if (error) {
+    if (error.code === 'P0002') throw new ArtesError('not_found', 'conversation_not_found', 404);
+    throw new ArtesError('internal', error.message, 500);
+  }
+  return data as number;
+}
+
+export async function insertMessage(row: {
+  userId: string;
+  conversationId: string;
+  seq: number;
+  role: 'user' | 'assistant';
+  content: string;
+  status: MessageStatus;
+  parentId?: string | null;
+  tokensInEst?: number;
+}): Promise<string> {
+  const { data, error } = await db()
+    .from('artes_messages')
+    .insert({
+      user_id: row.userId,
+      conversation_id: row.conversationId,
+      seq: row.seq,
+      role: row.role,
+      content: row.content,
+      status: row.status,
+      parent_id: row.parentId ?? null,
+      tokens_in_est: row.tokensInEst ?? 0,
+    })
+    .select('id')
+    .single();
+  if (error || !data) throw new ArtesError('internal', error?.message ?? 'insert failed', 500);
+  return (data as { id: string }).id;
+}
+
+export async function finishMessage(
+  userId: string,
+  messageId: string,
+  patch: { content: string; status: MessageStatus; errorCode?: string | null; latencyMs?: number },
+): Promise<void> {
+  await db()
+    .from('artes_messages')
+    .update({
+      content: patch.content,
+      status: patch.status,
+      error_code: patch.errorCode ?? null,
+      latency_ms: patch.latencyMs ?? null,
+      tokens_out_est: estimateTokens(patch.content),
+    })
+    .eq('id', messageId)
+    .eq('user_id', userId);
+}
+
+/**
+ * Lịch sử gửi cho model: các cặp user/assistant đã hoàn tất, bỏ tin lỗi và
+ * tin đã thay thế. Cắt theo số lượt và tổng ký tự (giữ phần mới nhất).
+ */
+export async function loadHistoryPairs(
+  userId: string,
+  conversationId: string,
+  maxTurns: number,
+  maxChars: number,
+  beforeSeq?: number,
+): Promise<{ user: string; assistant: string }[]> {
+  let q = db()
+    .from('artes_messages')
+    .select('seq,role,content,status')
+    .eq('conversation_id', conversationId)
+    .eq('user_id', userId)
+    .in('status', ['complete', 'stopped', 'truncated'])
+    .order('seq', { ascending: false })
+    .limit(maxTurns * 4);
+  if (beforeSeq !== undefined) q = q.lt('seq', beforeSeq);
+
+  const { data, error } = await q;
+  if (error) throw new ArtesError('internal', error.message, 500);
+
+  const rows = ((data ?? []) as { seq: number; role: string; content: string }[]).reverse();
+  const pairs: { user: string; assistant: string }[] = [];
+  let pendingUser: string | null = null;
+  for (const r of rows) {
+    if (r.role === 'user') pendingUser = r.content;
+    else if (pendingUser !== null) {
+      pairs.push({ user: pendingUser, assistant: r.content });
+      pendingUser = null;
+    }
+  }
+
+  const kept: { user: string; assistant: string }[] = [];
+  let chars = 0;
+  for (let i = pairs.length - 1; i >= 0 && kept.length < maxTurns; i--) {
+    chars += pairs[i].user.length + pairs[i].assistant.length;
+    if (chars > maxChars) break;
+    kept.unshift(pairs[i]);
+  }
+  return kept;
+}
+
+/** Tạo lại: đánh dấu câu trả lời gần nhất là superseded (vẫn giữ trong DB). */
+export async function supersedeLastAssistant(
+  userId: string,
+  conversationId: string,
+): Promise<{ userText: string; userSeq: number; userMessageId: string } | null> {
+  const { data } = await db()
+    .from('artes_messages')
+    .select('id,seq,role,content,status')
+    .eq('conversation_id', conversationId)
+    .eq('user_id', userId)
+    .neq('status', 'superseded')
+    .order('seq', { ascending: false })
+    .limit(2);
+  const rows = (data ?? []) as { id: string; seq: number; role: string; content: string; status: string }[];
+  const last = rows[0];
+  if (!last || last.role !== 'assistant') return null;
+  const userRow = rows[1];
+  if (!userRow || userRow.role !== 'user') return null;
+
+  await db().from('artes_messages').update({ status: 'superseded' }).eq('id', last.id).eq('user_id', userId);
+  return { userText: userRow.content, userSeq: userRow.seq, userMessageId: userRow.id };
+}
+
+/* ---------- Bảng (artifacts) ---------- */
+
+export async function listArtifacts(userId: string, conversationId: string): Promise<ArtifactDTO[]> {
+  const { data, error } = await db()
+    .from('artes_artifacts')
+    .select('id,message_id,kind,title,language,content,created_at')
+    .eq('conversation_id', conversationId)
+    .eq('user_id', userId)
+    .order('created_at', { ascending: true });
+  if (error) throw new ArtesError('internal', error.message, 500);
+  return (data as ArtRow[]).map(toArt);
+}
+
+export async function saveArtifacts(
+  userId: string,
+  conversationId: string,
+  messageId: string,
+  items: ExtractedArtifact[],
+): Promise<number> {
+  if (items.length === 0) return 0;
+  const { error } = await db().from('artes_artifacts').insert(
+    items.map((a, position) => ({
+      user_id: userId,
+      conversation_id: conversationId,
+      message_id: messageId,
+      kind: a.kind,
+      title: a.title,
+      language: a.language,
+      content: a.content,
+      position,
+    })),
+  );
+  if (error) return 0; // không làm hỏng lượt chat vì panel Bảng
+  return items.length;
+}
+
+/* ---------- Công việc của worker ---------- */
+
+export interface Job {
+  userId: string;
+  conversationId: string;
+  assistantId: string;
+  userSeq: number;
+  userText: string;
+}
+
+/** Lấy công việc từ tin trợ lý đang chờ. Trả null nếu không còn ở trạng thái pending. */
+export async function getJob(assistantId: string): Promise<Job | null> {
+  const { data: a } = await db()
+    .from('artes_messages')
+    .select('id,conversation_id,user_id,status,parent_id')
+    .eq('id', assistantId)
+    .eq('role', 'assistant')
+    .maybeSingle();
+  if (!a || a.status !== 'pending' || !a.parent_id) return null;
+
+  const { data: u } = await db()
+    .from('artes_messages')
+    .select('seq,content,role')
+    .eq('id', a.parent_id)
+    .maybeSingle();
+  if (!u || u.role !== 'user') return null;
+
+  return {
+    userId: a.user_id as string,
+    conversationId: a.conversation_id as string,
+    assistantId,
+    userSeq: u.seq as number,
+    userText: u.content as string,
+  };
+}
+
+/** Chiếm công việc: pending → streaming. Chỉ một worker thắng, tránh chạy trùng. */
+export async function claimJob(assistantId: string): Promise<boolean> {
+  const { data } = await db()
+    .from('artes_messages')
+    .update({ status: 'streaming' })
+    .eq('id', assistantId)
+    .eq('status', 'pending')
+    .select('id')
+    .maybeSingle();
+  return !!data;
+}

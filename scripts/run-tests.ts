@@ -39,6 +39,7 @@ import { runCharacterEnhanceTests } from '../tests/character-enhance.test.ts';
 import { runPixelTests } from '../tests/pixel.test.ts';
 import { runPixelMotionTests } from '../tests/pixel-motion.test.ts';
 import { runSubtitleStyleTests } from '../tests/subtitle-style.test.ts';
+import { runArtesChatTests } from '../tests/artes-chat.test.ts';
 import { runPixelGifTests } from '../tests/pixel-gif.test.ts';
 import { runCharacterFourViewsTests } from '../tests/character-four-views.test.ts';
 import { runHongguoSearchTests } from '../tests/hongguo-search.test.ts';
@@ -97,6 +98,7 @@ async function main() {
     await runCharacterEnhanceTests();
     runProgenTests();
     runSubtitleStyleTests();
+    runArtesChatTests();
 
     console.log('========================================');
     console.log('✅ ALL TEST SUITES PASSED SUCCESSFULLY');

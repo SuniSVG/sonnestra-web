@@ -22,6 +22,7 @@ const PROTECTED_PREFIXES = [
   '/dashboard',
   '/jobs',
   '/image',
+  '/artes',
 ];
 
 /** Trang miễn phí mở cho khách. Nằm trong nhóm /create nên phải được loại trừ rõ ràng. */
@@ -165,6 +166,7 @@ export const config = {
     '/create/:path*',
       '/script/:path*',
     '/minimal-ads/:path*',
+    '/artes/:path*',
     '/checkout/:path*',
     '/profile/:path*',
     '/settings/:path*',
