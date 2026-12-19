@@ -20,7 +20,8 @@ export async function runJob(assistantId: string): Promise<void> {
     // Lỗi bất ngờ ngoài các bước đã bọc (đọc job, nhận việc, ghi lại). Không để tin kẹt ở pending.
     const detail = err instanceof Error ? `${err.name}: ${err.message}`.slice(0, 300) : String(err).slice(0, 300);
     console.warn('[artes/job] unexpected', detail);
-    await markFailedIfInflight(assistantId, 'internal').catch(() => false);
+    const marked = await markFailedIfInflight(assistantId, 'internal').catch((e) => { console.error("[artes/job] cannot mark failed", e instanceof Error ? e.message : e); return false; });
+    if (!marked) console.warn("[artes/job] message left in place (not inflight or DB down)");
   }
 }
 
