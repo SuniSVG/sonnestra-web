@@ -10,7 +10,7 @@ const IMAGE_MODELS: Record<string, string> = {
   'nano-banana-2-lite': 'Nano Banana 2 Lite',
 };
 
-// Giới hạn phía trình duyệt. Cầu nối cũng kiểm tra lại.
+// Giới hạn phía trình duyệt. Máy chủ cũng kiểm tra lại.
 const MAX_FILES = 4;
 const MAX_FILE_MB = 200;
 
@@ -23,6 +23,8 @@ interface Job {
   createdAt: string;
   prompt: string;
   auto_confirm: boolean;
+  /** Khách nhận danh sách tên file trực tiếp; admin nhận trong result. */
+  files?: string[];
   result?: { status?: string; files?: string[] };
   error?: { code?: string; message?: string };
 }
@@ -46,7 +48,7 @@ const primaryBtn =
 const secondaryBtn =
   'inline-flex items-center justify-center rounded-full border border-[#26324D] px-5 py-2.5 text-sm text-[#CBD5E1] transition-all hover:border-[#34D399] hover:bg-[#162238] disabled:cursor-not-allowed disabled:opacity-40';
 
-export default function ProgenPanel() {
+export default function ProgenPanel({ isAdmin = false }: { isAdmin?: boolean }) {
   const [kind, setKind] = useState<'video' | 'image'>('video');
   const [prompt, setPrompt] = useState('');
   const [model, setModel] = useState('omni-flash');
@@ -58,14 +60,16 @@ export default function ProgenPanel() {
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
   const [jobs, setJobs] = useState<Job[]>([]);
 
-  const models = kind === 'video' ? VIDEO_MODELS : IMAGE_MODELS;
-  // Chi phí chỉ hiển thị để tham khảo. Server vẫn là nơi quyết định trừ credit.
-  const creditCost = kind === 'video' ? estimateCredit(model, duration) : null;
+  // Khách chỉ tạo video. Ảnh là tính năng riêng của admin.
+  const effectiveKind = isAdmin ? kind : 'video';
+  const models = effectiveKind === 'video' ? VIDEO_MODELS : IMAGE_MODELS;
+  // Chi phí chỉ hiển thị để tham khảo. Máy chủ mới là nơi quyết định trừ credit.
+  const creditCost = effectiveKind === 'video' ? estimateCredit(model, duration) : null;
 
   useEffect(() => {
-    setModel(kind === 'video' ? 'omni-flash' : 'nano-banana-pro');
+    setModel(effectiveKind === 'video' ? 'omni-flash' : 'nano-banana-pro');
     setRatio('9:16');
-  }, [kind]);
+  }, [effectiveKind]);
 
   async function loadJobs() {
     try {
@@ -77,12 +81,12 @@ export default function ProgenPanel() {
     }
   }
 
-  // Tải danh sách job một lần khi mở trang.
+  // Tải danh sách việc một lần khi mở trang.
   useEffect(() => {
     void loadJobs();
   }, []);
 
-  // Chỉ hỏi lại khi còn job chờ/đang chạy, và không hỏi khi tab đang ẩn.
+  // Chỉ hỏi lại khi còn việc chờ/đang chạy, và không hỏi khi tab đang ẩn.
   const hasActiveJob = jobs.some((j) => j.status === 'queued' || j.status === 'running');
   useEffect(() => {
     if (!hasActiveJob) return;
@@ -92,7 +96,7 @@ export default function ProgenPanel() {
     return () => clearInterval(b);
   }, [hasActiveJob]);
 
-  // Tải một file lên VPS bằng link có chữ ký. Trả về tên file để gửi kèm yêu cầu.
+  // Tải một file lên bằng link có chữ ký. Trả về tên file để gửi kèm yêu cầu.
   async function uploadOne(file: File): Promise<string> {
     const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
     const ticketRes = await fetch('/api/progen/upload-ticket', {
@@ -122,9 +126,9 @@ export default function ProgenPanel() {
       const referenceIds: string[] = [];
       for (const file of files) referenceIds.push(await uploadOne(file));
       const payload =
-        kind === 'video'
-          ? { kind, prompt, model, ratio, duration, reference_ids: referenceIds, auto_confirm: autoConfirm }
-          : { kind, prompt, model, ratio, count, reference_ids: referenceIds, auto_confirm: autoConfirm };
+        effectiveKind === 'video'
+          ? { kind: 'video', prompt, model, ratio, duration, reference_ids: referenceIds, auto_confirm: autoConfirm }
+          : { kind: 'image', prompt, model, ratio, count, reference_ids: referenceIds, auto_confirm: autoConfirm };
       const res = await fetch('/api/progen/generate', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -132,7 +136,12 @@ export default function ProgenPanel() {
       });
       const body = (await res.json()) as { ok: boolean; job_id?: string; message?: string; code?: string };
       if (res.ok && body.ok) {
-        setMessage({ text: `Đã nhận yêu cầu ${body.job_id?.slice(0, 8)}. Theo dõi bên dưới.`, ok: true });
+        setMessage({
+          text: isAdmin
+            ? `Đã nhận yêu cầu ${body.job_id?.slice(0, 8)}. Theo dõi bên dưới.`
+            : 'Đã nhận yêu cầu. Video sẽ hiện bên dưới khi xong.',
+          ok: true,
+        });
         setFiles([]);
         void loadJobs();
       } else {
@@ -148,12 +157,16 @@ export default function ProgenPanel() {
   return (
     <div className="mx-auto w-full max-w-6xl px-4 pb-16 pt-6 sm:px-6 lg:px-8">
       <header>
-        <span className="inline-flex rounded-full border border-[#FF9F1C]/20 bg-[#FF9F1C]/10 px-3 py-1 text-xs font-bold uppercase tracking-widest text-[#FF9F1C]">
-          Chỉ admin
-        </span>
-        <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-[#F8FAFC] sm:text-3xl">Artes 1.0 Media</h1>
+        {isAdmin && (
+          <span className="inline-flex rounded-full border border-[#FF9F1C]/20 bg-[#FF9F1C]/10 px-3 py-1 text-xs font-bold uppercase tracking-widest text-[#FF9F1C]">
+            Chỉ admin
+          </span>
+        )}
+        <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-[#F8FAFC] sm:text-3xl">Artes 1.0</h1>
         <p className="mt-2 max-w-2xl text-sm text-[#CBD5E1] sm:text-base">
-          Tạo video hoặc ảnh bằng Artes 1.0. Hệ thống tự xoay vòng giữa các project, bạn không cần chọn. Gửi thật sẽ tốn credit.
+          {isAdmin
+            ? 'Tạo video hoặc ảnh bằng Artes 1.0. Hệ thống tự xoay vòng giữa các project, bạn không cần chọn. Gửi thật sẽ tốn credit.'
+            : 'Tạo video bằng Artes 1.0 từ mô tả cảnh. Mỗi video trừ credit theo thời lượng. Nếu yêu cầu lỗi, credit được hoàn lại.'}
         </p>
       </header>
 
@@ -161,24 +174,26 @@ export default function ProgenPanel() {
         <section className={cardCls}>
           <h2 className="text-base font-semibold text-[#F8FAFC]">Yêu cầu mới</h2>
 
-          <div className="mt-4">
-            <span className={labelCls}>Loại</span>
-            <div className="inline-flex rounded-xl border border-[#26324D] bg-[#0A0F1A] p-1">
-              {(['video', 'image'] as const).map((k) => (
-                <button
-                  key={k}
-                  type="button"
-                  aria-pressed={kind === k}
-                  onClick={() => setKind(k)}
-                  className={`rounded-lg px-4 py-1.5 text-sm font-semibold transition-colors ${
-                    kind === k ? 'bg-[#FF9F1C] text-[#0B1220]' : 'text-[#CBD5E1] hover:text-[#F8FAFC]'
-                  }`}
-                >
-                  {k === 'video' ? 'Video' : 'Ảnh'}
-                </button>
-              ))}
+          {isAdmin && (
+            <div className="mt-4">
+              <span className={labelCls}>Loại</span>
+              <div className="inline-flex rounded-xl border border-[#26324D] bg-[#0A0F1A] p-1">
+                {(['video', 'image'] as const).map((k) => (
+                  <button
+                    key={k}
+                    type="button"
+                    aria-pressed={kind === k}
+                    onClick={() => setKind(k)}
+                    className={`rounded-lg px-4 py-1.5 text-sm font-semibold transition-colors ${
+                      kind === k ? 'bg-[#FF9F1C] text-[#0B1220]' : 'text-[#CBD5E1] hover:text-[#F8FAFC]'
+                    }`}
+                  >
+                    {k === 'video' ? 'Video' : 'Ảnh'}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
 
           <div className="mt-4">
             <label className={labelCls} htmlFor="prompt">Mô tả cảnh</label>
@@ -207,7 +222,7 @@ export default function ProgenPanel() {
                 <option value="16:9">16:9 (ngang)</option>
               </select>
             </div>
-            {kind === 'video' ? (
+            {effectiveKind === 'video' ? (
               <div>
                 <label className={labelCls} htmlFor="duration">Thời lượng (giây)</label>
                 <select
@@ -219,7 +234,7 @@ export default function ProgenPanel() {
                   <option value={4}>4</option>
                   <option value={6}>6</option>
                   <option value={8}>8</option>
-                  <option value={10}>10 (chỉ Artes 1.0)</option>
+                  <option value={10}>10</option>
                 </select>
               </div>
             ) : (
@@ -277,11 +292,13 @@ export default function ProgenPanel() {
           </div>
 
           <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-            <button type="button" disabled={busy || !prompt.trim()} onClick={() => void submit(false)} className={secondaryBtn}>
-              Kiểm tra trước (0 credit)
-            </button>
+            {isAdmin && (
+              <button type="button" disabled={busy || !prompt.trim()} onClick={() => void submit(false)} className={secondaryBtn}>
+                Kiểm tra trước (0 credit)
+              </button>
+            )}
             <button type="button" disabled={busy || !prompt.trim()} onClick={() => void submit(true)} className={primaryBtn}>
-              {creditCost !== null ? `Tạo thật (tốn ${creditCost} credit)` : 'Tạo thật (tốn credit)'}
+              {creditCost !== null ? `Tạo video (tốn ${creditCost} credit)` : 'Tạo thật (tốn credit)'}
             </button>
           </div>
           {message && (
@@ -290,7 +307,6 @@ export default function ProgenPanel() {
             </p>
           )}
         </section>
-
       </div>
 
       <section className={`${cardCls} mt-4`}>
@@ -298,7 +314,7 @@ export default function ProgenPanel() {
         {jobs.length === 0 && <p className="mt-3 text-sm text-[#94A3B8]">Chưa có yêu cầu nào.</p>}
         <ul className="mt-3 space-y-3">
           {jobs.map((job) => (
-            <JobRow key={job.id} job={job} />
+            <JobRow key={job.id} job={job} isAdmin={isAdmin} />
           ))}
         </ul>
       </section>
@@ -320,8 +336,8 @@ function VideoPreview({ name, src }: { name: string; src: string }) {
   );
 }
 
-function JobRow({ job }: { job: Job }) {
-  const files = (job.result?.files ?? []).map(baseName);
+function JobRow({ job, isAdmin }: { job: Job; isAdmin: boolean }) {
+  const files = (job.files ?? job.result?.files ?? []).map(baseName);
   const st = JOB_STATUS[job.status];
 
   return (
@@ -329,19 +345,24 @@ function JobRow({ job }: { job: Job }) {
       <div className="flex flex-wrap items-center gap-2 text-xs text-[#94A3B8]">
         <span className={`rounded-full px-2.5 py-0.5 font-semibold ${st.cls}`}>{st.label}</span>
         <span>
-          {job.kind === 'video' ? 'Video' : 'Ảnh'} · {job.auto_confirm ? 'gửi thật' : 'kiểm tra'} ·{' '}
-          {new Date(job.createdAt).toLocaleString('vi-VN')} · {job.id.slice(0, 8)}
+          {job.kind === 'video' ? 'Video' : 'Ảnh'}
+          {isAdmin && ` · ${job.auto_confirm ? 'gửi thật' : 'kiểm tra'}`} ·{' '}
+          {new Date(job.createdAt).toLocaleString('vi-VN')}
+          {isAdmin && ` · ${job.id.slice(0, 8)}`}
         </span>
       </div>
       <p className="mt-2 break-words text-sm text-[#F8FAFC]">{job.prompt}</p>
       {job.status === 'failed' && job.error && (
-        <p className="mt-2 text-sm text-[#FCA5A5]">[{job.error.code}] {job.error.message}</p>
+        <p className="mt-2 text-sm text-[#FCA5A5]">
+          {isAdmin && job.error.code ? `[${job.error.code}] ` : ''}
+          {job.error.message}
+        </p>
       )}
-      {job.status === 'completed' && job.result?.status === 'ready_for_confirmation' && (
+      {isAdmin && job.status === 'completed' && job.result?.status === 'ready_for_confirmation' && (
         <p className="mt-2 text-xs text-[#94A3B8]">Đã chuẩn bị xong, CHƯA gửi. Bấm “Tạo thật” để gửi.</p>
       )}
       {files.map((name) =>
-        /\.(mp4|webm)$/i.test(name) ? (
+        /\.(mp4|webm|mov)$/i.test(name) ? (
           <VideoPreview key={name} name={name} src={fileUrl(name)} />
         ) : (
           <div key={name} className="mt-3">

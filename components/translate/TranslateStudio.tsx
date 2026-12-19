@@ -6,14 +6,28 @@ import { useLocale } from '@/components/i18n/LocaleProvider';
 import { translateTokenCost, TRANSLATE_MAX_SECONDS, TRANSLATE_TOKENS_PER_SECOND } from '@/config/pricing';
 import { LANGUAGES, getLanguageByCode } from '@/lib/localsub/languages';
 import { qwenChat, qwenTranscribe } from '@/lib/localsub/qwen/client';
+import type { RawWhisperChunk } from '@/lib/localsub/hallucination-filter';
 import { generateTitle, type TitleResult } from '@/lib/localsub/qwen/title';
 import { qwenAsrLanguage } from '@/lib/localsub/qwen/pure';
 import { extractAudioMono16k } from '@/lib/localsub/audio-extractor';
 import { filterAndBuildCues } from '@/lib/localsub/hallucination-filter';
-import { exportToSRT, triggerFileDownload } from '@/lib/localsub/subtitle-format';
+import { cueLineParts, exportToSRT, triggerFileDownload } from '@/lib/localsub/subtitle-format';
+import {
+  DEFAULT_SUBTITLE_STYLE,
+  SUBTITLE_STYLE_STORAGE_KEY,
+  buildAssFile,
+  layoutCueLines,
+  sanitizeSubtitleStyle,
+  stretchCueTimings,
+  type SubtitleStyle,
+} from '@/lib/localsub/subtitle-style';
+import { SubtitleStyleControls, SubtitlePreviewOverlay } from '@/components/translate/SubtitleStyleControls';
 import { getTranslatorProvider } from '@/lib/localsub/translators/registry';
 import { aiWorkerClient } from '@/lib/localsub/worker-client';
 import { renderVideoWithFFmpeg } from '@/lib/localsub/ffmpeg-renderer';
+import { buildVieNeuDubTrack } from '@/lib/localsub/vieneu-dub';
+import { vieneuBrowserEngine } from '@/lib/simulate/vieneu-browser-engine';
+import { DEFAULT_VIENEU_VOICE_ID, VIENEU_VOICES } from '@/lib/simulate/vieneu-voices';
 import type { SubtitleCue } from '@/lib/localsub/types';
 import { pick } from '@/lib/i18n/pick';
 
@@ -82,6 +96,45 @@ export default function TranslateStudio() {
   // Xem trước file gốc ngay sau khi chọn (video hoặc âm thanh). Video không rời máy: chỉ tạo URL cục bộ.
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [previewError, setPreviewError] = useState(false);
+  // Phụ đề trên video và cách xuất
+  const [subShow, setSubShow] = useState(true);
+  const [subStyle, setSubStyleState] = useState<SubtitleStyle>(DEFAULT_SUBTITLE_STYLE);
+
+  // Khôi phục cài đặt phụ đề đã lưu của người dùng trên trình duyệt này
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(SUBTITLE_STYLE_STORAGE_KEY);
+      if (raw) setSubStyleState(sanitizeSubtitleStyle(JSON.parse(raw)));
+    } catch {
+      // localStorage bị chặn hoặc JSON hỏng: giữ mặc định
+    }
+  }, []);
+
+  function updateSubStyle(patch: Partial<SubtitleStyle>) {
+    const next = { ...subStyle, ...patch };
+    setSubStyleState(next);
+    try {
+      localStorage.setItem(SUBTITLE_STYLE_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // không lưu được thì vẫn dùng trong phiên hiện tại
+    }
+  }
+
+  function resetSubStyle() {
+    setSubStyleState(DEFAULT_SUBTITLE_STYLE);
+    try {
+      localStorage.removeItem(SUBTITLE_STYLE_STORAGE_KEY);
+    } catch {
+      // bỏ qua
+    }
+  }
+  const [videoTime, setVideoTime] = useState(0);
+  // Lồng tiếng VieNeu
+  const [audioMode, setAudioMode] = useState<'original' | 'mix' | 'dub-only'>('original');
+  const [voiceId, setVoiceId] = useState<string>(DEFAULT_VIENEU_VOICE_ID);
+  const [dub, setDub] = useState<{ status: 'idle' | 'running' | 'done' | 'error'; progress: number; message?: string; bytes?: Uint8Array; url?: string }>({ status: 'idle', progress: 0 });
+  const currentCue = cues.find((c) => videoTime >= c.start && videoTime < c.end);
+  const previewLines = currentCue ? layoutCueLines(cueLineParts(currentCue, subStyle.mode), subStyle) : [];
   useEffect(() => {
     setPreviewError(false);
     if (!file) {
@@ -181,14 +234,40 @@ export default function TranslateStudio() {
 
       setStage('transcribing');
       // Nhận dạng bằng Qwen3-ASR (Space công khai): cắt theo khoảng lặng, mốc thời gian lấy từ ranh giới đoạn.
-      const { chunks } = await qwenTranscribe(ext.pcm, ext.duration, {
-        language: qwenAsrLanguage(sourceLang),
-        signal: ctrl.signal,
-        onProgress: (pct) => {
-          setProgress(10 + Math.round(pct * 0.5));
-          setMessage(v('Đang nhận dạng giọng nói bằng Qwen3-ASR...', 'Recognizing speech with Qwen3-ASR...'));
-        },
-      });
+      let chunks: RawWhisperChunk[];
+      try {
+        ({ chunks } = await qwenTranscribe(ext.pcm, ext.duration, {
+          language: qwenAsrLanguage(sourceLang),
+          signal: ctrl.signal,
+          onProgress: (pct) => {
+            setProgress(10 + Math.round(pct * 0.5));
+            setMessage(v('Đang nhận dạng giọng nói bằng Qwen3-ASR...', 'Recognizing speech with Qwen3-ASR...'));
+          },
+        }));
+      } catch (qwenErr) {
+        // Qwen lỗi (Space ngừng, 429 kéo dài...): chuyển sang Whisper base chạy trong trình duyệt.
+        if (ctrl.signal.aborted || (qwenErr instanceof Error && qwenErr.message === 'ABORTED')) throw qwenErr;
+        setMessage(v('Qwen3-ASR đang lỗi, chuyển sang Whisper base trong trình duyệt...', 'Qwen3-ASR failed, switching to Whisper base in browser...'));
+        setProgress(10);
+        const whisper = await aiWorkerClient.transcribe(
+          {
+            pcm: ext.pcm,
+            duration: ext.duration,
+            modelId: 'Xenova/whisper-base',
+            whisperLanguage: getLanguageByCode(sourceLang).whisperLang,
+            devicePreference: 'auto',
+            accuracyMode: 'balanced',
+          },
+          {
+            onModelProgress: (pct) => setMessage(v(`Đang tải Whisper base (${pct}%)...`, `Downloading Whisper base (${pct}%)...`)),
+            onWindowProgress: (pct) => {
+              setProgress(10 + Math.round(pct * 0.5));
+              setMessage(v('Đang nhận dạng bằng Whisper base trong trình duyệt...', 'Recognizing with Whisper base in browser...'));
+            },
+          },
+        );
+        chunks = whisper.chunks;
+      }
       if (ctrl.signal.aborted) throw new Error('ABORTED');
 
       const built = filterAndBuildCues(chunks, ext.duration, 'balanced');
@@ -257,7 +336,31 @@ export default function TranslateStudio() {
 
   function downloadSrt() {
     const base = autoTitle?.fileName ?? (file?.name ?? 'subtitle').replace(/\.[a-z0-9]+$/i, '');
-    triggerFileDownload(exportToSRT(cues, 'translated'), `${base}.${targetLang}.srt`, 'application/x-subrip');
+    triggerFileDownload(exportToSRT(stretchCueTimings(cues, subStyle.autoStretch), subStyle.mode), `${base}.${targetLang}.srt`, 'application/x-subrip');
+  }
+
+  async function makeDub() {
+    if (cues.length === 0 || !duration || dub.status === 'running') return;
+    if (dub.url) URL.revokeObjectURL(dub.url);
+    setDub({ status: 'running', progress: 0, message: v('Đang chuẩn bị VieNeu...', 'Preparing VieNeu...') });
+    const unsub = vieneuBrowserEngine.subscribe((p) => {
+      if (p.status === 'downloading' || p.status === 'initializing') {
+        setDub((cur) => (cur.status === 'running' ? { ...cur, message: p.message } : cur));
+      }
+    });
+    try {
+      const bytes = await buildVieNeuDubTrack(cues, voiceId, duration, {
+        onProgress: (done, total) =>
+          setDub((cur) => ({ ...cur, status: 'running', progress: Math.round((done / total) * 100), message: v('Đang đọc phụ đề', 'Reading subtitles') })),
+      });
+      const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'audio/wav' }));
+      setDub({ status: 'done', progress: 100, bytes, url });
+      if (audioMode === 'original') setAudioMode('mix');
+    } catch (err) {
+      setDub({ status: 'error', progress: 0, message: err instanceof Error ? err.message : v('Không tạo được giọng đọc', 'Could not generate voice-over') });
+    } finally {
+      unsub();
+    }
   }
 
   async function renderMp4() {
@@ -266,11 +369,10 @@ export default function TranslateStudio() {
     try {
       const res = await renderVideoWithFFmpeg({
         videoFile: file,
-        srtContent: exportToSRT(cues, 'translated'),
-        burnSubtitles: true,
-        fontSize: 'md',
-        position: 'bottom',
-        audioMode: 'original',
+        assContent: buildAssFile(cues, subStyle),
+        burnSubtitles: subShow,
+        audioMode: dub.status === 'done' ? audioMode : 'original',
+        dubbedWav: dub.status === 'done' ? dub.bytes ?? null : null,
         onStatus: (pct, msg) => setRender({ stage: 'running', progress: pct, message: msg }),
       });
       setRender({ stage: 'done', url: res.url, progress: 100 });
@@ -343,14 +445,18 @@ export default function TranslateStudio() {
                 <audio src={previewUrl} controls preload="metadata" onError={() => setPreviewError(true)} className="w-full" />
               ) : (
                 // eslint-disable-next-line jsx-a11y/media-has-caption
-                <video
-                  src={previewUrl}
-                  controls
-                  playsInline
-                  preload="metadata"
-                  onError={() => setPreviewError(true)}
-                  className="w-full max-h-[360px] rounded-xl bg-black"
-                />
+                <div className="relative w-full">
+                  <video
+                    src={previewUrl}
+                    controls
+                    playsInline
+                    preload="metadata"
+                    onError={() => setPreviewError(true)}
+                    onTimeUpdate={(e) => setVideoTime(e.currentTarget.currentTime)}
+                    className="block w-full max-h-[360px] rounded-xl bg-black"
+                  />
+                  {subShow && previewLines.length > 0 && <SubtitlePreviewOverlay lines={previewLines} style={subStyle} />}
+                </div>
               )}
               {previewError && (
                 <p className="text-xs text-[#FCA5A5]">
@@ -360,6 +466,58 @@ export default function TranslateStudio() {
                   )}
                 </p>
               )}
+            </div>
+          )}
+
+          {cues.length > 0 && (
+            <div className="space-y-3 rounded-xl border border-[#1E293B] bg-[#0B1220] p-4">
+              <SubtitleStyleControls
+                style={subStyle}
+                showOnVideo={subShow}
+                onShowChange={setSubShow}
+                onChange={updateSubStyle}
+                onReset={resetSubStyle}
+                v={v}
+              />
+
+              <p className="pt-2 text-sm font-semibold text-[#E2E8F0]">{v('Giọng đọc phụ đề (VieNeu, trong trình duyệt)', 'Voice-over (VieNeu, in browser)')}</p>
+              <div className="flex flex-wrap items-center gap-3 text-sm">
+                <label className="inline-flex items-center gap-2">
+                  {v('Giọng', 'Voice')}
+                  <select value={voiceId} onChange={(e) => setVoiceId(e.target.value)} disabled={dub.status === 'running'} className="rounded-lg border border-[#26324D] bg-[#0B1220] px-2 py-1">
+                    {VIENEU_VOICES.map((vo) => (
+                      <option key={vo.id} value={vo.id}>{vo.label} ({vo.region})</option>
+                    ))}
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  onClick={makeDub}
+                  disabled={dub.status === 'running' || !duration}
+                  className="rounded-lg border border-[#26324D] px-3 py-1.5 text-[#CBD5E1] hover:bg-white/[0.05] disabled:opacity-50"
+                >
+                  {dub.status === 'done' ? v('Tạo lại giọng đọc', 'Regenerate voice-over') : v('Tạo giọng đọc', 'Generate voice-over')}
+                </button>
+                {dub.status === 'running' && <span className="text-[#94A3B8]">{dub.message ?? ''} {dub.progress}%</span>}
+                {dub.status === 'error' && <span className="text-[#FCA5A5]">{dub.message}</span>}
+              </div>
+              {dub.status === 'done' && dub.url && (
+                <div className="space-y-2">
+                  {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
+                  <audio src={dub.url} controls preload="metadata" className="w-full" />
+                  <label className="inline-flex items-center gap-2 text-sm">
+                    {v('Khi xuất video', 'When exporting')}
+                    <select value={audioMode} onChange={(e) => setAudioMode(e.target.value as 'original' | 'mix' | 'dub-only')} className="rounded-lg border border-[#26324D] bg-[#0B1220] px-2 py-1">
+                      <option value="original">{v('Giữ âm gốc', 'Keep original audio')}</option>
+                      <option value="mix">{v('Trộn giọng đọc với âm gốc', 'Mix voice-over with original')}</option>
+                      <option value="dub-only">{v('Chỉ giọng đọc', 'Voice-over only')}</option>
+                    </select>
+                  </label>
+                </div>
+              )}
+              <p className="text-xs text-[#64748B]">
+                {v('Đổi bản dịch sau khi tạo giọng đọc thì cần bấm tạo lại.', 'If you edit translations after generating, regenerate the voice-over.')}
+              </p>
             </div>
           )}
 

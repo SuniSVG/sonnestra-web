@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { guardProgen } from '@/lib/progen/bridge';
+import { progenAccess } from '@/lib/progen/bridge';
 import { UPLOAD_EXTS } from '@/lib/progen/validate';
 import { mintUploadUrl } from '@/lib/progen/upload';
 
 export const dynamic = 'force-dynamic';
 
-/** Cấp link tải lên có hạn cho một file. Chỉ admin. */
+/** Cấp link tải lên có hạn cho một file. Khách đã đăng nhập hoặc admin. */
 export async function POST(req: NextRequest) {
-  const denied = await guardProgen(req);
-  if (denied) return denied;
+  const access = await progenAccess(req);
+  if ('denied' in access) return access.denied;
   let ext = '';
   try {
     const body = (await req.json()) as { ext?: unknown };

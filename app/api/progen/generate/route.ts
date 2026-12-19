@@ -1,12 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { bridgeJson, progenGenerateSchema, guardProgen } from '@/lib/progen/bridge';
+import { bridgeJson, progenAccess, progenGenerateSchema } from '@/lib/progen/bridge';
+import { customerGenerate } from '@/lib/progen/customer';
 
 export const dynamic = 'force-dynamic';
 
-/** Gửi một yêu cầu tạo video/ảnh tới bridge (reference_ids; project do bridge xoay vòng). Chỉ admin, chỉ khi PROGEN_ENABLED=1. */
+/**
+ * Gửi một yêu cầu tạo video/ảnh tới bridge (project do bridge xoay vòng).
+ * Khách: chỉ video, luôn gửi thật, trừ credit theo thời lượng, lỗi thì hoàn credit.
+ * Admin: như trước (video hoặc ảnh, có thể kiểm tra trước 0 credit).
+ */
 export async function POST(req: NextRequest) {
-  const denied = await guardProgen(req);
-  if (denied) return denied;
+  const access = await progenAccess(req);
+  if ('denied' in access) return access.denied;
 
   if (!(req.headers.get('content-type') ?? '').startsWith('application/json')) {
     return NextResponse.json({ ok: false, code: 'BAD_CONTENT_TYPE', message: 'Cần Content-Type: application/json' }, { status: 415 });
@@ -26,7 +31,11 @@ export async function POST(req: NextRequest) {
   }
 
   const input = parsed.data;
-  // Chỉ chuyển các trường mà Progen cần; output_dir do server MCP tự quyết định.
+  if (!access.isAdmin) {
+    return customerGenerate(access.userId, input);
+  }
+
+  // Chỉ chuyển các trường mà Progen cần; output_dir do server tự quyết định.
   const payload =
     input.kind === 'video'
       ? {

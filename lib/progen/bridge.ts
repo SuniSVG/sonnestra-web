@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireServerAdmin } from "@/lib/supabase/server";
+import { getServerAuthUser, requireServerAdmin } from "@/lib/supabase/server";
 import { BRIDGE_ERROR_MESSAGE, SAFE_HEADERS, bridgeBaseUrl, isProd } from "./config";
 
 /**
@@ -41,6 +41,33 @@ export async function guardProgen(
     );
   }
   return null;
+}
+
+export interface ProgenAccess {
+  userId: string;
+  isAdmin: boolean;
+}
+
+/**
+ * Quyền dùng Artes 1.0: khách đăng nhập được tạo video; admin có thêm ảnh, kiểm tra trước và trạng thái hệ thống.
+ * Tắt tính năng (PROGEN_ENABLED khác 1) thì 404; chưa đăng nhập thì 401.
+ */
+export async function progenAccess(
+  req: NextRequest,
+): Promise<{ denied: NextResponse } | ProgenAccess> {
+  if (!isProgenEnabled()) {
+    return { denied: NextResponse.json({ error: { code: "NOT_FOUND", message: "Not found" } }, { status: 404, headers: SAFE_HEADERS }) };
+  }
+  const user = await getServerAuthUser(req);
+  if (!user) {
+    return {
+      denied: NextResponse.json(
+        { ok: false, code: "UNAUTHORIZED", message: "Vui lòng đăng nhập để dùng Artes 1.0." },
+        { status: 401, headers: SAFE_HEADERS },
+      ),
+    };
+  }
+  return { userId: user.id, isAdmin: user.role === "admin" };
 }
 
 export function bridgeUnavailable(): NextResponse {

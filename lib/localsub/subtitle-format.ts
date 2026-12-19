@@ -43,20 +43,33 @@ export function formatVttTime(seconds: number): string {
   return `${pad2(h)}:${pad2(m)}:${pad2(s)}.${pad3(ms)}`;
 }
 
-function resolveCueLines(
-  cue: SubtitleCue,
-  mode: SubtitleDisplayMode
-): string {
+/** Các dòng hiển thị của một câu theo chế độ. Dòng đầu tiên nằm trên cùng. */
+export function cueLineParts(cue: SubtitleCue, mode: SubtitleDisplayMode): string[] {
   const orig = cue.text.trim();
   const trans = cue.translatedText?.trim() ?? '';
-
-  if (mode === 'original') return orig;
-  if (mode === 'translated') return trans || orig;
-  // bilingual
-  if (trans && trans !== orig) {
-    return `${trans}\n${orig}`;
+  const hasTrans = trans !== '' && trans !== orig;
+  let parts: string[];
+  switch (mode) {
+    case 'original':
+      parts = [orig];
+      break;
+    case 'translated':
+      parts = [trans || orig];
+      break;
+    case 'bilingual-reversed':
+      parts = hasTrans ? [orig, trans] : [orig];
+      break;
+    case 'bilingual':
+    case 'bilingual-small':
+    default:
+      parts = hasTrans ? [trans, orig] : [orig];
+      break;
   }
-  return orig;
+  return parts.filter((line) => line.length > 0);
+}
+
+export function resolveCueLines(cue: SubtitleCue, mode: SubtitleDisplayMode): string {
+  return cueLineParts(cue, mode).join('\n');
 }
 
 export function exportToSRT(

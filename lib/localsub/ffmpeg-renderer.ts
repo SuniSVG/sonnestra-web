@@ -1,15 +1,12 @@
 import type { FFmpeg } from '@ffmpeg/ffmpeg';
 
 export type RenderAudioMode = 'original' | 'mix' | 'dub-only';
-export type RenderFontSize = 'sm' | 'md' | 'lg';
-export type RenderSubPosition = 'bottom' | 'top';
 
 export interface FfmpegRenderRequest {
   videoFile: File;
-  srtContent: string;
+  /** Nội dung file ASS đã có kiểu, tạo bằng buildAssFile() */
+  assContent: string;
   burnSubtitles: boolean;
-  fontSize: RenderFontSize;
-  position: RenderSubPosition;
   audioMode: RenderAudioMode;
   dubbedWav?: Uint8Array | null;
   onStatus?: (progress: number, message: string) => void;
@@ -106,8 +103,8 @@ export async function renderVideoWithFFmpeg(
     await ffmpeg.writeFile(inputName, videoBytes);
 
     if (req.burnSubtitles) {
-      const srtBytes = new TextEncoder().encode(req.srtContent);
-      await ffmpeg.writeFile('subtitles.srt', srtBytes);
+      const assBytes = new TextEncoder().encode(req.assContent);
+      await ffmpeg.writeFile('subtitles.ass', assBytes);
 
       const fontRes = await fetch('/fonts/NotoSans-Regular.ttf');
       if (!fontRes.ok) {
@@ -131,11 +128,8 @@ export async function renderVideoWithFFmpeg(
       args.push('-i', 'dubbed.wav');
     }
 
-    const fontPx = req.fontSize === 'sm' ? 18 : req.fontSize === 'lg' ? 28 : 22;
-    const alignment = req.position === 'top' ? 6 : 2;
-    const marginV = req.position === 'top' ? 24 : 28;
-
-    const vfSub = `subtitles=subtitles.srt:fontsdir=.:force_style='FontName=Noto Sans,FontSize=${fontPx},PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BackColour=&H80000000,BorderStyle=3,Outline=1,Shadow=0,Alignment=${alignment},MarginV=${marginV}'`;
+    // Kiểu (màu, cỡ, viền, vị trí) nằm sẵn trong file ASS, không cần force_style
+    const vfSub = 'subtitles=subtitles.ass:fontsdir=.';
 
     if (hasDub) {
       if (req.audioMode === 'dub-only') {
@@ -214,7 +208,7 @@ export async function renderVideoWithFFmpeg(
     ffmpeg.off('progress', progressListener);
     await Promise.allSettled([
       ffmpeg.deleteFile(inputName),
-      ffmpeg.deleteFile('subtitles.srt'),
+      ffmpeg.deleteFile('subtitles.ass'),
       ffmpeg.deleteFile('NotoSans-Regular.ttf'),
       ffmpeg.deleteFile('dubbed.wav'),
       ffmpeg.deleteFile(outputName),

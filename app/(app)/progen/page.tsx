@@ -5,18 +5,19 @@ import { isProgenEnabled } from '@/lib/progen/bridge';
 import { isPageAdmin } from '@/lib/supabase/server';
 
 export const metadata: Metadata = {
-  title: 'Artes 1.0 Media - SONNESTRA',
+  title: 'Artes 1.0 - SONNESTRA',
   robots: { index: false, follow: false, googleBot: { index: false, follow: false } },
 };
 
 export const dynamic = 'force-dynamic';
 
 /**
- * Trang thử nghiệm tạo video/ảnh Google Flow qua cầu nối VPS.
- * Nằm trong khung ứng dụng (AppShell) như các trang làm việc khác.
- * Chỉ hiện khi PROGEN_ENABLED=1 và người xem là admin. Còn lại trả 404.
+ * Artes 1.0: tạo video bằng Google Flow qua cầu nối VPS.
+ * Mọi người đã đăng nhập đều dùng được. Chỉ admin mới thấy ảnh, kiểm tra trước và trạng thái hệ thống.
+ * Tắt tính năng (PROGEN_ENABLED khác 1) thì 404.
  */
-export default async function TestPage() {
-  if (!isProgenEnabled() || !(await isPageAdmin())) notFound();
-  return <ProgenPanel />;
+export default async function ProgenPage() {
+  if (!isProgenEnabled()) notFound();
+  const isAdmin = await isPageAdmin();
+  return <ProgenPanel isAdmin={isAdmin} />;
 }

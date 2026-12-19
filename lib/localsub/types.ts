@@ -26,7 +26,12 @@ export type DeepTranslatorModelId =
 
 export type HardwareTier = 'high' | 'medium' | 'cpu';
 
-export type SubtitleDisplayMode = 'bilingual' | 'translated' | 'original';
+export type SubtitleDisplayMode =
+  | 'bilingual' // bản dịch trên, bản gốc dưới
+  | 'bilingual-reversed' // bản gốc trên, bản dịch dưới
+  | 'bilingual-small' // bản dịch lớn, bản gốc nhỏ hơn bên dưới
+  | 'translated'
+  | 'original';
 
 export interface SubtitleCue {
   id: string;
