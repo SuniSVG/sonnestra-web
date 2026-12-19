@@ -36,6 +36,8 @@ export async function runJob(assistantId: string): Promise<void> {
   } catch (err) {
     const code = err instanceof ArtesError ? err.code : 'internal';
     await finishMessage(job.userId, assistantId, { content: '', status: 'error', errorCode: code }).catch(() => {});
-    console.warn('[artes/job]', code, err instanceof ArtesError ? '' : (err as Error).name);
+    // Chỉ ghi tên và thông báo lỗi kỹ thuật (đã cắt ngắn), không ghi nội dung tin nhắn.
+    const detail = err instanceof Error ? `${err.name}: ${err.message}`.slice(0, 300) : String(err).slice(0, 300);
+    console.warn('[artes/job]', code, detail);
   }
 }
