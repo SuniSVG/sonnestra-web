@@ -15,8 +15,11 @@ import { ARTES_LIMITS } from '@/lib/artes-chat/limits';
  * động lại Gradio, và hết hạn sau một khoảng thời gian. Khi đổi link chỉ cần
  * đổi ARTES_GRADIO_URL rồi deploy lại (không cần migration).
  */
+/** Space Gradio mặc định. Có thể ghi đè bằng biến ARTES_GRADIO_URL. */
+const DEFAULT_GRADIO_URL = 'https://5687735d0c48048464.gradio.live';
+
 export const ARTES_CHAT = {
-  gradioUrl: (process.env.ARTES_GRADIO_URL || '').replace(/\/+$/, ''),
+  gradioUrl: (process.env.ARTES_GRADIO_URL || DEFAULT_GRADIO_URL).replace(/\/+$/, ''),
   apiName: (process.env.ARTES_GRADIO_API_NAME || '').trim(),
   historyFormat: process.env.ARTES_GRADIO_HISTORY === 'messages' ? 'messages' : 'pairs',
   auth: (process.env.ARTES_GRADIO_AUTH || '').trim(),

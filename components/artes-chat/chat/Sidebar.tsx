@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Search, SquarePen, MoreHorizontal, Pin, PinOff, Pencil, Trash2, PanelLeftClose } from 'lucide-react';
 import { groupConversations } from '@/lib/artes-chat/grouping';
 import type { ConversationDTO } from '@/lib/artes-chat/types';
+import ArtesCharacter from './ArtesCharacter';
 
 interface Props {
   items: ConversationDTO[];
@@ -40,7 +41,7 @@ export default function Sidebar(p: Props) {
     <div className="ac-sidebar-inner">
       <div className="ac-side-top">
         <div className="ac-brand">
-          <span className="ac-logo" aria-hidden="true" />
+          <ArtesCharacter pose="icon" size={26} />
           <span>Artes</span>
         </div>
         <button type="button" className="ac-icon-btn" onClick={p.onCollapse} aria-label="Thu gọn thanh bên">
@@ -64,7 +65,10 @@ export default function Sidebar(p: Props) {
 
       <nav className="ac-history" aria-label="Lịch sử hội thoại">
         {groups.length === 0 && (
-          <p className="ac-empty-side">{p.query ? 'Không có kết quả.' : 'Chưa có cuộc trò chuyện nào.'}</p>
+          <div className="ac-empty-side">
+            {!p.query && <ArtesCharacter pose="sleep" size={84} />}
+            <p>{p.query ? 'Không có kết quả.' : 'Chưa có cuộc trò chuyện nào.'}</p>
+          </div>
         )}
         {groups.map((g) => (
           <div key={g.label} className="ac-group">

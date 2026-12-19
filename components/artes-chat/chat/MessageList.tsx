@@ -13,12 +13,14 @@ interface Props {
   messages: MessageDTO[];
   artifacts: ArtifactDTO[];
   streaming: boolean;
+  /** Vừa gửi, server chưa trả về tin trợ lý: hiện dòng đang suy nghĩ. */
+  pendingReply?: boolean;
   onRegenerate: () => void;
   onRetry: () => void;
   onOpenArtifact: (id: string) => void;
 }
 
-export default function MessageList({ messages, artifacts, streaming, onRegenerate, onRetry, onOpenArtifact }: Props) {
+export default function MessageList({ messages, artifacts, streaming, pendingReply = false, onRegenerate, onRetry, onOpenArtifact }: Props) {
   const endRef = useRef<HTMLDivElement>(null);
   const lastId = messages[messages.length - 1]?.id;
 
@@ -52,7 +54,7 @@ export default function MessageList({ messages, artifacts, streaming, onRegenera
         return (
           <div key={m.id} className="ac-row ac-row-assistant">
             <div className="ac-avatar" aria-hidden="true">
-              <ArtesCharacter size={22} />
+              <ArtesCharacter pose={isStreaming && !m.content ? 'curious' : 'happy'} size={28} />
             </div>
             <div className="ac-assistant-body">
               {failed ? (
@@ -91,6 +93,16 @@ export default function MessageList({ messages, artifacts, streaming, onRegenera
           </div>
         );
       })}
+      {pendingReply && (
+        <div className="ac-row ac-row-assistant">
+          <div className="ac-avatar" aria-hidden="true">
+            <ArtesCharacter pose="curious" size={28} />
+          </div>
+          <div className="ac-assistant-body">
+            <span className="ac-muted">{ARTES_PERSONA.name} đang suy nghĩ…</span>
+          </div>
+        </div>
+      )}
       <div ref={endRef} />
     </div>
   );

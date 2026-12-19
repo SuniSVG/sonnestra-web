@@ -265,6 +265,7 @@ export default function ArtesChatApp() {
                 messages={messages}
                 artifacts={artifacts}
                 streaming={inflight}
+                pendingReply={sending && messages[messages.length - 1]?.role === 'user'}
                 onRegenerate={regenerate}
                 onRetry={regenerate}
                 onOpenArtifact={(id) => {
@@ -297,7 +298,7 @@ function EmptyState({ onPick }: { onPick: (text: string) => void }) {
   return (
     <div className="ac-empty">
       <div className="ac-empty-mark">
-        <ArtesCharacter size={64} label={ARTES_PERSONA.name} />
+        <ArtesCharacter pose="glow" size={190} label={ARTES_PERSONA.name} />
       </div>
       <p className="ac-empty-hello">{ARTES_PERSONA.greeting}</p>
       <h1>Tôi có thể giúp gì cho bạn?</h1>
