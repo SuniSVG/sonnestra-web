@@ -41,18 +41,18 @@ export interface ChatAccepted {
 
 export const api = {
   list: (q: string) =>
-    apiJson<{ items: ConversationDTO[] }>(`/api/artes/conversations${q ? `?q=${encodeURIComponent(q)}` : ''}`),
+    apiJson<{ items: ConversationDTO[] }>(`/api/artes-chat/conversations${q ? `?q=${encodeURIComponent(q)}` : ''}`),
   get: (id: string) =>
     apiJson<{ conversation: ConversationDTO; messages: MessageDTO[]; artifacts: ArtifactDTO[] }>(
-      `/api/artes/conversations/${id}`,
+      `/api/artes-chat/conversations/${id}`,
     ),
   /** Gửi câu hỏi (hoặc tạo lại). Server trả 202 ngay; câu trả lời đến sau qua get(). */
   chat: (body: { conversationId?: string; message?: string; regenerate?: true }) =>
-    apiJson<ChatAccepted>('/api/artes/chat', { method: 'POST', body: JSON.stringify(body) }),
+    apiJson<ChatAccepted>('/api/artes-chat/chat', { method: 'POST', body: JSON.stringify(body) }),
   patch: (id: string, body: { title?: string; isPinned?: boolean; archived?: boolean }) =>
-    apiJson<{ conversation: ConversationDTO }>(`/api/artes/conversations/${id}`, {
+    apiJson<{ conversation: ConversationDTO }>(`/api/artes-chat/conversations/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(body),
     }),
-  remove: (id: string) => apiJson<void>(`/api/artes/conversations/${id}`, { method: 'DELETE' }),
+  remove: (id: string) => apiJson<void>(`/api/artes-chat/conversations/${id}`, { method: 'DELETE' }),
 };

@@ -1,15 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionUser } from '@/lib/auth/session';
-import { jsonError } from '@/lib/artes/http';
-import { listQuerySchema, createConversationSchema } from '@/lib/artes/validate';
-import { ARTES_CHAT } from '@/config/artes';
-import { ArtesError } from '@/lib/artes/errors';
-import { createConversation, listConversations } from '@/lib/artes/repo';
+import { jsonError } from '@/lib/artes-chat/http';
+import { listQuerySchema, createConversationSchema } from '@/lib/artes-chat/validate';
+import { ARTES_CHAT } from '@/config/artes-chat';
+import { ArtesError } from '@/lib/artes-chat/errors';
+import { createConversation, listConversations } from '@/lib/artes-chat/repo';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-/** GET /api/artes/conversations?q=&archived=0|1&limit= */
+/** GET /api/artes-chat/conversations?q=&archived=0|1&limit= */
 export async function GET(req: NextRequest) {
   const user = await getSessionUser(req);
   if (!user) return jsonError('unauthorized');
@@ -29,7 +29,7 @@ export async function GET(req: NextRequest) {
   }
 }
 
-/** POST /api/artes/conversations  { title? } → tạo hội thoại rỗng (nút "Chat mới"). */
+/** POST /api/artes-chat/conversations  { title? } → tạo hội thoại rỗng (nút "Chat mới"). */
 export async function POST(req: NextRequest) {
   const user = await getSessionUser(req);
   if (!user) return jsonError('unauthorized');

@@ -7,7 +7,7 @@ import { stripLocalePrefix } from '@/components/i18n/LocalizedLink';
 import {
   Home, Video, Image as ImageIcon, Mic, FileText, Gift, LayoutGrid, Megaphone, Clapperboard, Tag, Sparkles,
   User, Settings, PlayCircle, Menu, X, ChevronsLeft, ChevronsRight, ChevronDown, type LucideIcon, Languages, Music, Grid3x3, Share2, Eraser, ImageDown,
-  MessageCircle, MessagesSquare, Hash, AtSign, FlaskConical,
+  MessageCircle, MessagesSquare, Hash, AtSign, FlaskConical, MessageSquare,
 } from 'lucide-react';
 import { BRAND } from '@/config/brand';
 import { useSession } from '@/hooks/use-session';
@@ -66,6 +66,7 @@ const GROUPS: NavGroup[] = [
       { href: '/character', labelKey: 'nav.character', icon: User, isNew: true },
       { href: '/create/free', labelKey: 'nav.freeTrial', icon: Gift },
       { href: '/progen', labelKey: 'nav.progen', icon: FlaskConical, adminOnly: true },
+      { href: '/artes-chat', labelKey: 'nav.artesChat', icon: MessageSquare },
     ],
   },
   {

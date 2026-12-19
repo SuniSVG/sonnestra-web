@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { ArrowUp } from 'lucide-react';
-import { ARTES_LIMITS } from '@/lib/artes/limits';
+import { ARTES_LIMITS } from '@/lib/artes-chat/limits';
 
 interface Props {
   busy: boolean;

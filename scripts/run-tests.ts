@@ -1,4 +1,5 @@
 import { runProgenTests } from '../tests/progen-bridge.test.ts';
+import { runArtesChatTests } from '../tests/artes-chat.test.ts';
 import { runValidationTests } from '../tests/validations.test.ts';
 import { runCreditDebitTests } from '../tests/credit-debit.test.ts';
 import { runSepayWebhookTests } from '../tests/sepay-webhook.test.ts';
@@ -39,7 +40,6 @@ import { runCharacterEnhanceTests } from '../tests/character-enhance.test.ts';
 import { runPixelTests } from '../tests/pixel.test.ts';
 import { runPixelMotionTests } from '../tests/pixel-motion.test.ts';
 import { runSubtitleStyleTests } from '../tests/subtitle-style.test.ts';
-import { runArtesChatTests } from '../tests/artes-chat.test.ts';
 import { runPixelGifTests } from '../tests/pixel-gif.test.ts';
 import { runCharacterFourViewsTests } from '../tests/character-four-views.test.ts';
 import { runHongguoSearchTests } from '../tests/hongguo-search.test.ts';
@@ -97,8 +97,8 @@ async function main() {
     runCharacterPromptTests();
     await runCharacterEnhanceTests();
     runProgenTests();
-    runSubtitleStyleTests();
     runArtesChatTests();
+    runSubtitleStyleTests();
 
     console.log('========================================');
     console.log('✅ ALL TEST SUITES PASSED SUCCESSFULLY');

@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionUser } from '@/lib/auth/session';
-import { jsonError } from '@/lib/artes/http';
-import { patchConversationSchema, uuidSchema } from '@/lib/artes/validate';
-import { ArtesError } from '@/lib/artes/errors';
+import { jsonError } from '@/lib/artes-chat/http';
+import { patchConversationSchema, uuidSchema } from '@/lib/artes-chat/validate';
+import { ArtesError } from '@/lib/artes-chat/errors';
 import {
   getConversation, listArtifacts, listMessages, softDeleteConversation, updateConversation,
-} from '@/lib/artes/repo';
+} from '@/lib/artes-chat/repo';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

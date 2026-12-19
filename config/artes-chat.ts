@@ -1,4 +1,4 @@
-import { ARTES_LIMITS } from '@/lib/artes/limits';
+import { ARTES_LIMITS } from '@/lib/artes-chat/limits';
 
 /**
  * Cấu hình chat Artes. CHỈ dùng phía server.

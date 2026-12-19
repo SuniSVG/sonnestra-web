@@ -1,5 +1,5 @@
 import { Client } from '@gradio/client';
-import { ARTES_CHAT } from '@/config/artes';
+import { ARTES_CHAT } from '@/config/artes-chat';
 import { ArtesError } from './errors';
 
 /**
@@ -59,6 +59,8 @@ export function pickEndpoint(names: string[], preferred: string): string | null 
 
 const MESSAGE_KEY = /message|prompt|input|query|^text$|user/i;
 const HISTORY_KEY = /history|conversation|context/i;
+/** Tham số system: phải kiểm tra TRƯỚC MESSAGE_KEY, vì "system_prompt" cũng khớp "prompt". */
+const SYSTEM_KEY = /system/i;
 
 /**
  * Ghép mảng tham số theo đúng thứ tự Gradio yêu cầu.
@@ -66,12 +68,22 @@ const HISTORY_KEY = /history|conversation|context/i;
  */
 export function buildPayload(
   params: GradioParam[],
-  input: { message: string; history: HistoryPair[] },
+  input: { message: string; history: HistoryPair[]; system?: string },
   historyFormat: 'pairs' | 'messages' = ARTES_CHAT.historyFormat,
 ): unknown[] {
   let messageUsed = false;
   return params.map((p) => {
     const key = `${p.parameter_name ?? ''} ${p.label ?? ''}`;
+    if (SYSTEM_KEY.test(key) && !HISTORY_KEY.test(key)) {
+      // Không bao giờ đưa tin của người dùng vào tham số system.
+      if (input.system) return input.system;
+      if (p.parameter_has_default) return p.parameter_default ?? null;
+      throw new ArtesError(
+        'upstream_schema',
+        `Tham số Gradio không khớp: "${p.parameter_name ?? p.label ?? '?'}"`,
+        502,
+      );
+    }
     if (!HISTORY_KEY.test(key) && MESSAGE_KEY.test(key) && !messageUsed) {
       messageUsed = true;
       return input.message;
@@ -166,7 +178,7 @@ async function getSchema(client: GradioClientLike): Promise<Schema> {
  * Gradio không gửi từng chữ ở chế độ này, nên trả về cả khối; client tự
  * hiệu ứng gõ dần.
  */
-export async function askArtes(input: { message: string; history: HistoryPair[] }): Promise<string> {
+export async function askArtes(input: { message: string; history: HistoryPair[]; system?: string }): Promise<string> {
   const client = await openSession();
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {

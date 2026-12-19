@@ -1,6 +1,7 @@
-import { ARTES_CHAT } from '@/config/artes';
+import { ARTES_CHAT } from '@/config/artes-chat';
 import { askArtes } from './gradio';
 import { ArtesError } from './errors';
+import { ARTES_PERSONA } from './persona';
 import { extractArtifacts } from './artifacts';
 import { claimJob, finishMessage, getJob, loadHistoryPairs, saveArtifacts } from './repo';
 
@@ -23,7 +24,7 @@ export async function runJob(assistantId: string): Promise<void> {
       ARTES_CHAT.maxHistoryChars,
       job.userSeq,
     );
-    const reply = (await askArtes({ message: job.userText, history })).trim();
+    const reply = (await askArtes({ message: job.userText, history, system: ARTES_PERSONA.systemPrompt })).trim();
     if (!reply) throw new ArtesError('upstream_error', 'empty_reply', 502);
 
     await finishMessage(job.userId, assistantId, {

@@ -42,7 +42,7 @@ export interface ArtifactDTO {
   createdAt: string;
 }
 
-/** Sự kiện SSE từ POST /api/artes/chat. */
+/** Sự kiện SSE từ POST /api/artes-chat/chat. */
 export type ChatEvent =
   | { type: 'meta'; conversationId: string; userMessageId: string; assistantMessageId: string; title: string }
   | { type: 'delta'; text: string }

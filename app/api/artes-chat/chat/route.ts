@@ -1,24 +1,24 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionUser } from '@/lib/auth/session';
-import { chatBodySchema } from '@/lib/artes/validate';
-import { ArtesError } from '@/lib/artes/errors';
-import { jsonError } from '@/lib/artes/http';
-import { allowChat } from '@/lib/artes/rate-limit';
-import { deriveTitle } from '@/lib/artes/title';
-import { enqueueJob } from '@/lib/artes/enqueue';
+import { chatBodySchema } from '@/lib/artes-chat/validate';
+import { ArtesError } from '@/lib/artes-chat/errors';
+import { jsonError } from '@/lib/artes-chat/http';
+import { allowChat } from '@/lib/artes-chat/rate-limit';
+import { deriveTitle } from '@/lib/artes-chat/title';
+import { enqueueJob } from '@/lib/artes-chat/enqueue';
 import {
   allocateSeq, createConversation, estimateTokens, finishMessage, getConversation,
   insertMessage, supersedeLastAssistant,
-} from '@/lib/artes/repo';
+} from '@/lib/artes-chat/repo';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 /**
- * POST /api/artes/chat
+ * POST /api/artes-chat/chat
  *   Ghi câu hỏi vào Supabase, tạo tin trợ lý ở trạng thái pending, đưa vào hàng
  *   xử lý rồi trả về NGAY (202). Câu trả lời được worker ghi vào cùng bảng.
- *   Trình duyệt chỉ đọc lại từ database (GET /api/artes/conversations/:id).
+ *   Trình duyệt chỉ đọc lại từ database (GET /api/artes-chat/conversations/:id).
  */
 export async function POST(req: NextRequest) {
   const user = await getSessionUser(req);

@@ -1,4 +1,4 @@
-import { ARTES_CHAT } from '@/config/artes';
+import { ARTES_CHAT } from '@/config/artes-chat';
 import { runJob } from './job';
 
 /**

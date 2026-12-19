@@ -7,26 +7,26 @@ database lưu hội thoại, và API gọi chatbot Gradio.
 
 | Đường dẫn | Vai trò |
 |---|---|
-| `supabase/migrations/045_artes_chat.sql` | Bảng `artes_conversations`, `artes_messages`, `artes_artifacts`, hàm `artes_allocate_seq`, view `artes_usage_daily`, RLS |
-| `config/artes.ts` | Cấu hình server (đọc biến môi trường, chỉ dùng trên server) |
-| `lib/artes/limits.ts` | Giới hạn dùng chung client và server |
-| `lib/artes/gradio.ts` | Adapter gọi Gradio: đọc schema, dựng payload, đọc câu trả lời |
-| `lib/artes/job.ts` | Xử lý một tin đang chờ: gọi Gradio, ghi câu trả lời vào Supabase |
-| `lib/artes/enqueue.ts` | Đưa tin vào hàng xử lý (background function) |
-| `netlify/functions/artes-worker-background.ts` | Background function: kiểm khóa bí mật rồi chạy `runJob` |
-| `lib/artes/status.ts`, `secret.ts` | Trạng thái đang chờ, so sánh khóa bí mật |
-| `lib/artes/repo.ts` | Truy vấn database, luôn lọc theo `user_id` |
-| `lib/artes/artifacts.ts` | Tách khối code dài và bảng markdown cho panel Bảng |
-| `lib/artes/validate.ts`, `errors.ts`, `http.ts`, `rate-limit.ts`, `grouping.ts`, `title.ts` | Hỗ trợ API và giao diện |
-| `lib/artes/client.ts` | Gọi API ở trình duyệt (không còn SSE) |
-| `app/api/artes/chat/route.ts` | POST: ghi câu hỏi, tạo tin trợ lý `pending`, đưa vào hàng, trả 202 |
-| `app/api/artes/conversations/route.ts` | GET danh sách (tìm kiếm), POST tạo mới |
-| `app/api/artes/conversations/[id]/route.ts` | GET chi tiết, PATCH đổi tên/ghim/lưu trữ, DELETE xóa mềm |
-| `app/artes/page.tsx` | Trang chat |
-| `components/artes/chat/*` | Giao diện (ArtesChatApp, Sidebar, MessageList, Composer, PanelBang, ArtesMarkdown) |
-| `components/artes/chat/artes-chat.css` | Style, tiền tố `ac-`, không ảnh hưởng phần còn lại của site |
+| `supabase/migrations/046_artes_chat.sql` | Bảng `artes_conversations`, `artes_messages`, `artes_artifacts`, hàm `artes_allocate_seq`, view `artes_usage_daily`, RLS |
+| `config/artes-chat.ts` | Cấu hình server (đọc biến môi trường, chỉ dùng trên server) |
+| `lib/artes-chat/limits.ts` | Giới hạn dùng chung client và server |
+| `lib/artes-chat/gradio.ts` | Adapter gọi Gradio: đọc schema, dựng payload, đọc câu trả lời |
+| `lib/artes-chat/job.ts` | Xử lý một tin đang chờ: gọi Gradio, ghi câu trả lời vào Supabase |
+| `lib/artes-chat/enqueue.ts` | Đưa tin vào hàng xử lý (background function) |
+| `netlify/functions/artes-chat-worker-background.ts` | Background function: kiểm khóa bí mật rồi chạy `runJob` |
+| `lib/artes-chat/status.ts`, `secret.ts` | Trạng thái đang chờ, so sánh khóa bí mật |
+| `lib/artes-chat/repo.ts` | Truy vấn database, luôn lọc theo `user_id` |
+| `lib/artes-chat/artifacts.ts` | Tách khối code dài và bảng markdown cho panel Bảng |
+| `lib/artes-chat/validate.ts`, `errors.ts`, `http.ts`, `rate-limit.ts`, `grouping.ts`, `title.ts` | Hỗ trợ API và giao diện |
+| `lib/artes-chat/client.ts` | Gọi API ở trình duyệt (không còn SSE) |
+| `app/api/artes-chat/chat/route.ts` | POST: ghi câu hỏi, tạo tin trợ lý `pending`, đưa vào hàng, trả 202 |
+| `app/api/artes-chat/conversations/route.ts` | GET danh sách (tìm kiếm), POST tạo mới |
+| `app/api/artes-chat/conversations/[id]/route.ts` | GET chi tiết, PATCH đổi tên/ghim/lưu trữ, DELETE xóa mềm |
+| `app/artes-chat/page.tsx` | Trang chat |
+| `components/artes-chat/chat/*` | Giao diện (ArtesChatApp, Sidebar, MessageList, Composer, PanelBang, ArtesMarkdown) |
+| `components/artes-chat/chat/artes-chat.css` | Style, tiền tố `ac-`, không ảnh hưởng phần còn lại của site |
 | `tests/artes-chat.test.ts` | 13 test cho logic thuần |
-| `scripts/artes-probe.sh` | Đọc API của Space Gradio để kiểm tra cấu hình |
+| `scripts/artes-chat-probe.sh` | Đọc API của Space Gradio để kiểm tra cấu hình |
 | `docs/artes-screens/` | Ảnh chụp trình duyệt (trang trống, đang chờ, đã có bảng) |
 
 ## Kiến trúc: web chỉ render, Supabase giữ mọi thứ
@@ -51,25 +51,25 @@ Trình duyệt ──POST /api/artes/chat──▶ Next API: ghi câu hỏi + ti
 
 ## Tích hợp vào dự án
 
-1. **Database**: chạy `045_artes_chat.sql` trong Supabase SQL Editor. Sau đó kiểm tra role `service_role` vẫn gọi được `artes_allocate_seq` (Supabase mặc định cấp quyền này).
+1. **Database**: chạy `046_artes_chat.sql` trong Supabase SQL Editor. Sau đó kiểm tra role `service_role` vẫn gọi được `artes_allocate_seq` (Supabase mặc định cấp quyền này).
 2. **Biến môi trường** (Netlify hoặc `.env.local`):
    - `ARTES_GRADIO_URL` — ví dụ `https://9e5f92fc70ba734265.gradio.live` (bắt buộc)
    - `ARTES_GRADIO_API_NAME` — tên endpoint nếu không muốn tự chọn (tùy chọn)
    - `ARTES_GRADIO_HISTORY` — `pairs` nếu endpoint có tham số `history` tên rõ ràng
    - `ARTES_GRADIO_AUTH` — `user:pass` nếu link được bảo vệ (tùy chọn)
    - `ARTES_TIMEOUT_MS` — ngân sách chờ Gradio, mặc định 240000
-   - `ARTES_WORKER_URL` — `https://<site>/.netlify/functions/artes-worker-background` (production). Bỏ trống thì chạy trong cùng tiến trình (chỉ nên dùng khi dev)
+   - `ARTES_WORKER_URL` — `https://<site>/.netlify/functions/artes-chat-worker-background` (production). Bỏ trống thì chạy trong cùng tiến trình (chỉ nên dùng khi dev)
    - `ARTES_WORKER_SECRET` — khóa bí mật ≥ 32 ký tự, đặt giống nhau cho web và worker. Bắt buộc khi có `ARTES_WORKER_URL`
-3. **Netlify**: thư mục `netlify/functions/` phải được cấu hình trong `netlify.toml` (`[functions] directory = "netlify/functions"`) nếu chưa có. Background function nhận biến môi trường của site như mọi function khác.
-3b. **Middleware**: thêm `/artes` vào danh sách trang yêu cầu đăng nhập (giống `/chat`).
-4. **Layout gốc**: nếu layout có Navbar, ẩn nó trên `/artes`. Trang chat là `position: fixed` và phủ toàn màn hình.
-5. **KaTeX**: `npm i katex` nếu chưa có.
-6. Copy các thư mục trong module vào gốc dự án, giữ nguyên đường dẫn.
+3. **Netlify**: functions mặc định nằm ở `netlify/functions` (đã đúng với cấu hình hiện tại, không cần sửa `netlify.toml`).
+: thêm `/artes-chat` vào danh sách trang yêu cầu đăng nhập (giống `/chat`).
+4. **Layout gốc**: nếu layout có Navbar, ẩn nó trên `/artes-chat`. Trang chat là `position: fixed` và phủ toàn màn hình.
+5. **KaTeX**: chạy `npm i katex` (tạo thay đổi trong package.json và lock file).
+6. Copy các thư mục trong zip vào gốc dự án, giữ nguyên đường dẫn. Các file này đều có tên mới nên không ghi đè file nào đang chạy.
 
 ## Kiểm tra cấu hình Space
 
 ```bash
-./scripts/artes-probe.sh https://9e5f92fc70ba734265.gradio.live
+./scripts/artes-chat-probe.sh https://9e5f92fc70ba734265.gradio.live
 ```
 
 Kết quả cho biết endpoint và tên tham số. Adapter chọn endpoint theo thứ tự: `ARTES_GRADIO_API_NAME`, rồi `/chat`, rồi tên có chữ "chat", rồi endpoint đầu tiên. Tham số khớp theo tên có chữ `message`, `prompt`, `input`, `query`, `text`, hoặc `history`/`conversation`/`context`. Tham số không khớp và không có mặc định sẽ báo lỗi `upstream_schema` kèm tên tham số.
@@ -117,7 +117,7 @@ Lỗi trả về dạng `{ error: { code, message } }` với mã cố định (`
 
 ## Chưa làm / giới hạn đã biết
 
-- **Chưa kiểm thử với Supabase thật, Netlify thật, và Space thật của bạn.** Space `9e5f92fc70ba734265.gradio.live` không truy cập được từ môi trường kiểm thử. Hãy chạy `scripts/artes-probe.sh` và gửi kết quả.
+- **Chưa kiểm thử với Supabase thật, Netlify thật, và Space thật của bạn.** Space `9e5f92fc70ba734265.gradio.live` không truy cập được từ môi trường kiểm thử. Hãy chạy `scripts/artes-chat-probe.sh` và gửi kết quả.
 - Đính kèm ảnh/âm thanh chưa có. Bảng dữ liệu đã thiết kế nhưng chưa có upload.
 - Gradio không stream từng chữ ở chế độ này. Trình duyệt chỉ thấy câu trả lời khi xong (poll mỗi 1.2 giây).
 - Chưa kiểm thử background function trên Netlify thật: đã kiểm tra handler (từ chối khóa sai, id sai), chưa kiểm tra việc Netlify gọi và giới hạn thời gian.

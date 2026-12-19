@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Search, SquarePen, MoreHorizontal, Pin, PinOff, Pencil, Trash2, PanelLeftClose } from 'lucide-react';
-import { groupConversations } from '@/lib/artes/grouping';
-import type { ConversationDTO } from '@/lib/artes/types';
+import { groupConversations } from '@/lib/artes-chat/grouping';
+import type { ConversationDTO } from '@/lib/artes-chat/types';
 
 interface Props {
   items: ConversationDTO[];

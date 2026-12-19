@@ -312,3 +312,15 @@
   .ac-sidebar, .ac-scroll, .ac-send { transition: none; }
   .ac-caret { animation: none; }
 }
+
+/* Nhân vật Artes trong chat (ArtesCharacter). Màu lấy từ biến theme, không hard-code. */
+.ac-character { display: block; overflow: visible; }
+.ac-character .ch-green { fill: var(--ac-green); }
+.ac-character .ch-soft { fill: var(--ac-green-soft); }
+.ac-character .ch-red { fill: var(--ac-red); }
+.ac-character .ch-line { stroke: var(--ac-green); }
+.ac-character .ch-mouth { stroke: var(--ac-red); }
+.ac-avatar .ac-character { width: 22px; height: 22px; }
+.ac-empty-mark { width: 64px; height: 64px; border-radius: 0; background: none; color: inherit; }
+.ac-empty-mark .ac-character { width: 64px; height: 64px; }
+.ac-empty-hello { margin: 0; font-size: 15px; color: var(--ac-muted); }

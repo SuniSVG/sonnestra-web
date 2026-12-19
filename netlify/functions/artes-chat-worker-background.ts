@@ -3,8 +3,8 @@
  * Nhận { assistantId } từ web, xử lý bằng runJob, ghi kết quả vào Supabase.
  * Web không cần giữ kết nối; trình duyệt đọc kết quả từ database.
  */
-import { runJob } from '../../lib/artes/job';
-import { secretMatches } from '../../lib/artes/secret';
+import { runJob } from '../../lib/artes-chat/job';
+import { secretMatches } from '../../lib/artes-chat/secret';
 
 interface Event {
   headers: Record<string, string | undefined>;

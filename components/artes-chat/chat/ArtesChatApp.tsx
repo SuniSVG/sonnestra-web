@@ -1,15 +1,17 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { PanelLeft, Sparkles, Table2 } from 'lucide-react';
+import { PanelLeft, Table2 } from 'lucide-react';
 import Sidebar from './Sidebar';
+import ArtesCharacter from './ArtesCharacter';
 import MessageList from './MessageList';
 import Composer from './Composer';
 import PanelBang from './PanelBang';
-import { api, ArtesClientError } from '@/lib/artes/client';
-import { USER_MESSAGES } from '@/lib/artes/errors';
-import { isInflight } from '@/lib/artes/status';
-import type { ArtifactDTO, ConversationDTO, MessageDTO } from '@/lib/artes/types';
+import { api, ArtesClientError } from '@/lib/artes-chat/client';
+import { USER_MESSAGES } from '@/lib/artes-chat/errors';
+import { isInflight } from '@/lib/artes-chat/status';
+import type { ArtifactDTO, ConversationDTO, MessageDTO } from '@/lib/artes-chat/types';
+import { ARTES_PERSONA } from '@/lib/artes-chat/persona';
 
 /**
  * Web chỉ RENDER. Mọi nội dung hiển thị lấy từ Supabase qua API:
@@ -17,7 +19,7 @@ import type { ArtifactDTO, ConversationDTO, MessageDTO } from '@/lib/artes/types
  * Không giữ hội thoại trong bộ nhớ trang: tải lại vẫn thấy đủ.
  */
 
-const BASE_PATH = '/artes';
+const BASE_PATH = '/artes-chat';
 const POLL_MS = 1200;
 const SUGGESTIONS = [
   'Giải thích cho tôi một khái niệm khó hiểu',
@@ -294,7 +296,10 @@ export default function ArtesChatApp() {
 function EmptyState({ onPick }: { onPick: (text: string) => void }) {
   return (
     <div className="ac-empty">
-      <div className="ac-empty-mark" aria-hidden="true"><Sparkles size={22} /></div>
+      <div className="ac-empty-mark">
+        <ArtesCharacter size={64} label={ARTES_PERSONA.name} />
+      </div>
+      <p className="ac-empty-hello">{ARTES_PERSONA.greeting}</p>
       <h1>Tôi có thể giúp gì cho bạn?</h1>
       <div className="ac-suggest">
         {SUGGESTIONS.map((s) => (

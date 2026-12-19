@@ -1,41 +1,57 @@
 import { z } from 'zod';
-import { ARTES_LIMITS as ARTES_CHAT } from './limits';
+import type { AttachmentKind } from './space';
+import { ARTES_MAX_ATTACHMENT_BYTES, kindFromMime, parseDataUrl } from './attachments';
 
-const uuid = z.string().uuid();
+/** Số lượt hội thoại gửi kèm để làm ngữ cảnh (cặp người dùng / Artes). */
+export const ARTES_MAX_HISTORY = 10;
+export const ARTES_MAX_MESSAGE_CHARS = 2_000;
+const HARD_MAX_MESSAGE_CHARS = 4_000;
+const MAX_ASSISTANT_CHARS = 120_000;
 
-/**
- * POST /api/artes/chat
- *  - gửi tin mới:        { conversationId?, message }
- *  - tạo lại câu trả lời: { conversationId, regenerate: true }
- */
-export const chatBodySchema = z.union([
-  z.object({
-    conversationId: uuid.optional(),
-    message: z.string().trim().min(1).max(ARTES_CHAT.maxMessageChars),
-  }).strict(),
-  z.object({
-    conversationId: uuid,
-    regenerate: z.literal(true),
-  }).strict(),
-]);
-
-export const listQuerySchema = z.object({
-  q: z.string().trim().max(200).optional(),
-  archived: z.enum(['0', '1']).optional(),
-  limit: z.coerce.number().int().min(1).max(ARTES_CHAT.listLimit).optional(),
+const schema = z.object({
+  message: z.string().max(HARD_MAX_MESSAGE_CHARS, `Tin nhắn vượt quá ${ARTES_MAX_MESSAGE_CHARS} ký tự.`),
+  history: z.array(z.tuple([z.string().max(HARD_MAX_MESSAGE_CHARS), z.string().max(MAX_ASSISTANT_CHARS)])).optional(),
+  attachment: z
+    .object({
+      name: z.string().max(200),
+      dataUrl: z.string().max(Math.ceil((ARTES_MAX_ATTACHMENT_BYTES * 4) / 3) + 100),
+    })
+    .nullable()
+    .optional(),
 });
 
-export const patchConversationSchema = z
-  .object({
-    title: z.string().trim().min(1).max(200).optional(),
-    isPinned: z.boolean().optional(),
-    archived: z.boolean().optional(),
-  })
-  .strict()
-  .refine((v) => Object.keys(v).length > 0, { message: 'empty_patch' });
+export type ArtesHistoryTurn = [string, string];
 
-export const createConversationSchema = z
-  .object({ title: z.string().trim().min(1).max(200).optional() })
-  .strict();
+export interface ArtesAttachment {
+  name: string;
+  kind: AttachmentKind;
+  mime: string;
+  base64: string;
+}
 
-export const uuidSchema = uuid;
+export type ArtesBody = { message: string; history: ArtesHistoryTurn[]; attachment: ArtesAttachment | null };
+
+export function parseArtesBody(raw: unknown): { ok: true; value: ArtesBody } | { ok: false; error: string } {
+  const parsed = schema.safeParse(raw);
+  if (!parsed.success) {
+    const first = parsed.error.issues[0]?.message ?? 'Dữ liệu không hợp lệ.';
+    return { ok: false, error: first };
+  }
+  if (parsed.data.message.length > ARTES_MAX_MESSAGE_CHARS) {
+    return { ok: false, error: `Tin nhắn vượt quá ${ARTES_MAX_MESSAGE_CHARS} ký tự.` };
+  }
+  const message = parsed.data.message.trim();
+
+  let attachment: ArtesAttachment | null = null;
+  if (parsed.data.attachment) {
+    const parts = parseDataUrl(parsed.data.attachment.dataUrl);
+    if (!parts) return { ok: false, error: 'Tệp đính kèm không hợp lệ hoặc vượt quá 4 MB.' };
+    const kind = kindFromMime(parts.mime);
+    if (!kind) return { ok: false, error: 'Loại tệp này chưa được hỗ trợ. Chỉ nhận ảnh, âm thanh hoặc video.' };
+    attachment = { name: parsed.data.attachment.name, kind, mime: parts.mime, base64: parts.base64 };
+  }
+  if (!message && !attachment) return { ok: false, error: 'Tin nhắn không được để trống.' };
+
+  const history = (parsed.data.history ?? []).slice(-ARTES_MAX_HISTORY);
+  return { ok: true, value: { message: message || 'Hãy mô tả nội dung của tệp này.', history, attachment } };
+}

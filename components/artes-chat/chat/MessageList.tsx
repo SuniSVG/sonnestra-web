@@ -1,11 +1,13 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { Copy, RefreshCw, Table2, Sparkles, AlertCircle } from 'lucide-react';
+import { Copy, RefreshCw, Table2, AlertCircle } from 'lucide-react';
 import ArtesMarkdown from './ArtesMarkdown';
-import type { ArtifactDTO, MessageDTO } from '@/lib/artes/types';
-import { USER_MESSAGES } from '@/lib/artes/errors';
-import { isInflight } from '@/lib/artes/status';
+import ArtesCharacter from './ArtesCharacter';
+import { ARTES_PERSONA } from '@/lib/artes-chat/persona';
+import type { ArtifactDTO, MessageDTO } from '@/lib/artes-chat/types';
+import { USER_MESSAGES } from '@/lib/artes-chat/errors';
+import { isInflight } from '@/lib/artes-chat/status';
 
 interface Props {
   messages: MessageDTO[];
@@ -50,7 +52,7 @@ export default function MessageList({ messages, artifacts, streaming, onRegenera
         return (
           <div key={m.id} className="ac-row ac-row-assistant">
             <div className="ac-avatar" aria-hidden="true">
-              <Sparkles size={14} />
+              <ArtesCharacter size={22} />
             </div>
             <div className="ac-assistant-body">
               {failed ? (
@@ -63,8 +65,8 @@ export default function MessageList({ messages, artifacts, streaming, onRegenera
                 <ArtesMarkdown text={m.content} />
               ) : null}
 
-              {isStreaming && !m.content && !failed && <span className="ac-muted">Artes đang suy nghĩ…</span>}
-              {isStreaming && <span className="ac-caret" aria-label="Artes đang trả lời" />}
+              {isStreaming && !m.content && !failed && <span className="ac-muted">{ARTES_PERSONA.name} đang suy nghĩ…</span>}
+              {isStreaming && <span className="ac-caret" aria-label={`${ARTES_PERSONA.name} đang trả lời`} />}
 
               {!isStreaming && !failed && (
                 <div className="ac-actions">

@@ -1,13 +1,13 @@
 import { check } from './assert.ts';
-import { pickEndpoint, buildPayload, extractReply } from '../lib/artes/gradio.ts';
-import { extractArtifacts } from '../lib/artes/artifacts.ts';
-import { groupConversations } from '../lib/artes/grouping.ts';
-import { deriveTitle, splitChunks } from '../lib/artes/title.ts';
-import { chatBodySchema, patchConversationSchema } from '../lib/artes/validate.ts';
-import { allowChat } from '../lib/artes/rate-limit.ts';
-import { isInflight, STALE_MS } from '../lib/artes/status.ts';
-import { secretMatches } from '../lib/artes/secret.ts';
-import type { ConversationDTO } from '../lib/artes/types.ts';
+import { pickEndpoint, buildPayload, extractReply } from '../lib/artes-chat/gradio.ts';
+import { extractArtifacts } from '../lib/artes-chat/artifacts.ts';
+import { groupConversations } from '../lib/artes-chat/grouping.ts';
+import { deriveTitle, splitChunks } from '../lib/artes-chat/title.ts';
+import { chatBodySchema, patchConversationSchema } from '../lib/artes-chat/validate.ts';
+import { allowChat } from '../lib/artes-chat/rate-limit.ts';
+import { isInflight, STALE_MS } from '../lib/artes-chat/status.ts';
+import { secretMatches } from '../lib/artes-chat/secret.ts';
+import type { ConversationDTO } from '../lib/artes-chat/types.ts';
 
 function testEndpointPick() {
   console.log('  • chọn endpoint Gradio');
@@ -45,6 +45,22 @@ function testPayload() {
     threw = /mystery/.test((e as Error).message);
   }
   check(threw, 'tham số lạ không có mặc định phải báo lỗi và nêu tên tham số');
+}
+
+function testPersonaSystemParam() {
+  console.log('  • persona vào tham số system');
+  // system_prompt khớp cả "system" lẫn "prompt": phải thành system, không được nhận tin nhắn.
+  const params = [
+    { parameter_name: 'system_prompt', label: 'System prompt', parameter_has_default: true, parameter_default: '' },
+    { parameter_name: 'message', label: 'Message' },
+    { parameter_name: 'history', label: 'History' },
+  ];
+  const d = buildPayload(params, { message: 'xin chào', history: [], system: 'Bạn là Artes' }, 'pairs');
+  check(d[0] === 'Bạn là Artes', 'system_prompt nhận persona');
+  check(d[1] === 'xin chào', 'message vẫn đúng vị trí, không bị nhầm sang system');
+  const d2 = buildPayload(params, { message: 'hi', history: [] }, 'pairs');
+  check(d2[0] === '', 'không có persona thì dùng giá trị mặc định của Space');
+  check(d2[1] === 'hi', 'không có persona vẫn gửi đúng tin nhắn');
 }
 
 function testReplyExtraction() {
@@ -134,6 +150,7 @@ export function runArtesChatTests() {
   console.log('▶ Artes chat');
   testEndpointPick();
   testPayload();
+  testPersonaSystemParam();
   testReplyExtraction();
   testArtifacts();
   testGrouping();

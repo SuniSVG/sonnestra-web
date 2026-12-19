@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { X, Copy, Download, Code2, Table2, Eye } from 'lucide-react';
 import ArtesMarkdown from './ArtesMarkdown';
-import type { ArtifactDTO } from '@/lib/artes/types';
+import type { ArtifactDTO } from '@/lib/artes-chat/types';
 
 interface Props {
   artifacts: ArtifactDTO[];
