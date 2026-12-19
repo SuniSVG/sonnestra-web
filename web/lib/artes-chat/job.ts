@@ -1,0 +1,76 @@
+import { ARTES_CHAT } from '@/config/artes-chat';
+import { askArtes } from './gradio';
+import { ArtesError } from './errors';
+import { ARTES_PERSONA } from './persona';
+import { extractArtifacts } from './artifacts';
+import { claimJob, finishMessage, getJob, loadHistoryPairs, saveArtifacts } from './repo';
+import { pushTrainEvents } from './train-log';
+
+/**
+ * Xử lý MỘT tin trợ lý đang chờ: gọi Gradio và ghi kết quả vào Supabase.
+ * Được gọi từ background function (production) hoặc trực tiếp (dev).
+ * Mọi lỗi đều được ghi vào database; hàm không ném lỗi ra ngoài.
+ *
+ * Nếu người dùng đã dừng hoặc sửa tin trong lúc chờ, kết quả bị bỏ (không ghi đè).
+ */
+export async function runJob(assistantId: string): Promise<void> {
+  const job = await getJob(assistantId);
+  if (!job) return; // đã xử lý, đã hủy, hoặc id không hợp lệ
+  if (!(await claimJob(assistantId))) return; // worker khác đã nhận
+
+  const t0 = Date.now();
+  let status: 'complete' | 'error' = 'complete';
+  let errorCode: string | null = null;
+  let content = '';
+  let latencyMs = 0;
+
+  try {
+    const history = await loadHistoryPairs(
+      job.userId,
+      job.conversationId,
+      ARTES_CHAT.maxHistoryTurns,
+      ARTES_CHAT.maxHistoryChars,
+      job.userSeq,
+    );
+    const reply = (await askArtes({ message: job.userText, history, system: ARTES_PERSONA.systemPrompt })).trim();
+    if (!reply) throw new ArtesError('upstream_error', 'empty_reply', 502);
+
+    latencyMs = Date.now() - t0;
+    const saved = await finishMessage(job.userId, assistantId, { content: reply, status: 'complete', latencyMs });
+    if (!saved) return; // đã dừng hoặc đã sửa tin: bỏ kết quả, không làm gì thêm
+    content = reply;
+    await saveArtifacts(job.userId, job.conversationId, assistantId, extractArtifacts(reply));
+  } catch (err) {
+    status = 'error';
+    errorCode = err instanceof ArtesError ? err.code : 'internal';
+    latencyMs = Date.now() - t0;
+    const saved = await finishMessage(job.userId, assistantId, {
+      content: '',
+      status: 'error',
+      errorCode,
+      latencyMs,
+    }).catch(() => false);
+    // Chỉ ghi tên và thông báo lỗi kỹ thuật (đã cắt ngắn), không ghi nội dung tin nhắn.
+    const detail = err instanceof Error ? `${err.name}: ${err.message}`.slice(0, 300) : String(err).slice(0, 300);
+    console.warn('[artes/job]', errorCode, detail);
+    if (!saved) return;
+  }
+
+  await pushTrainEvents([
+    {
+      kind: 'message',
+      id: assistantId,
+      conversationId: job.conversationId,
+      userId: job.userId,
+      seq: job.assistantSeq,
+      role: 'assistant',
+      content,
+      status,
+      parentId: job.userMessageId,
+      replacesId: null,
+      errorCode,
+      latencyMs,
+      createdAt: new Date().toISOString(),
+    },
+  ]);
+}
