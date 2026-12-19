@@ -16,3 +16,17 @@ export function isStoppable(status: string): boolean {
 export function isRateable(status: string): boolean {
   return status === 'complete' || status === 'truncated';
 }
+
+/** Sau bao lâu thì hiện gợi ý "đang lâu hơn bình thường". */
+export const SLOW_HINT_MS = 60_000;
+
+/** Số giây đã chờ, hiển thị dạng "42s" hoặc "1 phút 5s". */
+export function formatWait(ms: number): string {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  if (s < 60) return `${s}s`;
+  return `${Math.floor(s / 60)} phút ${s % 60}s`;
+}
+
+export function isSlowWait(ms: number): boolean {
+  return ms >= SLOW_HINT_MS;
+}

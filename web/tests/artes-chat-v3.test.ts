@@ -1,0 +1,64 @@
+import { check } from './assert.ts';
+import { formatWait, isSlowWait, SLOW_HINT_MS } from '../lib/artes-chat/status.ts';
+import {
+  classifyEnqueueStatus, configWarnings, errorCodeForEnqueue, otherHistoryFormat, shouldRetryOtherFormat,
+} from '../lib/artes-chat/diagnose.ts';
+
+const base = {
+  gradioUrl: 'https://example.com',
+  usingDefaultGradioUrl: false,
+  workerUrlSet: true,
+  workerSecretLength: 40,
+  onNetlify: true,
+};
+
+function testConfigWarnings() {
+  console.log('  • cảnh báo cấu hình');
+  check(configWarnings(base).length === 0, 'cấu hình đầy đủ không có cảnh báo');
+  const def = configWarnings({ ...base, usingDefaultGradioUrl: true });
+  check(def.some((w) => w.includes('ARTES_GRADIO_URL')), 'cảnh báo khi đang dùng link mặc định');
+  const temp = configWarnings({ ...base, gradioUrl: 'https://abc.gradio.live' });
+  check(temp.some((w) => w.includes('gradio.live')), 'cảnh báo link gradio.live tạm');
+  const shortSecret = configWarnings({ ...base, workerSecretLength: 10 });
+  check(shortSecret.some((w) => w.includes('ARTES_WORKER_SECRET')), 'cảnh báo khóa bí mật ngắn');
+  const noWorker = configWarnings({ ...base, workerUrlSet: false });
+  check(noWorker.some((w) => w.includes('ARTES_WORKER_URL')), 'cảnh báo Netlify thiếu worker');
+  const notNetlify = configWarnings({ ...base, workerUrlSet: false, onNetlify: false });
+  check(notNetlify.length === 0, 'chạy local không cảnh báo worker');
+}
+
+function testEnqueueClassification() {
+  console.log('  • phân loại kết quả đưa vào hàng');
+  check(classifyEnqueueStatus(202) === 'queued', '202 là đã đưa vào hàng');
+  check(classifyEnqueueStatus(200) === 'queued', '200 là đã đưa vào hàng');
+  check(classifyEnqueueStatus(401) === 'not_configured', '401 là sai khóa bí mật, không phải máy bận');
+  check(classifyEnqueueStatus(500) === 'failed', '5xx là worker lỗi');
+  check(errorCodeForEnqueue('not_configured') === 'not_configured', 'mã lỗi cấu hình đúng');
+  check(errorCodeForEnqueue('failed') === 'upstream_unavailable', 'mã lỗi máy bận đúng');
+}
+
+function testHistoryFallback() {
+  console.log('  • đổi định dạng lịch sử khi Gradio từ chối');
+  check(shouldRetryOtherFormat('upstream_error', 'Data incompatible with messages format', 2), 'thử lại khi lỗi định dạng');
+  check(!shouldRetryOtherFormat('upstream_error', 'Data incompatible with messages format', 0), 'không thử lại khi lượt đầu không có lịch sử');
+  check(!shouldRetryOtherFormat('upstream_timeout', 'validation', 2), 'không thử lại khi hết giờ');
+  check(!shouldRetryOtherFormat('upstream_error', 'connection reset', 2), 'không thử lại lỗi mạng như lỗi định dạng');
+  check(otherHistoryFormat('pairs') === 'messages', 'pairs đổi sang messages');
+  check(otherHistoryFormat('messages') === 'pairs', 'messages đổi sang pairs');
+}
+
+function testWaitFormat() {
+  console.log('  • định dạng thời gian chờ');
+  check(formatWait(0) === '0s', 'mới bắt đầu là 0s');
+  check(formatWait(42_900) === '42s', 'làm tròn xuống theo giây');
+  check(formatWait(65_000) === '1 phút 5s', 'trên 1 phút hiện phút và giây');
+  check(!isSlowWait(SLOW_HINT_MS - 1), 'chưa tới ngưỡng thì không gợi ý');
+  check(isSlowWait(SLOW_HINT_MS), 'đúng ngưỡng 60 giây thì gợi ý');
+}
+
+export function runArtesChatV3Tests() {
+  testWaitFormat();
+  testConfigWarnings();
+  testEnqueueClassification();
+  testHistoryFallback();
+}

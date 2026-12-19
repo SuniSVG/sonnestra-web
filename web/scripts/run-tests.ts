@@ -1,6 +1,7 @@
 import { runProgenTests } from '../tests/progen-bridge.test.ts';
 import { runArtesChatTests } from '../tests/artes-chat.test.ts';
 import { runArtesChatV2Tests } from '../tests/artes-chat-v2.test.ts';
+import { runArtesChatV3Tests } from '../tests/artes-chat-v3.test.ts';
 import { runValidationTests } from '../tests/validations.test.ts';
 import { runCreditDebitTests } from '../tests/credit-debit.test.ts';
 import { runSepayWebhookTests } from '../tests/sepay-webhook.test.ts';
@@ -100,6 +101,7 @@ async function main() {
     runProgenTests();
     runArtesChatTests();
     await runArtesChatV2Tests();
+    runArtesChatV3Tests();
     runSubtitleStyleTests();
 
     console.log('========================================');

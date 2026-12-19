@@ -11,7 +11,7 @@ import type { SpeechState } from './useArtesSpeech';
 import { ARTES_PERSONA } from '@/lib/artes-chat/persona';
 import type { ArtifactDTO, FeedbackDTO, MessageDTO } from '@/lib/artes-chat/types';
 import { USER_MESSAGES } from '@/lib/artes-chat/errors';
-import { isInflight, isRateable, isStoppable } from '@/lib/artes-chat/status';
+import { formatWait, isInflight, isRateable, isSlowWait, isStoppable } from '@/lib/artes-chat/status';
 
 export interface MessageListProps {
   messages: MessageDTO[];
@@ -132,7 +132,7 @@ export default function MessageList(p: MessageListProps) {
               ) : null}
 
               {stopped && <span className="ac-muted ac-stopped">Đã dừng trước khi trả lời xong.</span>}
-              {isStreaming && !m.content && !failed && <span className="ac-muted">{ARTES_PERSONA.name} đang suy nghĩ…</span>}
+              {isStreaming && !m.content && !failed && <ThinkingLine since={new Date(m.createdAt).getTime()} />}
               {isStreaming && <span className="ac-caret" aria-label={`${ARTES_PERSONA.name} đang trả lời`} />}
 
               {speaking && speech && (
@@ -228,7 +228,7 @@ export default function MessageList(p: MessageListProps) {
             <ArtesCharacter pose="curious" size={28} />
           </div>
           <div className="ac-assistant-body">
-            <span className="ac-muted">{ARTES_PERSONA.name} đang suy nghĩ…</span>
+            <ThinkingLine />
           </div>
         </div>
       )}
@@ -278,5 +278,28 @@ function UserEditor({ initial, onCancel, onSubmit }: { initial: string; onCancel
         <button type="button" className="ac-send-chip" onClick={submit} disabled={!trimmed}>Gửi lại</button>
       </div>
     </div>
+  );
+}
+
+/**
+ * Dòng "đang suy nghĩ": hiện số giây đã chờ để người dùng biết chưa bị treo.
+ * Sau 60 giây, gợi ý bấm Dừng rồi thử lại.
+ */
+function ThinkingLine({ since }: { since?: number }) {
+  const [start] = useState(() => since ?? Date.now());
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const wait = now - start;
+  const slow = isSlowWait(wait);
+  return (
+    <span className="ac-thinking">
+      <span className="ac-muted">
+        {ARTES_PERSONA.name} đang suy nghĩ… {formatWait(wait)}
+      </span>
+      {slow && <span className="ac-slow-hint">Đang lâu hơn bình thường. Bấm Dừng rồi thử lại nếu cần.</span>}
+    </span>
   );
 }

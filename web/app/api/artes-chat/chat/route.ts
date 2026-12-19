@@ -6,6 +6,7 @@ import { jsonError } from '@/lib/artes-chat/http';
 import { allowChat } from '@/lib/artes-chat/rate-limit';
 import { deriveTitle } from '@/lib/artes-chat/title';
 import { enqueueJob } from '@/lib/artes-chat/enqueue';
+import { errorCodeForEnqueue } from '@/lib/artes-chat/diagnose';
 import { pushTrainEvents, type TrainEvent } from '@/lib/artes-chat/train-log';
 import {
   allocateSeq, createConversation, estimateTokens, finishMessage, getConversation,
@@ -129,11 +130,11 @@ export async function POST(req: NextRequest) {
     });
 
     const queued = await enqueueJob(assistantMessageId);
-    if (!queued) {
+    if (queued !== 'queued') {
       await finishMessage(user.id, assistantMessageId, {
         content: '',
         status: 'error',
-        errorCode: 'upstream_unavailable',
+        errorCode: errorCodeForEnqueue(queued),
       });
     }
 

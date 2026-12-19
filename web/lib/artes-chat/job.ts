@@ -3,7 +3,7 @@ import { askArtes } from './gradio';
 import { ArtesError } from './errors';
 import { ARTES_PERSONA } from './persona';
 import { extractArtifacts } from './artifacts';
-import { claimJob, finishMessage, getJob, loadHistoryPairs, saveArtifacts } from './repo';
+import { claimJob, finishMessage, getJob, loadHistoryPairs, markFailedIfInflight, saveArtifacts } from './repo';
 import { pushTrainEvents } from './train-log';
 
 /**
@@ -14,6 +14,17 @@ import { pushTrainEvents } from './train-log';
  * Nếu người dùng đã dừng hoặc sửa tin trong lúc chờ, kết quả bị bỏ (không ghi đè).
  */
 export async function runJob(assistantId: string): Promise<void> {
+  try {
+    await runJobInner(assistantId);
+  } catch (err) {
+    // Lỗi bất ngờ ngoài các bước đã bọc (đọc job, nhận việc, ghi lại). Không để tin kẹt ở pending.
+    const detail = err instanceof Error ? `${err.name}: ${err.message}`.slice(0, 300) : String(err).slice(0, 300);
+    console.warn('[artes/job] unexpected', detail);
+    await markFailedIfInflight(assistantId, 'internal').catch(() => false);
+  }
+}
+
+async function runJobInner(assistantId: string): Promise<void> {
   const job = await getJob(assistantId);
   if (!job) return; // đã xử lý, đã hủy, hoặc id không hợp lệ
   if (!(await claimJob(assistantId))) return; // worker khác đã nhận

@@ -27,6 +27,9 @@ database lưu hội thoại, và API gọi chatbot Gradio.
 | `components/artes-chat/chat/artes-chat.css` | Style, tiền tố `ac-`, không ảnh hưởng phần còn lại của site |
 | `tests/artes-chat.test.ts` | 13 test cho logic thuần |
 | `scripts/artes-chat-probe.sh` | Đọc API của Space Gradio để kiểm tra cấu hình |
+| `lib/artes-chat/diagnose.ts` | Cảnh báo cấu hình, phân loại kết quả worker, đổi định dạng lịch sử (logic thuần) |
+| `app/api/artes-chat/health/route.ts` | GET chẩn đoán cho admin (không gọi model) |
+| `components/artes-chat/chat/GradioStatus.tsx` | Chỉ báo trạng thái Gradio trên thanh tiêu đề (chỉ admin) |
 | `docs/artes-screens/` | Ảnh chụp trình duyệt (trang trống, đang chờ, đã có bảng) |
 
 ## Kiến trúc: web chỉ render, Supabase giữ mọi thứ
@@ -152,3 +155,8 @@ Biến môi trường mới trên Netlify:
 - Gửi sự kiện là best-effort, chưa có hàng đợi thử lại. Nếu VPS down lâu, dữ liệu thiếu. Có thể bù bằng cách đọc lại từ Supabase (cột `train_synced_at` đã sẵn để làm việc này).
 - Chưa kiểm thử với Supabase, Netlify, Gradio thật và giao diện trên trình duyệt.
 - Câu thông báo "Cuộc trò chuyện và phản hồi được lưu để cải thiện Artes" hiện hiển thị cố định. Nếu tắt `ARTES_TRAIN_ENABLED` thì cần đổi câu này.
+
+
+## Chẩn đoán khi Artes không trả lời (v110)
+
+Mở `/api/artes-chat/health` khi đã đăng nhập bằng tài khoản admin. Kết quả cho biết bước lỗi (`connect`, `view_api`, `endpoint`, `params`), cấu hình đang dùng (không có khóa bí mật), và các cảnh báo. Chỉ báo "Artes sẵn sàng / Artes lỗi" trên thanh tiêu đề đọc cùng endpoint này. Chi tiết nguyên nhân thường gặp và thứ tự kiểm tra: `CHANGELOG-artes-chat-v110.md`.
