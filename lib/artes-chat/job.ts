@@ -13,18 +13,26 @@ import { pushTrainEvents } from './train-log';
  *
  * Nếu người dùng đã dừng hoặc sửa tin trong lúc chờ, kết quả bị bỏ (không ghi đè).
  */
-export async function runJob(assistantId: string): Promise<void> {
+/**
+ * Bọc một lượt gọi Gradio để lấy token. VPS truyền runner dùng kho HF chung (withHfKey);
+ * web không truyền, nên gọi ẩn danh như trước.
+ */
+export type TokenRunner = <T>(stage: string, fn: (token: string | undefined) => Promise<T>) => Promise<T>;
+const anonymousRunner: TokenRunner = (_stage, fn) => fn(undefined);
+
+export async function runJob(assistantId: string, runWithToken: TokenRunner = anonymousRunner): Promise<void> {
   try {
-    await runJobInner(assistantId);
+    await runJobInner(assistantId, runWithToken);
   } catch (err) {
     // Lỗi bất ngờ ngoài các bước đã bọc (đọc job, nhận việc, ghi lại). Không để tin kẹt ở pending.
     const detail = err instanceof Error ? `${err.name}: ${err.message}`.slice(0, 300) : String(err).slice(0, 300);
     console.warn('[artes/job] unexpected', detail);
-    await markFailedIfInflight(assistantId, 'internal').catch(() => false);
+    const marked = await markFailedIfInflight(assistantId, 'internal').catch((e) => { console.error("[artes/job] cannot mark failed", e instanceof Error ? e.message : e); return false; });
+    if (!marked) console.warn("[artes/job] message left in place (not inflight or DB down)");
   }
 }
 
-async function runJobInner(assistantId: string): Promise<void> {
+async function runJobInner(assistantId: string, runWithToken: TokenRunner): Promise<void> {
   const job = await getJob(assistantId);
   if (!job) return; // đã xử lý, đã hủy, hoặc id không hợp lệ
   if (!(await claimJob(assistantId))) return; // worker khác đã nhận
@@ -43,14 +51,24 @@ async function runJobInner(assistantId: string): Promise<void> {
       ARTES_CHAT.maxHistoryChars,
       job.userSeq,
     );
-    const reply = (await askArtes({ message: job.userText, history, system: ARTES_PERSONA.systemPrompt })).trim();
+    const reply = (
+      await runWithToken('Artes Gemma', (token) =>
+        askArtes({ message: job.userText, history, system: ARTES_PERSONA.systemPrompt }, token),
+      )
+    ).trim();
     if (!reply) throw new ArtesError('upstream_error', 'empty_reply', 502);
 
     latencyMs = Date.now() - t0;
     const saved = await finishMessage(job.userId, assistantId, { content: reply, status: 'complete', latencyMs });
     if (!saved) return; // đã dừng hoặc đã sửa tin: bỏ kết quả, không làm gì thêm
     content = reply;
-    await saveArtifacts(job.userId, job.conversationId, assistantId, extractArtifacts(reply));
+    // Artifact là việc phụ: lỗi ở đây không được đánh dấu tin là lỗi (tin đã complete).
+    try {
+      await saveArtifacts(job.userId, job.conversationId, assistantId, extractArtifacts(reply));
+    } catch (artErr) {
+      const d = artErr instanceof Error ? `${artErr.name}: ${artErr.message}` : String(artErr);
+      console.warn('[artes/job] artifacts', d.slice(0, 300));
+    }
   } catch (err) {
     status = 'error';
     errorCode = err instanceof ArtesError ? err.code : 'internal';

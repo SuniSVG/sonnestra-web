@@ -1,4 +1,4 @@
-import { getSupabaseAdmin } from '@/lib/supabase/server';
+import { createClient } from '@supabase/supabase-js';
 import { ArtesError } from './errors';
 import { STALE_MS, isInflight } from './status';
 import type { ArtifactDTO, ConversationDTO, FeedbackDTO, MessageDTO, MessageStatus } from './types';
@@ -9,7 +9,18 @@ import type { ExtractedArtifact } from './artifacts';
  * Mọi hàm nhận userId và lọc theo user_id: không tin id hội thoại từ client.
  */
 
-const db = () => getSupabaseAdmin();
+/**
+ * Client service role dùng chung cho web (route) và worker (VPS). Chỉ đọc hai biến
+ * Supabase, không kéo theo Next.js hay bộ kiểm tra env của site nên chạy độc lập được.
+ */
+function makeAdminClient() {
+  const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SECRET_KEY;
+  if (!url || !key) throw new Error('Thiếu SUPABASE_URL (hoặc NEXT_PUBLIC_SUPABASE_URL) hoặc SUPABASE_SECRET_KEY');
+  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+}
+let adminClient: ReturnType<typeof makeAdminClient> | null = null;
+const db = () => (adminClient ??= makeAdminClient());
 
 
 /** Ước tính token theo ký tự (bộ đếm dự án, không phải tokenizer của model). */
@@ -385,19 +396,22 @@ export interface Job {
 
 /** Lấy công việc từ tin trợ lý đang chờ. Trả null nếu không còn ở trạng thái pending. */
 export async function getJob(assistantId: string): Promise<Job | null> {
-  const { data: a } = await db()
+  const { data: a, error: aErr } = await db()
     .from('artes_messages')
     .select('id,conversation_id,user_id,status,parent_id,seq')
     .eq('id', assistantId)
     .eq('role', 'assistant')
     .maybeSingle();
+  // Lỗi database phải nổi lên, không được coi như "không có job" (tin sẽ kẹt ở pending).
+  if (aErr) throw new Error(`getJob: ${aErr.message}`);
   if (!a || a.status !== 'pending' || !a.parent_id) return null;
 
-  const { data: u } = await db()
+  const { data: u, error: uErr } = await db()
     .from('artes_messages')
     .select('seq,content,role')
     .eq('id', a.parent_id)
     .maybeSingle();
+  if (uErr) throw new Error(`getJob(parent): ${uErr.message}`);
   if (!u || u.role !== 'user') return null;
 
   return {
@@ -427,14 +441,33 @@ export async function markFailedIfInflight(assistantId: string, errorCode: strin
   return !!data;
 }
 
+/**
+ * Các tin trợ lý đang chờ, mới nhất trong maxAgeMs. Worker trên VPS dùng để tự lấy việc.
+ * Không tự claim: runJob gọi claimJob (UPDATE có điều kiện), nên chạy trùng cũng an toàn.
+ */
+export async function listPendingAssistantIds(maxAgeMs: number, limit: number): Promise<string[]> {
+  const since = new Date(Date.now() - maxAgeMs).toISOString();
+  const { data, error } = await db()
+    .from('artes_messages')
+    .select('id')
+    .eq('role', 'assistant')
+    .eq('status', 'pending')
+    .gte('created_at', since)
+    .order('created_at', { ascending: true })
+    .limit(limit);
+  if (error) throw new Error(`listPendingAssistantIds: ${error.message}`);
+  return ((data ?? []) as { id: string }[]).map((r) => r.id);
+}
+
 export async function claimJob(assistantId: string): Promise<boolean> {
-  const { data } = await db()
+  const { data, error } = await db()
     .from('artes_messages')
     .update({ status: 'streaming' })
     .eq('id', assistantId)
     .eq('status', 'pending')
     .select('id')
     .maybeSingle();
+  if (error) throw new Error(`claimJob: ${error.message}`);
   return !!data;
 }
 

@@ -16,7 +16,9 @@ function testConfigWarnings() {
   console.log('  • cảnh báo cấu hình');
   check(configWarnings(base).length === 0, 'cấu hình đầy đủ không có cảnh báo');
   const def = configWarnings({ ...base, usingDefaultGradioUrl: true });
-  check(def.some((w) => w.includes('ARTES_GRADIO_URL')), 'cảnh báo khi đang dùng link mặc định');
+  check(def.length === 0, 'Space HF mặc định không còn bị cảnh báo là link tạm');
+  const hf = configWarnings({ ...base, gradioUrl: 'https://huggingface-projects-gemma-3-12b-it.hf.space' });
+  check(hf.length === 0, 'Space hf.space không bị coi là link gradio.live tạm');
   const temp = configWarnings({ ...base, gradioUrl: 'https://abc.gradio.live' });
   check(temp.some((w) => w.includes('gradio.live')), 'cảnh báo link gradio.live tạm');
   const shortSecret = configWarnings({ ...base, workerSecretLength: 10 });
