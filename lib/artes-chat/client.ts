@@ -77,4 +77,15 @@ export const api = {
       body: JSON.stringify(body),
     }),
   remove: (id: string) => apiJson<void>(`/api/artes-chat/conversations/${id}`, { method: 'DELETE' }),
+  /** Gửi bản ghi âm (raw bytes) để nhận dạng thành chữ. Không lưu âm thanh. */
+  transcribe: async (blob: Blob, locale: string): Promise<{ text: string }> => {
+    const res = await fetch(`/api/artes-chat/transcribe?lang=${locale.toLowerCase().startsWith('en') ? 'en' : 'vi'}`, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': blob.type || 'audio/webm' },
+      body: blob,
+    });
+    if (!res.ok) return readError(res);
+    return (await res.json()) as { text: string };
+  },
 };

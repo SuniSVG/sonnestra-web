@@ -449,3 +449,23 @@
 /* Dòng đang suy nghĩ: số giây chờ và gợi ý khi chờ lâu */
 .ac-thinking { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
 .ac-slow-hint { font-size: 13px; color: #B7791F; }
+
+/* ---------- Giọng nói: nút ghi âm trong ô nhập ---------- */
+.ac-mic {
+  width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; margin-right: 6px;
+  background: transparent; color: var(--ac-muted, #94A3B8); border: 1px solid rgba(148, 163, 184, .3);
+  transition: background .15s ease, color .15s ease, transform .1s ease;
+}
+.ac-mic:not(:disabled):hover { color: var(--ac-primary, #34D399); border-color: currentColor; }
+.ac-mic:not(:disabled):active { transform: scale(.94); }
+.ac-mic:disabled { opacity: .35; cursor: not-allowed; }
+.ac-mic-on { background: #EF4444; color: #fff; border-color: transparent; animation: ac-mic-pulse 1.2s ease-in-out infinite; }
+.ac-mic-on:hover { color: #fff; }
+.ac-voice-error { color: #F87171; cursor: pointer; }
+@keyframes ac-mic-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, .5); }
+  50% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ac-mic-on { animation: none; }
+}

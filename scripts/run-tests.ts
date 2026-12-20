@@ -45,6 +45,7 @@ import { runSubtitleStyleTests } from '../tests/subtitle-style.test.ts';
 import { runPixelGifTests } from '../tests/pixel-gif.test.ts';
 import { runCharacterFourViewsTests } from '../tests/character-four-views.test.ts';
 import { runHongguoSearchTests } from '../tests/hongguo-search.test.ts';
+import { runArtesGeminiChainTests } from '../tests/artes-gemini-chain.test.ts';
 
 async function main() {
   console.log('========================================');
@@ -74,6 +75,7 @@ async function main() {
     runFreeVideoTests();
     runFreeImageTests();
     runHongguoSearchTests();
+    await runArtesGeminiChainTests();
     runLookbookGraphTests();
     runLookbookProgressTests();
     runN8nSignatureTests();

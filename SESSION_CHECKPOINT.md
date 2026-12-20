@@ -1,48 +1,38 @@
-# SESSION_CHECKPOINT · Sonnestra Artes 1.0 (2026-12-20)
+# SESSION_CHECKPOINT · Sonnestra Artes (2026-12-20, cập nhật lần cuối)
 
 ## 1. Goal
-Fix and optimize the Artes chat system. Temporarily use the HF Space huggingface-projects/gemma-3-12b-it with persona "Artes 1.0 của SONNESTRA". Keep everything else unchanged so the user can upgrade later. Adopt AGENTS.md and DBUSVN memory, and compact the chat when it grows long.
+Artes 1.0 chạy trên Gemma 3 12B qua Gradio (tạm thời). Đang làm: nhập liệu tiếng Việt bằng giọng nói (ghi âm -> Whisper tiny -> chữ trong ô nhập).
 
 ## 2. State
-- DONE: web v114 (config, persona, gradio.ts, diagnose.ts, types-stage.ts, job.ts, tests/artes-chat-v3.test.ts, CHANGELOG-artes-chat-v114.md).
-- DONE: VPS worker v0.11.0 (artes-worker/main.ts, config, lib/artes-chat copies, package.json 0.11.0, CHANGELOG-artes-worker-v0_11.md).
-- DONE: AGENTS.md, DBUSVN memory installed, 2 records added.
-- DONE: integrated into repos (web root has rules, DBUSVN, state; vps root has AGENTS.md). Zips rebuilt.
-- BLOCKED: live verification (no access to huggingface.co, Netlify, Supabase, VPS).
+- DONE: Artes trả lời (đã xác nhận bằng ảnh chat). Lỗi 404 do ARTES_GRADIO_URL cũ trên VPS.
+- DONE: web v117 (nút micro, route transcribe, hook ghi âm), VPS v0.12.0 (POST /transcribe, nginx, changelog).
+- DONE: chạy thật worker VPS: WebM -> WAV mono 16 kHz -> nhận dạng (worker Whisper giả), các lỗi 401/400/422/413.
+- NOT VERIFIED: model faster-whisper tiny thật; route Next trên Netlify; ghi âm trên trình duyệt thật.
 
 ## 3. Decisions
-- Default Space is the HF Gemma URL; override with ARTES_GRADIO_URL.
-- Persona name Artes 1.0; system prompt short for Gemma.
-- Removed the *.gradio.live default warning.
-- Worker runs up to ARTES_MAX_INFLIGHT=4 jobs in parallel; claim keeps it safe.
-- HF token: shared provider_keys pool via withHfKey on VPS (D-006). ARTES_HF_TOKEN removed.
-- Kept POST / endpoint for compatibility. Kept all other services unchanged.
-- Full list: PROJECT_STATE.md and DECISIONS.md (D-001..D-005).
+- D-008: tái dùng worker faster-whisper có sẵn, model tiny chỉ cho Artes (extraEnv).
+- Chữ nhận dạng vào ô nhập, không tự gửi.
+- Âm thanh xóa ngay sau nhận dạng, không lưu.
+- D-006: token HF dùng kho provider_keys chung. D-007: lỗi 404 là lỗi cấu hình.
 
 ## 4. Files
-- web/lib/artes-chat/persona.ts: Artes 1.0 persona.
-- web/lib/artes-chat/gradio.ts: systemParam diagnosis; token passed per call (opts.token).
-- web/lib/artes-chat/job.ts: artifact save isolated.
-- web/config/artes-chat.ts: DEFAULT_GRADIO_URL=huggingface-projects/gemma-3-12b-it (Space ID, v115)
-- vps/src/artes-worker/main.ts: MAX_INFLIGHT pool.
-- vps/src/package.json: version 0.11.0.
+- VPS: src/artes-worker/main.ts (route /transcribe), src/lib/artes-chat/voice.ts, src/engine/whisper.ts (extraEnv), src/tests/artes-voice.test.ts, src/deploy/nginx/sonnestra-artesworker.conf.
+- Web: app/api/artes-chat/transcribe/route.ts, components/artes-chat/chat/useVoiceInput.ts, Composer.tsx (nút mic), lib/artes-chat/voice.ts, client.ts (transcribe), config/artes-chat.ts (transcribeUrl).
 
 ## 5. Verify
-- cd web-verify && npx tsc -p tsconfig.check.json      (exit 0 on Artes files)
-- cd web-verify && npx tsx run-artes.ts                 ("ALL ARTES TESTS PASSED")
-- cd vps-verify && npx tsc -p tsconfig.check.json       (exit 0)
-- node DBUSVN/scripts/dbusvn-commands.js memory          (2 records)
+- cd verify2 && npx tsc -p tsconfig.ui.json && npx tsc -p tsconfig.check.json && npx tsx run-artes.ts  (ALL ARTES TESTS PASSED)
+- VPS: node --import tsx --test src/tests/artes-voice.test.ts (3 pass)
+- VPS worker end-to-end: xem CHANGELOG-artes-worker-v0_12.md.
 
 ## 6. Next
-1. Deploy web v115 and VPS v0.11.1. On VPS: check ARTES_GRADIO_URL in worker.env, run npm run artes-check, send the output.
-2. Open /api/artes-chat/health as admin. Confirm systemParam=true and the endpoint name.
-3. Deploy VPS v0.11.0; watch log "tối đa 4 tin song song".
+1. Deploy web v117: đặt ARTES_TRANSCRIBE_URL trên Netlify.
+2. VPS: làm theo mục "Triển khai trên VPS" trong CHANGELOG-artes-worker-v0_12.md (venv, tải model tiny, env, nginx reload, restart).
+3. Thử ghi âm trên Chrome và Safari iOS. Ghi lại kết quả vào changelog.
+4. Thêm mục ghi âm vào trang chính sách bảo mật.
 
 ## 7. Open questions
-- Does the Gemma Space expose a system parameter? (Answer from health check.)
-- Keep ARTES_MAX_INFLIGHT=4 or lower if the Space rate-limits?
-- Upgrade target model and date.
+- Model tiny có đủ chính xác cho tiếng Việt không? Nếu không, thử base (ARTES_WHISPER_MODEL=base, chậm hơn).
+- Có cần giới hạn ghi âm theo ngày, ngoài giới hạn 10 lượt/phút?
 
 ## Constraints
-- Facts only. No secrets. Do not store HF tokens here.
-- Verified: Artes tests and typecheck above. NOT VERIFIED: Space API, live deploy.
+- Không lưu secret trong file này. Nếu cần kiểm tra cấu hình, xem /api/artes-chat/health (admin).

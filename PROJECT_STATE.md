@@ -2,7 +2,7 @@
 Updated: 2026-12-20. Read this first, then SESSION_CHECKPOINT.md.
 
 ## Status
-- Artes chat: default model is Gemma 3 12B (huggingface-projects/gemma-3-12b-it), persona "Artes 1.0 của SONNESTRA". Temporary; replace later.
+- Artes chat: default provider is Gemini API with chain gemini-4-neon > gemini-4-heli > gemini-4-hydro > gemini-3.5-flash-lite > gemma-3-27b-it (v116). Set ARTES_CHAT_PROVIDER=gradio to return to Gemma 3 12B on HF Space. Persona "Artes 1.0 của SONNESTRA".
 - Code changes are in web v114 and VPS worker v0.11.0 (see the two zips in outputs).
 
 ## Completed (evidence in SESSION_CHECKPOINT.md)

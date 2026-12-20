@@ -5,6 +5,7 @@ import { ARTES_PERSONA } from './persona';
 import { extractArtifacts } from './artifacts';
 import { claimJob, finishMessage, getJob, loadHistoryPairs, markFailedIfInflight, saveArtifacts } from './repo';
 import { pushTrainEvents } from './train-log';
+import { askGeminiChain, geminiKeysFromEnv, type GeminiKeyPool } from './gemini-chat';
 
 /**
  * Xử lý MỘT tin trợ lý đang chờ: gọi Gradio và ghi kết quả vào Supabase.
@@ -32,6 +33,37 @@ export async function runJob(assistantId: string, runWithToken: TokenRunner = an
   }
 }
 
+/** Web không có kho provider_keys: khóa đọc từ GEMINI_API_KEY, không ghi nhận gì. */
+const webGeminiPool: GeminiKeyPool = {
+  keys: async () => geminiKeysFromEnv(process.env.GEMINI_API_KEY),
+};
+
+/**
+ * Chọn nhà cung cấp theo ARTES_CHAT_PROVIDER. Gemini: chuỗi model bằng GEMINI_API_KEY.
+ * Gradio: giữ luồng cũ. Lỗi không phải ArtesError được gói thành upstream_error.
+ */
+async function askReply(
+  userText: string,
+  history: Awaited<ReturnType<typeof loadHistoryPairs>>,
+  runWithToken: TokenRunner,
+): Promise<string> {
+  if (ARTES_CHAT.provider === 'gemini') {
+    try {
+      const out = await askGeminiChain(
+        { message: userText, history, system: ARTES_PERSONA.systemPrompt },
+        { chain: ARTES_CHAT.geminiChain, pool: webGeminiPool, timeoutMs: ARTES_CHAT.timeoutMs, log: (m) => console.log(m) },
+      );
+      return out.text;
+    } catch (err) {
+      if (err instanceof ArtesError) throw err;
+      throw new ArtesError('upstream_error', err instanceof Error ? err.message.slice(0, 200) : 'gemini', 502);
+    }
+  }
+  return runWithToken('Artes Gemma', (token) =>
+    askArtes({ message: userText, history, system: ARTES_PERSONA.systemPrompt }, token),
+  );
+}
+
 async function runJobInner(assistantId: string, runWithToken: TokenRunner): Promise<void> {
   const job = await getJob(assistantId);
   if (!job) return; // đã xử lý, đã hủy, hoặc id không hợp lệ
@@ -51,11 +83,7 @@ async function runJobInner(assistantId: string, runWithToken: TokenRunner): Prom
       ARTES_CHAT.maxHistoryChars,
       job.userSeq,
     );
-    const reply = (
-      await runWithToken('Artes Gemma', (token) =>
-        askArtes({ message: job.userText, history, system: ARTES_PERSONA.systemPrompt }, token),
-      )
-    ).trim();
+    const reply = (await askReply(job.userText, history, runWithToken)).trim();
     if (!reply) throw new ArtesError('upstream_error', 'empty_reply', 502);
 
     latencyMs = Date.now() - t0;

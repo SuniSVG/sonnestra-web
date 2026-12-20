@@ -1,8 +1,12 @@
 import { ARTES_LIMITS } from '@/lib/artes-chat/limits';
+import { parseChain } from '@/lib/artes-chat/gemini-chat';
 
 /**
  * Cấu hình chat Artes. CHỈ dùng phía server.
  * Đặt trên Netlify (hoặc .env.local):
+ *   ARTES_CHAT_PROVIDER     "gemini" (mặc định: chuỗi model Gemini bằng GEMINI_API_KEY) hoặc "gradio" (quay lại Space cũ)
+ *   ARTES_GEMINI_MODELS     chuỗi model Gemini theo thứ tự ưu tiên, cách nhau bằng dấu phẩy (tùy chọn, mặc định xem gemini-chat.ts)
+ *   GEMINI_API_KEY          một hoặc nhiều khóa Gemini, cách nhau bằng dấu phẩy hoặc xuống dòng (bắt buộc khi provider là gemini)
  *   ARTES_GRADIO_URL        owner/space hoặc URL đầy đủ (tùy chọn, mặc định huggingface-projects/gemma-3-12b-it)
  *   ARTES_GRADIO_API_NAME   tên endpoint, ví dụ "/chat" (tùy chọn, mặc định tự tìm)
  *   ARTES_GRADIO_HISTORY    "pairs" (mặc định) hoặc "messages"
@@ -30,6 +34,11 @@ const DEFAULT_GRADIO_URL = 'huggingface-projects/gemma-3-12b-it';
 const trainSecret = (process.env.ARTES_TRAIN_SECRET || '').trim();
 
 export const ARTES_CHAT = {
+  /** Nhà cung cấp chat. Mặc định Gemini; "gradio" giữ lại để quay lại Space nếu cần. */
+  provider: ((process.env.ARTES_CHAT_PROVIDER || 'gemini').trim().toLowerCase() === 'gradio'
+    ? 'gradio'
+    : 'gemini') as 'gemini' | 'gradio',
+  geminiChain: parseChain(process.env.ARTES_GEMINI_MODELS),
   gradioUrl: (process.env.ARTES_GRADIO_URL || DEFAULT_GRADIO_URL).replace(/\/+$/, ''),
   apiName: (process.env.ARTES_GRADIO_API_NAME || '').trim(),
   historyFormat: process.env.ARTES_GRADIO_HISTORY === 'messages' ? 'messages' : 'pairs',
@@ -39,6 +48,11 @@ export const ARTES_CHAT = {
   /** true: web không gọi worker nào; worker trên VPS tự quét Supabase lấy tin đang chờ. */
   workerPoll: (process.env.ARTES_WORKER_POLL || '').trim().toLowerCase() === 'true',
   workerSecret: (process.env.ARTES_WORKER_SECRET || '').trim(),
+  /**
+   * URL nhận dạng giọng nói trên VPS, ví dụ https://<media>/artes-worker/transcribe.
+   * Để trống thì nút ghi âm báo chưa cấu hình. Xem nginx: location = /artes-worker/transcribe.
+   */
+  transcribeUrl: (process.env.ARTES_TRANSCRIBE_URL || '').trim(),
   trainUrl: (process.env.ARTES_TRAIN_URL || '').trim(),
   trainSecret,
   trainEnabled:

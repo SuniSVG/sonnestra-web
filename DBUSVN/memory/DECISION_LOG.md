@@ -55,3 +55,12 @@ Artes Gemma calls use withHfKey from VPS provider_keys pool (same as image/video
 - status: active
 
 Space ID switch did not fix 404 app config. Likely stale ARTES_GRADIO_URL on VPS worker.env or old worker process. Not confirmed from build env. Added connectErrorCode (404 -> not_configured) and npm run artes-check on VPS. Date 2026-12-20. Status active.
+
+### Artes voice input via faster-whisper tiny
+- date: 2026-12-20
+- source: memory/DECISION_LOG.md
+- confidence: memory/DECISION_LOG.md
+- category: memory/DECISION_LOG.md
+- status: active
+
+Mic button records via MediaRecorder, posts to /api/artes-chat/transcribe, forwarded to VPS POST /transcribe (ffmpeg to 16k mono WAV, faster-whisper tiny, reuses asr_worker.py). Text goes into composer, not auto-sent. Date 2026-12-20. Status active.

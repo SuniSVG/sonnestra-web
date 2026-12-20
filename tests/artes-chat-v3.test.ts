@@ -2,6 +2,7 @@ import { check } from './assert.ts';
 import { formatWait, isSlowWait, SLOW_HINT_MS } from '../lib/artes-chat/status.ts';
 import { buildPayload, extractReply } from '../lib/artes-chat/gradio.ts';
 import { connectErrorCode } from '../lib/artes-chat/diagnose.ts';
+import { parseAudioType, voiceLang, voiceLangFromLocale } from '../lib/artes-chat/voice.ts';
 import { clearDraft, draftKey, loadDraft, MAX_DRAFT_CHARS, saveDraft, type DraftStorage } from '../lib/artes-chat/draft.ts';
 import {
   classifyEnqueueStatus, configWarnings, errorCodeForEnqueue, otherHistoryFormat, shouldRetryOtherFormat,
@@ -98,6 +99,18 @@ function testDrafts() {
   check(loadDraft(broken, 'k') === '' && (saveDraft(broken, 'k', 'a'), true), 'storage bị chặn không làm sập chat');
 }
 
+function testVoiceRules() {
+  console.log('  • quy tắc giọng nói phía web');
+  check(parseAudioType('audio/webm;codecs=opus') === 'audio/webm', 'bỏ codecs khi nhận Content-Type');
+  check(parseAudioType('AUDIO/MP4') === 'audio/mp4', 'không phân biệt hoa thường');
+  check(parseAudioType('application/json') === null, 'từ chối không phải âm thanh');
+  check(parseAudioType(null) === null, 'thiếu Content-Type thì từ chối');
+  check(voiceLang('vi') === 'vi' && voiceLang('en') === 'en', 'chỉ nhận vi hoặc en');
+  check(voiceLang('fr') === '' && voiceLang(null) === '', 'ngôn ngữ lạ thì để Whisper tự nhận');
+  check(voiceLangFromLocale('en-US') === 'en', 'locale en thì nhận dạng tiếng Anh');
+  check(voiceLangFromLocale('vi-VN') === 'vi' && voiceLangFromLocale(undefined) === 'vi', 'mặc định là tiếng Việt');
+}
+
 function testSpaceAndPayloadShape() {
   console.log('  • Space ID và dạng payload đa phương tiện');
   const multimodal = { parameter_name: 'message', label: 'Message', python_type: { type: 'dict(text: str, files: list[filepath])' }, component: 'Multimodal Textbox' };
@@ -121,4 +134,5 @@ export function runArtesChatV3Tests() {
   testSpaceAndPayloadShape();
   testConnectErrorCode();
   testDrafts();
+  testVoiceRules();
 }

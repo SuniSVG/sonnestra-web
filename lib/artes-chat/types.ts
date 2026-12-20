@@ -94,4 +94,5 @@ export type ArtesErrorCode =
   | 'upstream_timeout'
   | 'upstream_schema'
   | 'upstream_error'
+  | 'voice_too_large'
   | 'internal';

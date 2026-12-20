@@ -1,9 +1,10 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { ArrowUp, Square } from 'lucide-react';
+import { ArrowUp, Mic, Square } from 'lucide-react';
 import { ARTES_LIMITS } from '@/lib/artes-chat/limits';
 import { clearDraft, draftKey, loadDraft, saveDraft } from '@/lib/artes-chat/draft';
+import { useVoiceInput } from './useVoiceInput';
 
 interface Props {
   busy: boolean;
@@ -81,6 +82,18 @@ export default function Composer({ busy, stoppable = false, disabled, onSend, on
     saveDraft(storageOrNull(), key, text);
   };
 
+  // Giọng nói đã nhận dạng: nối vào cuối nội dung hiện có, người dùng kiểm tra rồi mới gửi.
+  const appendVoiceText = (text: string) => {
+    setValue((prev) => {
+      const base = prev.replace(/\s+$/, '');
+      const next = (base ? `${base} ${text}` : text).slice(0, MAX);
+      saveDraft(storageOrNull(), key, next);
+      return next;
+    });
+  };
+  const locale = typeof navigator !== 'undefined' ? navigator.language : 'vi';
+  const voice = useVoiceInput(appendVoiceText, locale);
+
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     // Bỏ qua Enter đang trong lúc gõ dấu tiếng Việt (IME), tránh gửi nhầm.
     if (e.nativeEvent.isComposing) return;
@@ -91,6 +104,18 @@ export default function Composer({ busy, stoppable = false, disabled, onSend, on
   };
 
   const count = value.length;
+  const hint = voice.error
+    ? voice.error
+    : voice.state === 'recording'
+      ? `Đang ghi · ${voice.seconds}s / ${ARTES_LIMITS.maxVoiceSeconds}s · bấm ■ để dừng`
+      : voice.state === 'transcribing'
+        ? 'Đang nhận dạng giọng nói…'
+        : count > MAX * 0.8
+          ? `${count}/${MAX}`
+          : value.trim() && !busy
+            ? 'Nháp được lưu trên trình duyệt · Enter để gửi'
+            : 'Enter để gửi · Shift + Enter để xuống dòng';
+  const micDisabled = voice.state === 'transcribing' || (voice.state !== 'recording' && (busy || !!disabled));
 
   return (
     <div className="ac-composer-wrap">
@@ -107,13 +132,26 @@ export default function Composer({ busy, stoppable = false, disabled, onSend, on
           disabled={disabled}
         />
         <div className="ac-composer-bar">
-          <span className={`ac-hint${count > MAX * 0.8 ? ' ac-count-warn' : ''}`}>
-            {count > MAX * 0.8
-              ? `${count}/${MAX}`
-              : value.trim() && !busy
-                ? 'Nháp được lưu trên trình duyệt · Enter để gửi'
-                : 'Enter để gửi · Shift + Enter để xuống dòng'}
+          <span
+            className={`ac-hint${count > MAX * 0.8 ? ' ac-count-warn' : ''}${voice.error ? ' ac-voice-error' : ''}`}
+            role={voice.error ? 'alert' : undefined}
+            onClick={voice.error ? voice.clearError : undefined}
+          >
+            {hint}
           </span>
+          {voice.supported && !stoppable && (
+            <button
+              type="button"
+              className={`ac-mic${voice.state === 'recording' ? ' ac-mic-on' : ''}`}
+              onClick={voice.state === 'recording' ? voice.stop : () => void voice.start()}
+              disabled={micDisabled}
+              aria-label={voice.state === 'recording' ? 'Dừng ghi âm' : 'Ghi âm giọng nói'}
+              title={voice.state === 'recording' ? 'Dừng ghi âm' : 'Ghi âm giọng nói (tiếng Việt)'}
+              aria-pressed={voice.state === 'recording'}
+            >
+              {voice.state === 'recording' ? <Square size={12} /> : <Mic size={16} />}
+            </button>
+          )}
           {stoppable && onStop ? (
             <button type="button" className="ac-send ac-send-stop" onClick={onStop} aria-label="Dừng trả lời" title="Dừng trả lời">
               <Square size={14} />
