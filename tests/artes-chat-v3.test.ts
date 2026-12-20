@@ -1,5 +1,6 @@
 import { check } from './assert.ts';
 import { formatWait, isSlowWait, SLOW_HINT_MS } from '../lib/artes-chat/status.ts';
+import { buildPayload, extractReply } from '../lib/artes-chat/gradio.ts';
 import {
   classifyEnqueueStatus, configWarnings, errorCodeForEnqueue, otherHistoryFormat, shouldRetryOtherFormat,
 } from '../lib/artes-chat/diagnose.ts';
@@ -58,9 +59,25 @@ function testWaitFormat() {
   check(isSlowWait(SLOW_HINT_MS), 'đúng ngưỡng 60 giây thì gợi ý');
 }
 
+function testSpaceAndPayloadShape() {
+  console.log('  • Space ID và dạng payload đa phương tiện');
+  const multimodal = { parameter_name: 'message', label: 'Message', python_type: { type: 'dict(text: str, files: list[filepath])' }, component: 'Multimodal Textbox' };
+  const sys = { parameter_name: 'system_prompt', label: 'System Prompt', parameter_has_default: true, parameter_default: 'You are a helpful assistant.' };
+  const tokens = { parameter_name: 'max_new_tokens', label: 'Max New Tokens', parameter_has_default: true, parameter_default: 700 };
+  const d = buildPayload([multimodal, sys, tokens], { message: 'xin chào', history: [], system: 'Bạn là Artes 1.0' }, 'pairs');
+  check(JSON.stringify(d[0]) === JSON.stringify({ text: 'xin chào', files: [] }), 'ô đa phương tiện nhận {text, files}');
+  check(d[1] === 'Bạn là Artes 1.0', 'system_prompt nhận persona, không bị lẫn với tin nhắn');
+  check(d[2] === 700, 'max_new_tokens giữ mặc định của Space');
+  check(extractReply([{ text: 'Chào bạn' }]) === 'Chào bạn', 'đọc câu trả lời dạng {text}');
+  check(extractReply([{ response: 'Đã xong' }]) === 'Đã xong', 'đọc câu trả lời dạng {response}');
+  const legacy = buildPayload([{ parameter_name: 'message', label: 'Message' }], { message: 'hi', history: [] }, 'pairs');
+  check(legacy[0] === 'hi', 'ô văn bản thường vẫn nhận chuỗi');
+}
+
 export function runArtesChatV3Tests() {
   testWaitFormat();
   testConfigWarnings();
   testEnqueueClassification();
   testHistoryFallback();
+  testSpaceAndPayloadShape();
 }

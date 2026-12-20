@@ -26,6 +26,15 @@ interface GradioParam {
   label?: string;
   parameter_has_default?: boolean;
   parameter_default?: unknown;
+  /** Kiểu Python, ví dụ "dict(text: str, files: list[filepath])" cho ô nhập đa phương tiện. */
+  python_type?: { type?: string };
+  component?: string;
+}
+
+/** Ô nhập đa phương tiện (Multimodal Textbox) nhận dict {text, files}, không nhận chuỗi thô. */
+export function isMultimodalParam(p: GradioParam): boolean {
+  const t = `${p.python_type?.type ?? ''} ${p.component ?? ''}`;
+  return /^dict|multimodal/i.test(t.trim());
 }
 
 interface GradioApiInfo {
@@ -91,7 +100,7 @@ export function buildPayload(
     }
     if (!HISTORY_KEY.test(key) && MESSAGE_KEY.test(key) && !messageUsed) {
       messageUsed = true;
-      return input.message;
+      return isMultimodalParam(p) ? { text: input.message, files: [] } : input.message;
     }
     if (HISTORY_KEY.test(key)) {
       return historyFormat === 'messages'
@@ -133,6 +142,12 @@ export function extractReply(data: unknown[] | undefined): string {
   }
   if (typeof first === 'object' && 'content' in (first as object)) {
     return asText((first as { content: unknown }).content);
+  }
+  // Space trả Json component (ví dụ {text: ...} hoặc {response: ...})
+  if (typeof first === 'object' && !Array.isArray(first)) {
+    const o = first as Record<string, unknown>;
+    if ('text' in o) return asText(o.text);
+    if ('response' in o) return asText(o.response);
   }
   throw new ArtesError('upstream_schema', 'Không đọc được câu trả lời từ Gradio.', 502);
 }

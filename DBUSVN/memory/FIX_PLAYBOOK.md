@@ -45,3 +45,12 @@ None recorded yet.
 - status: active
 
 job.ts wrapped saveArtifacts in try/catch so a failed artifact insert keeps the message complete and still pushes the train event. Verify: npx tsx run-artes.ts in web test harness.
+
+### Artes Gradio 404 app config
+- date: 2026-12-20
+- source: memory/FIX_PLAYBOOK.md
+- confidence: memory/FIX_PLAYBOOK.md
+- category: memory/FIX_PLAYBOOK.md
+- status: active
+
+Symptom: Không kết nối được Gradio: Could not resolve app config (404). Cause: guessed hf.space host. Fix: use Space ID owner/space in ARTES_GRADIO_URL; @gradio/client resolves the host. Verify: health step params lists message and system_prompt.

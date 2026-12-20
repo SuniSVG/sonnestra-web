@@ -9,7 +9,7 @@ Format: date · choice · reason · rejected options. Never delete; mark SUPERSE
 - Reason: user request. Rejected: keep "Artes".
 
 ## D-003 · 2026-12-20 · Remove default-URL warning from configWarnings
-- Reason: the default is now a stable hf.space host, so the warning was wrong. Test updated.
+- Reason: the default is a Space ID, so the gradio.live warning does not apply. Test updated.
 
 ## D-004 · 2026-12-20 · Worker processes jobs concurrently, capped by ARTES_MAX_INFLIGHT (default 4)
 - Reason: sequential processing blocks all jobs behind one slow Gradio call (up to 240 s).

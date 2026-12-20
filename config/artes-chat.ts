@@ -3,7 +3,7 @@ import { ARTES_LIMITS } from '@/lib/artes-chat/limits';
 /**
  * Cấu hình chat Artes. CHỈ dùng phía server.
  * Đặt trên Netlify (hoặc .env.local):
- *   ARTES_GRADIO_URL        https://<owner>-<space>.hf.space         (tùy chọn, mặc định là Gemma 3 12B trên HF)
+ *   ARTES_GRADIO_URL        owner/space hoặc URL đầy đủ (tùy chọn, mặc định huggingface-projects/gemma-3-12b-it)
  *   ARTES_GRADIO_API_NAME   tên endpoint, ví dụ "/chat" (tùy chọn, mặc định tự tìm)
  *   ARTES_GRADIO_HISTORY    "pairs" (mặc định) hoặc "messages"
  *   ARTES_GRADIO_AUTH       "user:pass" nếu Space/link được bảo vệ (tùy chọn)
@@ -16,15 +16,16 @@ import { ARTES_LIMITS } from '@/lib/artes-chat/limits';
  *   ARTES_TRAIN_ENABLED     "false" để tắt việc gửi dữ liệu huấn luyện (mặc định bật khi có URL và khóa)
  *
  * Lưu ý: link *.gradio.live là link chia sẻ tạm thời, đổi khi Gradio khởi động lại.
- * Space trên hf.space ổn định hơn. Khi đổi model chỉ cần đổi ARTES_GRADIO_URL rồi deploy lại.
+ * Space ID (owner/space) được @gradio/client tự tra host. Đổi model chỉ cần đổi ARTES_GRADIO_URL rồi deploy lại.
  *
  *   ARTES_MAX_INFLIGHT      (chỉ worker VPS) số tin xử lý song song tối đa, mặc định 4
  */
 /**
  * Space Gradio mặc định: Gemma 3 12B (Hugging Face). Tạm thời dùng cho Artes 1.0.
- * Ghi đè bằng ARTES_GRADIO_URL khi cần đổi model; không cần sửa code.
+ * Dùng Space ID (owner/space): @gradio/client tự tra đúng host, không cần đoán địa chỉ .hf.space.
+ * Ghi đè bằng ARTES_GRADIO_URL (URL đầy đủ hoặc owner/space) khi cần đổi model.
  */
-const DEFAULT_GRADIO_URL = 'https://huggingface-projects-gemma-3-12b-it.hf.space';
+const DEFAULT_GRADIO_URL = 'huggingface-projects/gemma-3-12b-it';
 
 const trainSecret = (process.env.ARTES_TRAIN_SECRET || '').trim();
 

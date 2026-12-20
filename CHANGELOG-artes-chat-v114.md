@@ -1,7 +1,7 @@
 # v114: Artes 1.0 chạy trên Gemma 3 12B (Hugging Face), sửa lỗi và tối ưu
 
 ## Thay đổi
-- Space mặc định là `huggingface-projects/gemma-3-12b-it` (`https://huggingface-projects-gemma-3-12b-it.hf.space`). Đây là cấu hình tạm, sẽ thay khi nâng cấp model.
+- Space mặc định là `huggingface-projects/gemma-3-12b-it` (dạng Space ID, xem v115). Đây là cấu hình tạm, sẽ thay khi nâng cấp model.
 - Persona đổi thành **Artes 1.0 của SONNESTRA**: tên, câu chào và system prompt. System prompt được rút gọn để phù hợp với model Gemma.
 - Chẩn đoán (`/api/artes-chat/health`, chỉ admin): báo rõ khi Space không có tham số system. Lúc đó persona không được áp dụng, nhưng chat vẫn trả lời bình thường nên dễ bị bỏ sót nếu không có cảnh báo này.
 - Bỏ cảnh báo "đang dùng link mặc định" vì link mặc định nay là Space ổn định. Vẫn giữ cảnh báo khi dùng link `*.gradio.live`.

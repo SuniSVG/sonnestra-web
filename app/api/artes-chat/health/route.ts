@@ -9,6 +9,8 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 function hostOf(url: string): string {
+  // Space ID (owner/space) không phải URL: hiển thị nguyên giá trị.
+  if (!/^https?:\/\//i.test(url)) return url;
   try {
     return new URL(url).host;
   } catch {

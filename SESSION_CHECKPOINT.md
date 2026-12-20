@@ -23,7 +23,7 @@ Fix and optimize the Artes chat system. Temporarily use the HF Space huggingface
 - web/lib/artes-chat/persona.ts: Artes 1.0 persona.
 - web/lib/artes-chat/gradio.ts: systemParam diagnosis; token passed per call (opts.token).
 - web/lib/artes-chat/job.ts: artifact save isolated.
-- web/config/artes-chat.ts: DEFAULT_GRADIO_URL=https://huggingface-projects-gemma-3-12b-it.hf.space
+- web/config/artes-chat.ts: DEFAULT_GRADIO_URL=huggingface-projects/gemma-3-12b-it (Space ID, v115)
 - vps/src/artes-worker/main.ts: MAX_INFLIGHT pool.
 - vps/src/package.json: version 0.11.0.
 
