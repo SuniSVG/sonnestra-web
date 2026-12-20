@@ -487,6 +487,7 @@ export default function ArtesChatApp() {
                   setActiveArtifact(id);
                   setPanelOpen(true);
                 }}
+                onSendText={send}
               />
             </div>
           )}

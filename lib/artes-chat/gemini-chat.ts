@@ -202,6 +202,7 @@ export async function askGeminiChain(input: GeminiChatInput, deps: GeminiChatDep
       try {
         const out = await callModel(model, key, input, { ...deps, timeoutMs: remaining });
         await deps.pool.used?.(key.label).catch(() => {});
+        log(`[artes/gemini] trả lời bằng ${out.model}`);
         return { text: out.text, model: out.model, keyLabel: key.label };
       } catch (err) {
         const status = err instanceof AttemptError ? err.status : undefined;

@@ -46,6 +46,7 @@ import { runPixelGifTests } from '../tests/pixel-gif.test.ts';
 import { runCharacterFourViewsTests } from '../tests/character-four-views.test.ts';
 import { runHongguoSearchTests } from '../tests/hongguo-search.test.ts';
 import { runArtesGeminiChainTests } from '../tests/artes-gemini-chain.test.ts';
+import { runArtesFilesTests } from '../tests/artes-files.test.ts';
 
 async function main() {
   console.log('========================================');
@@ -76,6 +77,7 @@ async function main() {
     runFreeImageTests();
     runHongguoSearchTests();
     await runArtesGeminiChainTests();
+    await runArtesFilesTests();
     runLookbookGraphTests();
     runLookbookProgressTests();
     runN8nSignatureTests();
