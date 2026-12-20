@@ -62,3 +62,11 @@ export function shouldRetryOtherFormat(code: string, message: string, historyLen
 export function otherHistoryFormat(current: 'pairs' | 'messages'): 'pairs' | 'messages' {
   return current === 'pairs' ? 'messages' : 'pairs';
 }
+
+/**
+ * Phân loại lỗi kết nối Gradio. 404 hoặc "không truy cập được Space" là lỗi cấu hình
+ * (sai ARTES_GRADIO_URL, Space không tồn tại hoặc không công khai), không phải máy bận.
+ */
+export function connectErrorCode(message: string): 'not_configured' | 'upstream_unavailable' {
+  return /\b404\b|could not be accessed|Space .* could not/i.test(message) ? 'not_configured' : 'upstream_unavailable';
+}

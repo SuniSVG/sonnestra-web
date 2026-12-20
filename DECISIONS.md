@@ -20,6 +20,10 @@ Format: date · choice · reason · rejected options. Never delete; mark SUPERSE
 - Reason: user request to keep context from diluting across long sessions.
 - Approval: given by the human in this request, for compaction and memory files only.
 
+## D-007 · 2026-12-20 · Connect errors 404 are configuration errors, and a check script runs on VPS
+- Reason: the 404 persisted after switching to a Space ID. The cause is not confirmed from the build env (no access to Hugging Face). The VPS has network access, so a check script runs there.
+- Implementation: connectErrorCode maps 404 and Space-not-accessible to not_configured. Script: npm run artes-check.
+
 ## D-006 · 2026-12-20 · Artes uses the shared HF key pool (provider_keys), not a new env var
 - Reason: user pointed out the HF key is the same as image generation. VPS already has withHfKey (rotation, cooldown, quota handling).
 - Implementation: lib/artes-chat/job.ts takes a TokenRunner (default anonymous, used by web). VPS passes withHfKey. HfQuotaExhausted maps to ArtesError upstream_unavailable.

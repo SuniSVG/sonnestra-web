@@ -2,7 +2,7 @@ import { Client } from '@gradio/client';
 import { ARTES_CHAT } from '@/config/artes-chat';
 import { ArtesError } from './errors';
 import { ARTES_PERSONA } from './persona';
-import { otherHistoryFormat, shouldRetryOtherFormat } from './diagnose';
+import { connectErrorCode, otherHistoryFormat, shouldRetryOtherFormat } from './diagnose';
 import type { GradioDiagnosis, GradioStage } from './types-stage';
 
 export type { GradioDiagnosis, GradioStage } from './types-stage';
@@ -178,7 +178,14 @@ async function openSession(token?: string): Promise<GradioClientLike> {
     const connecting = Client.connect(ARTES_CHAT.gradioUrl, opts as never);
     return (await withTimeout(connecting, CONNECT_TIMEOUT_MS, 'kết nối')) as unknown as GradioClientLike;
   } catch (err) {
-    throw new ArtesError('upstream_unavailable', `Không kết nối được Gradio: ${(err as Error).message}`, 503);
+    // Ghi rõ URL đang dùng để admin đối chiếu với ARTES_GRADIO_URL trên VPS. Không ghi token.
+    const msg = (err as Error).message || '';
+    const code = connectErrorCode(msg);
+    throw new ArtesError(
+      code,
+      `Không kết nối được Gradio (${ARTES_CHAT.gradioUrl}): ${msg}`,
+      code === 'not_configured' ? 500 : 503,
+    );
   }
 }
 

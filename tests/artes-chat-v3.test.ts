@@ -1,6 +1,8 @@
 import { check } from './assert.ts';
 import { formatWait, isSlowWait, SLOW_HINT_MS } from '../lib/artes-chat/status.ts';
 import { buildPayload, extractReply } from '../lib/artes-chat/gradio.ts';
+import { connectErrorCode } from '../lib/artes-chat/diagnose.ts';
+import { clearDraft, draftKey, loadDraft, MAX_DRAFT_CHARS, saveDraft, type DraftStorage } from '../lib/artes-chat/draft.ts';
 import {
   classifyEnqueueStatus, configWarnings, errorCodeForEnqueue, otherHistoryFormat, shouldRetryOtherFormat,
 } from '../lib/artes-chat/diagnose.ts';
@@ -59,6 +61,43 @@ function testWaitFormat() {
   check(isSlowWait(SLOW_HINT_MS), 'đúng ngưỡng 60 giây thì gợi ý');
 }
 
+function testConnectErrorCode() {
+  console.log('  • phân loại lỗi kết nối Gradio');
+  check(connectErrorCode('Could not resolve app config. (received status 404 when fetching the app config)') === 'not_configured', '404 là lỗi cấu hình');
+  check(connectErrorCode('Space "x/y" could not be accessed (received a 404 response from the Hugging Face API)') === 'not_configured', 'Space không truy cập được là lỗi cấu hình');
+  check(connectErrorCode('Quá 60s ở bước kết nối') === 'upstream_unavailable', 'quá thời gian là máy bận, thử lại được');
+}
+
+function fakeStorage(): DraftStorage & { data: Map<string, string> } {
+  const data = new Map<string, string>();
+  return {
+    data,
+    getItem: (k) => data.get(k) ?? null,
+    setItem: (k, v) => void data.set(k, v),
+    removeItem: (k) => void data.delete(k),
+  };
+}
+
+function testDrafts() {
+  console.log('  • lưu nháp theo cuộc trò chuyện');
+  const st = fakeStorage();
+  check(draftKey(null) === 'artes:draft:new', 'chat mới dùng khóa new');
+  check(draftKey('abc') !== draftKey('xyz'), 'mỗi cuộc trò chuyện có khóa riêng');
+  saveDraft(st, draftKey('abc'), 'soạn email nghỉ phép');
+  check(loadDraft(st, draftKey('abc')) === 'soạn email nghỉ phép', 'nháp được khôi phục');
+  check(loadDraft(st, draftKey('xyz')) === '', 'nháp không lọt sang cuộc khác');
+  saveDraft(st, draftKey('abc'), '   ');
+  check(loadDraft(st, draftKey('abc')) === '', 'nháp toàn khoảng trắng bị xóa');
+  saveDraft(st, draftKey('abc'), 'x');
+  clearDraft(st, draftKey('abc'));
+  check(loadDraft(st, draftKey('abc')) === '', 'clearDraft xóa nháp sau khi gửi');
+  saveDraft(st, draftKey('big'), 'a'.repeat(MAX_DRAFT_CHARS + 50));
+  check(loadDraft(st, draftKey('big')).length === MAX_DRAFT_CHARS, 'nháp bị giới hạn độ dài');
+  check(loadDraft(null, draftKey('abc')) === '', 'không có storage (SSR, riêng tư) thì không lỗi');
+  const broken: DraftStorage = { getItem: () => { throw new Error('denied'); }, setItem: () => { throw new Error('full'); }, removeItem: () => { throw new Error('x'); } };
+  check(loadDraft(broken, 'k') === '' && (saveDraft(broken, 'k', 'a'), true), 'storage bị chặn không làm sập chat');
+}
+
 function testSpaceAndPayloadShape() {
   console.log('  • Space ID và dạng payload đa phương tiện');
   const multimodal = { parameter_name: 'message', label: 'Message', python_type: { type: 'dict(text: str, files: list[filepath])' }, component: 'Multimodal Textbox' };
@@ -80,4 +119,6 @@ export function runArtesChatV3Tests() {
   testEnqueueClassification();
   testHistoryFallback();
   testSpaceAndPayloadShape();
+  testConnectErrorCode();
+  testDrafts();
 }

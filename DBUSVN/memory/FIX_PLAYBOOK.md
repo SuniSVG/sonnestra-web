@@ -54,3 +54,12 @@ job.ts wrapped saveArtifacts in try/catch so a failed artifact insert keeps the 
 - status: active
 
 Symptom: Không kết nối được Gradio: Could not resolve app config (404). Cause: guessed hf.space host. Fix: use Space ID owner/space in ARTES_GRADIO_URL; @gradio/client resolves the host. Verify: health step params lists message and system_prompt.
+
+### Artes composer keeps text after send
+- date: 2026-12-20
+- source: memory/FIX_PLAYBOOK.md
+- confidence: memory/FIX_PLAYBOOK.md
+- category: memory/FIX_PLAYBOOK.md
+- status: active
+
+Symptom: message appears in list but text stays in input. Cause: input cleared only after server returns. Fix (v116): clear immediately, restore and save draft on failure, draft per conversation in localStorage (lib/artes-chat/draft.ts). Verify: send, input empties at once; reload keeps draft.

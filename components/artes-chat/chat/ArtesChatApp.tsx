@@ -499,6 +499,7 @@ export default function ArtesChatApp() {
             onSend={send}
             onStop={() => stoppableId && stopMessage(stoppableId)}
             autoFocusKey={activeId ?? 'new'}
+            conversationId={activeId}
           />
         </div>
       </main>

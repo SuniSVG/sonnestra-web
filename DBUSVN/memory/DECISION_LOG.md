@@ -46,3 +46,12 @@ Artes chat uses huggingface-projects/gemma-3-12b-it via Gradio. Default URL in c
 - status: active
 
 Artes Gemma calls use withHfKey from VPS provider_keys pool (same as image/video). No ARTES_HF_TOKEN env var. Web runs anonymous. Date 2026-12-20. Status active. Supersedes the v114 ARTES_HF_TOKEN design.
+
+### Artes 404 unresolved, check script added
+- date: 2026-12-20
+- source: memory/DECISION_LOG.md
+- confidence: memory/DECISION_LOG.md
+- category: memory/DECISION_LOG.md
+- status: active
+
+Space ID switch did not fix 404 app config. Likely stale ARTES_GRADIO_URL on VPS worker.env or old worker process. Not confirmed from build env. Added connectErrorCode (404 -> not_configured) and npm run artes-check on VPS. Date 2026-12-20. Status active.

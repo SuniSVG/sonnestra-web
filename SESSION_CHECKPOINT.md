@@ -34,7 +34,7 @@ Fix and optimize the Artes chat system. Temporarily use the HF Space huggingface
 - node DBUSVN/scripts/dbusvn-commands.js memory          (2 records)
 
 ## 6. Next
-1. Deploy web v114. Make sure the VPS HF key pool has active tokens (npm run keys).
+1. Deploy web v115 and VPS v0.11.1. On VPS: check ARTES_GRADIO_URL in worker.env, run npm run artes-check, send the output.
 2. Open /api/artes-chat/health as admin. Confirm systemParam=true and the endpoint name.
 3. Deploy VPS v0.11.0; watch log "tối đa 4 tin song song".
 
