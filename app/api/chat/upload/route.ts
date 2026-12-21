@@ -38,7 +38,7 @@ export async function POST(req: NextRequest) {
     const attachment = await forwardDocument(user.id, name, mime, bytes);
     return NextResponse.json({ attachment });
   } catch (err) {
-    if (err instanceof ArtesError && err.status === 413) return jsonError('bad_request');
+    if (err instanceof ArtesError && err.httpStatus === 413) return jsonError('bad_request');
     return jsonError('upstream_unavailable');
   }
 }
