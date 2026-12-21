@@ -36,6 +36,8 @@ export async function POST(req: NextRequest) {
     return jsonError('bad_request');
   }
 
+  const attachments = 'attachments' in body ? (body.attachments ?? []) : [];
+
   try {
     const train: TrainEvent[] = [];
     const now = () => new Date().toISOString();
@@ -79,6 +81,7 @@ export async function POST(req: NextRequest) {
         content: body.message,
         status: 'complete',
         tokensInEst: estimateTokens(body.message),
+        attachments,
         replacesId: body.editMessageId,
       });
       train.push({
@@ -110,6 +113,7 @@ export async function POST(req: NextRequest) {
         content: body.message,
         status: 'complete',
         tokensInEst: estimateTokens(body.message),
+        attachments,
       });
       train.push({
         kind: 'message', id: userMessageId, conversationId, userId: user.id, seq: userSeq, role: 'user',

@@ -1,8 +1,10 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { ArrowUp, Mic, Square } from 'lucide-react';
+import { ArrowUp, Mic, Paperclip, Square, X } from 'lucide-react';
 import { ARTES_LIMITS } from '@/lib/artes-chat/limits';
+import { DOCUMENT_ACCEPT, DOCUMENT_MAX_BYTES, DOCUMENT_MAX_FILES, isAllowedDocument, type DocumentAttachment } from '@/lib/artes-chat/documents';
+import { uploadDocument } from '@/lib/artes-chat/client';
 import { clearDraft, draftKey, loadDraft, saveDraft } from '@/lib/artes-chat/draft';
 import { useVoiceInput } from './useVoiceInput';
 
@@ -12,7 +14,7 @@ interface Props {
   stoppable?: boolean;
   disabled?: boolean;
   /** Trả true khi gửi thành công. Khi false, nội dung được giữ lại trong ô nhập. */
-  onSend: (text: string) => Promise<boolean>;
+  onSend: (text: string, attachments: DocumentAttachment[]) => Promise<boolean>;
   onStop?: () => void;
   autoFocusKey?: string | null;
   /** Khóa nháp theo cuộc trò chuyện (conversation id, hoặc null cho chat mới). */
@@ -33,6 +35,10 @@ export default function Composer({ busy, stoppable = false, disabled, onSend, on
   const key = draftKey(conversationId);
   const [value, setValue] = useState(() => loadDraft(storageOrNull(), key));
   const [sending, setSending] = useState(false);
+  const [docs, setDocs] = useState<DocumentAttachment[]>([]);
+  const [docBusy, setDocBusy] = useState(false);
+  const [docError, setDocError] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
   const ref = useRef<HTMLTextAreaElement>(null);
   // Khi đổi cuộc trò chuyện: nạp nháp của cuộc đó (không ghi đè nháp cũ, vì ghi chỉ xảy ra khi người dùng gõ).
   const keyRef = useRef(key);
@@ -55,25 +61,53 @@ export default function Composer({ busy, stoppable = false, disabled, onSend, on
   }, [autoFocusKey]);
 
   const trimmed = value.trim();
-  const canSend = trimmed.length > 0 && !busy && !sending && !disabled;
+  const canSend = (trimmed.length > 0 || docs.length > 0) && !busy && !sending && !disabled && !docBusy;
 
   const submit = async () => {
     if (!canSend) return;
     const text = trimmed;
     const sentKey = key;
+    const sentDocs = docs;
     // Xóa ô nhập ngay khi gửi (không chờ server), để không gửi lại nhầm và thấy phản hồi tức thì.
     setValue('');
     clearDraft(storageOrNull(), sentKey);
     setSending(true);
     try {
-      const ok = await onSend(text);
+      const ok = await onSend(text || 'Tóm tắt tài liệu đính kèm.', sentDocs);
       if (!ok) {
         // Gửi lỗi: trả lại nội dung và lưu nháp, nhưng không ghi đè nếu người dùng đã gõ tiếp.
         saveDraft(storageOrNull(), sentKey, text);
         if (keyRef.current === sentKey) setValue((v) => (v.trim() === '' ? text : v));
+      } else {
+        setDocs((cur) => (cur === sentDocs ? [] : cur));
       }
     } finally {
       setSending(false);
+    }
+  };
+
+  const pickFiles = async (list: FileList | null) => {
+    if (!list || list.length === 0) return;
+    setDocError(null);
+    const files = Array.from(list);
+    if (docs.length + files.length > DOCUMENT_MAX_FILES) {
+      setDocError(`Tối đa ${DOCUMENT_MAX_FILES} tài liệu mỗi tin.`);
+      return;
+    }
+    for (const f of files) {
+      if (!isAllowedDocument(f.name)) return setDocError(`Chưa hỗ trợ định dạng: ${f.name}`);
+      if (f.size > DOCUMENT_MAX_BYTES) return setDocError(`${f.name} vượt quá 5 MB.`);
+    }
+    setDocBusy(true);
+    try {
+      const uploaded: DocumentAttachment[] = [];
+      for (const f of files) uploaded.push(await uploadDocument(f));
+      setDocs((cur) => [...cur, ...uploaded]);
+    } catch (err) {
+      setDocError(err instanceof Error ? err.message : 'Không tải được tài liệu.');
+    } finally {
+      setDocBusy(false);
+      if (fileRef.current) fileRef.current.value = '';
     }
   };
 
@@ -119,6 +153,21 @@ export default function Composer({ busy, stoppable = false, disabled, onSend, on
 
   return (
     <div className="ac-composer-wrap">
+      {(docs.length > 0 || docBusy || docError) && (
+        <div className="ac-docs" role="list">
+          {docs.map((d) => (
+            <span key={d.id} className="ac-doc-chip" role="listitem">
+              {d.name}
+              <button type="button" onClick={() => setDocs((cur) => cur.filter((x) => x.id !== d.id))} aria-label={`Bỏ ${d.name}`}>
+                <X size={12} />
+              </button>
+            </span>
+          ))}
+          {docBusy && <span className="ac-muted">Đang tải tài liệu…</span>}
+          {docError && <span className="ac-voice-error" role="alert">{docError}</span>}
+        </div>
+      )}
+      <input ref={fileRef} type="file" hidden multiple accept={DOCUMENT_ACCEPT} onChange={(e) => void pickFiles(e.target.files)} />
       <form className="ac-composer" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
         <textarea
           ref={ref}
@@ -139,6 +188,18 @@ export default function Composer({ busy, stoppable = false, disabled, onSend, on
           >
             {hint}
           </span>
+          {!stoppable && (
+            <button
+              type="button"
+              className="ac-mic"
+              onClick={() => fileRef.current?.click()}
+              disabled={busy || !!disabled || docBusy || docs.length >= DOCUMENT_MAX_FILES}
+              aria-label="Đính kèm tài liệu"
+              title="Đính kèm tài liệu (txt, md, pdf, csv, mã nguồn), tối đa 5 MB"
+            >
+              <Paperclip size={16} />
+            </button>
+          )}
           {voice.supported && !stoppable && (
             <button
               type="button"

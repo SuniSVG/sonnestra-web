@@ -6,7 +6,6 @@ import { ArtesError } from './errors';
  * Model nào Google trả 404 (không tồn tại hoặc chưa bật) sẽ được bỏ qua và chuyển sang model sau.
  */
 export const DEFAULT_GEMINI_CHAT_CHAIN: readonly string[] = [
-  'gemini-4-neon',
   'gemini-4-heli',
   'gemini-4-hydro',
   'gemini-3.5-flash-lite',
@@ -68,6 +67,11 @@ export interface GeminiChatResult {
 
 const API = 'https://generativelanguage.googleapis.com/v1beta/models';
 const ATTEMPT_MS = 90_000;
+/**
+ * Thời gian tối đa để một model trả lời trước khi chuyển sang model kế tiếp.
+ * Quá 30 giây không có kết quả thì bỏ model đó, không đổi khóa để chờ tiếp.
+ */
+export const MODEL_FALLBACK_MS = 30_000;
 const MAX_OUTPUT_TOKENS = 2048;
 const TRANSIENT_STATUS = new Set([500, 502, 503, 504]);
 const DEFAULT_RETRY_MS = [2000, 5000];
@@ -195,10 +199,17 @@ export async function askGeminiChain(input: GeminiChatInput, deps: GeminiChatDep
   const failures: string[] = [];
 
   for (const model of deps.chain) {
+    if (now() >= deadline) throw new ArtesError('upstream_timeout', 'Artes trả lời quá lâu.', 504);
+    // Mỗi model có ngân sách riêng (MODEL_FALLBACK_MS), không vượt quá ngân sách chung.
+    const modelDeadline = Math.min(deadline, now() + MODEL_FALLBACK_MS);
     for (const key of keys) {
       if (invalid.has(key.label)) continue;
-      const remaining = deadline - now();
-      if (remaining <= 0) throw new ArtesError('upstream_timeout', 'Artes trả lời quá lâu.', 504);
+      const remaining = modelDeadline - now();
+      if (remaining <= 0) {
+        failures.push(`${model}:chậm`);
+        log(`[artes/gemini] ${model} quá ${MODEL_FALLBACK_MS / 1000}s, chuyển model`);
+        break;
+      }
       try {
         const out = await callModel(model, key, input, { ...deps, timeoutMs: remaining });
         await deps.pool.used?.(key.label).catch(() => {});

@@ -59,7 +59,7 @@ export const api = {
       feedback: FeedbackDTO[];
     }>(`/api/chat/conversations/${id}`),
   /** Gửi câu hỏi, tạo lại hoặc sửa tin. Server trả 202 ngay; câu trả lời đến sau qua get(). */
-  chat: (body: { conversationId?: string; message?: string; regenerate?: true; editMessageId?: string }) =>
+  chat: (body: { conversationId?: string; message?: string; regenerate?: true; editMessageId?: string; attachments?: Array<{ id: string; name: string; size: number; mime: string }> }) =>
     apiJson<ChatAccepted>('/api/chat/chat', { method: 'POST', body: JSON.stringify(body) }),
   /** Dừng một tin đang sinh. Câu trả lời dở (nếu có) vẫn được giữ. */
   stop: (messageId: string) =>
@@ -89,3 +89,20 @@ export const api = {
     return (await res.json()) as { text: string };
   },
 };
+
+/** Tải lên một tài liệu đính kèm. Chỉ nhận thông tin tệp, không nhận nội dung. */
+export async function uploadDocument(file: File): Promise<{ id: string; name: string; size: number; mime: string }> {
+  const res = await fetch('/api/chat/upload', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: {
+      'Content-Type': 'application/octet-stream',
+      'X-File-Name': encodeURIComponent(file.name),
+      'X-File-Mime': file.type || 'application/octet-stream',
+    },
+    body: file,
+  });
+  const data = (await res.json().catch(() => null)) as { attachment?: { id: string; name: string; size: number; mime: string } } | null;
+  if (!res.ok || !data?.attachment) throw new Error('Không tải được tài liệu. Kiểm tra định dạng và dung lượng (tối đa 5 MB).');
+  return data.attachment;
+}

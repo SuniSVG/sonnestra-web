@@ -225,13 +225,17 @@ export default function ArtesChatApp() {
   };
 
   /** Gửi tin mới. Trả true khi server đã nhận; false thì giữ lại nội dung trong ô nhập. */
-  const send = async (text: string): Promise<boolean> => {
+  const send = async (text: string, attachments: Array<{ id: string; name: string; size: number; mime: string }> = []): Promise<boolean> => {
     setError(null);
     setSending(true);
     const tmp = placeholderUser(text);
     setMessages((prev) => [...prev, tmp]);
     try {
-      const r = await api.chat({ conversationId: activeId ?? undefined, message: text });
+      const r = await api.chat({
+        conversationId: activeId ?? undefined,
+        message: text,
+        ...(attachments.length ? { attachments } : {}),
+      });
       selectConversation(r.conversationId);
       setUrl(r.conversationId);
       refreshList();

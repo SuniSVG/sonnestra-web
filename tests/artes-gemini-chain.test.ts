@@ -40,7 +40,7 @@ async function rejects(p: Promise<unknown>, code: string): Promise<boolean> {
 export async function runArtesGeminiChainTests() {
   console.log('  • chuỗi model Gemini cho Artes');
 
-  check(DEFAULT_GEMINI_CHAT_CHAIN[0] === 'gemini-4-neon' && DEFAULT_GEMINI_CHAT_CHAIN.at(-1) === 'gemma-3-27b-it', 'mặc định đúng thứ tự, Gemma ở cuối');
+  check(DEFAULT_GEMINI_CHAT_CHAIN[0] === 'gemini-4-heli' && DEFAULT_GEMINI_CHAT_CHAIN.at(-1) === 'gemma-3-27b-it', 'mặc định đúng thứ tự, Gemma ở cuối');
   check(parseChain('').length === DEFAULT_GEMINI_CHAT_CHAIN.length, 'chuỗi rỗng dùng mặc định');
   check(parseChain('a, b  a\nc').join('|') === 'a|b|c', 'tách, bỏ trùng');
   check(parseChain('ok-model, ../evil?x=1').join('|') === 'ok-model', 'loại ký tự nguy hiểm khỏi đường dẫn');
