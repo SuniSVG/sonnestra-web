@@ -47,6 +47,13 @@ const nextConfig: NextConfig = {
     if (!upstream) return [];
     return [{ source: '/_sb/:path*', destination: `${upstream.replace(/\/$/, '')}/:path*` }];
   },
+  // Đường dẫn cũ của chat Artes chuyển sang địa chỉ mới.
+  async redirects() {
+    return [
+      { source: '/artes-chat', destination: '/chat/app', permanent: true },
+      { source: '/artes-chat/:path*', destination: '/chat/app/:path*', permanent: true },
+    ];
+  },
   async headers() {
     return [
       {

@@ -1,10 +1,11 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { publicOrigin } from '@/lib/http/origin';
-import { SUPABASE_AUTH_COOKIE } from '@/lib/supabase/config';
+import { AUTH_COOKIE_DOMAIN, SUPABASE_AUTH_COOKIE } from '@/lib/supabase/config';
 import { LOCALE_COOKIE, LOCALE_HEADER, LOCALE_PREFIX, localeFromPathPrefix, type Locale } from '@/lib/i18n/config';
 import { API_V1_CORS_HEADERS, isApiV1Path } from '@/lib/api-v1/cors';
 import { isPlatformHost } from '@/lib/platform/host';
+import { isChatHost } from '@/lib/chat/host';
 
 /**
  * Chặn các trang cần đăng nhập ngay ở tầng máy chủ.
@@ -22,7 +23,7 @@ const PROTECTED_PREFIXES = [
   '/dashboard',
   '/jobs',
   '/image',
-  '/artes-chat',
+  '/chat/app',
 ];
 
 /** Trang miễn phí mở cho khách. Nằm trong nhóm /create nên phải được loại trừ rõ ràng. */
@@ -55,6 +56,16 @@ export async function middleware(request: NextRequest) {
   if (rawPath === '/' && isPlatformHost(request.headers)) {
     const target = request.nextUrl.clone();
     target.pathname = '/platform';
+    const response = NextResponse.rewrite(target);
+    response.headers.append('Vary', 'Host');
+    return response;
+  }
+
+  // Tên miền chat.sonnestra.io.vn: trang gốc mở thẳng ứng dụng chat.
+  // Trang /chat/app tự kiểm tra đăng nhập, chưa đăng nhập sẽ chuyển tới trang đăng nhập.
+  if (rawPath === '/' && isChatHost(request.headers)) {
+    const target = request.nextUrl.clone();
+    target.pathname = '/chat/app';
     const response = NextResponse.rewrite(target);
     response.headers.append('Vary', 'Host');
     return response;
@@ -133,7 +144,7 @@ export async function middleware(request: NextRequest) {
   let supabaseResponse = passThrough();
 
   const supabase = createServerClient(url, key, {
-    cookieOptions: { name: SUPABASE_AUTH_COOKIE },
+    cookieOptions: { name: SUPABASE_AUTH_COOKIE, domain: AUTH_COOKIE_DOMAIN },
     cookies: {
       getAll: () => request.cookies.getAll(),
       setAll: (cookiesToSet: Array<{ name: string; value: string; options?: CookieOptions }>) => {
@@ -171,6 +182,6 @@ export const config = {
     '/settings/:path*',
     '/dashboard/:path*',
     '/jobs/:path*',
-    '/artes-chat/:path*',
+    '/chat/app/:path*',
   ],
 };

@@ -169,6 +169,25 @@ export const PAGE_SEO = {
     keywords: { vi: ['SONNESTRA Platform', 'video AI tiếng Việt'], en: [], zh: [] },
     locales: ['vi'],
   },
+  chat: {
+    path: '/chat',
+    title: {
+      vi: 'Artes Chat - Trợ lý AI tiếng Việt của SONNESTRA',
+      en: 'Artes Chat - Vietnamese AI assistant by SONNESTRA',
+      zh: 'Artes Chat - SONNESTRA 越南语 AI 助手',
+    },
+    description: {
+      vi: 'Artes Chat là trợ lý AI tiếng Việt: trò chuyện, viết và sửa mã nguồn, nhập bằng giọng nói, lưu lịch sử hội thoại.',
+      en: 'Artes Chat is a Vietnamese AI assistant for conversation, writing and code editing, with voice input and saved chat history.',
+      zh: 'Artes Chat 是越南语 AI 助手，支持对话、写作和代码编辑，可语音输入并保存聊天记录。',
+    },
+    keywords: {
+      vi: ['chat AI tiếng Việt', 'trợ lý AI tiếng Việt', 'Artes Chat', 'chatbot tiếng Việt'],
+      en: ['Vietnamese AI chat', 'Vietnamese AI assistant', 'Artes Chat'],
+      zh: ['越南语 AI 聊天', 'Artes Chat'],
+    },
+    locales: ALL,
+  },
   pixelTool: {
     path: '/pixel-tool',
     title: {

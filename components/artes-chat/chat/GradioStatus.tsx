@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 
 /**
  * Chỉ báo trạng thái kết nối Gradio, chỉ hiện với admin (API trả 401/403 thì ẩn).
- * Đọc /api/artes-chat/health mỗi 30 giây, giống gradio-chat. Bấm để xem bước lỗi và cảnh báo cấu hình.
+ * Đọc /api/chat/health mỗi 30 giây, giống gradio-chat. Bấm để xem bước lỗi và cảnh báo cấu hình.
  */
 
 interface HealthResponse {
@@ -25,7 +25,7 @@ export default function GradioStatus() {
     let alive = true;
     async function check() {
       try {
-        const res = await fetch('/api/artes-chat/health', { cache: 'no-store', credentials: 'same-origin' });
+        const res = await fetch('/api/chat/health', { cache: 'no-store', credentials: 'same-origin' });
         if (res.status === 401 || res.status === 403) {
           if (alive) setHidden(true);
           return;

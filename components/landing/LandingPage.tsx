@@ -23,6 +23,7 @@ import {
   CheckCircle2,
   Wand2,
   ChevronRight,
+  MessageSquare,
 } from 'lucide-react';
 import { pick } from '@/lib/i18n/pick';
 
@@ -543,6 +544,29 @@ export default function LandingPage() {
         {/* ========================================================= */}
         {/* 7. FINAL CTA */}
         {/* ========================================================= */}
+        <section id="artes-chat" className="relative py-24 border-t border-[#1E293B] bg-[#0E1628]/60">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="max-w-2xl">
+              <span className="inline-flex items-center gap-2 text-xs font-semibold text-[#E9D5FF] bg-[#8B5CF6]/15 px-4 py-1.5 rounded-full border border-[#8B5CF6]/40">
+                <MessageSquare className="w-3 h-3 text-[#C084FC]" />
+                {v('Mới', 'New', '新功能')}
+              </span>
+              <h2 className="mt-5 section-title">{v('Trò chuyện cùng Artes Chat', 'Chat with Artes Chat', '与 Artes Chat 对话')}</h2>
+              <p className="mt-4 text-[#94A3B8] text-sm sm:text-base leading-relaxed">
+                {v(
+                  'Trợ lý AI tiếng Việt cho câu hỏi, văn bản và mã nguồn. Có khu vực trò chuyện riêng, lưu lịch sử hội thoại và hỗ trợ nhập bằng giọng nói.',
+                  'A Vietnamese AI assistant for questions, writing and code. It has its own chat space, saved history and voice input.',
+                  '一款越南语 AI 助手，适用于问答、写作和代码。拥有独立的聊天空间，保存历史记录，并支持语音输入。',
+                )}
+              </p>
+              <Link href="/chat" className="mt-6 inline-flex items-center gap-2 text-[#C084FC] font-semibold hover:underline">
+                {v('Tìm hiểu Artes Chat', 'Learn about Artes Chat', '了解 Artes Chat')}
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+            </div>
+          </div>
+        </section>
+
         <section className="aurora-bg relative py-24 border-t border-[#1E293B] text-center overflow-hidden">
           <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6 relative z-10">
             <h2 className="text-3xl sm:text-5xl font-extrabold text-[#F8FAFC] leading-tight">

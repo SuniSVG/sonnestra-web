@@ -106,3 +106,48 @@ export function buildEditPrompt(file: ChatFile, instruction: string): string | n
   ].join('\n');
   return text.length <= ARTES_LIMITS.maxMessageChars ? text : null;
 }
+
+/** Nút trong cây file: thư mục hoặc file. */
+export type FileTreeNode =
+  | { kind: 'dir'; name: string; path: string; children: FileTreeNode[] }
+  | { kind: 'file'; name: string; path: string; file: ChatFile; index: number };
+
+/**
+ * Dựng cây thư mục từ danh sách file (theo đường dẫn trong tên file).
+ * Thư mục đứng trước file ở mỗi cấp, các mục sắp theo tên.
+ */
+export function buildFileTree(files: ChatFile[]): FileTreeNode[] {
+  const root: FileTreeNode[] = [];
+  files.forEach((file, index) => {
+    const parts = file.name.split('/').filter(Boolean);
+    let level = root;
+    let acc = '';
+    for (const seg of parts.slice(0, -1)) {
+      acc = acc ? `${acc}/${seg}` : seg;
+      let dir = level.find((n): n is Extract<FileTreeNode, { kind: 'dir' }> => n.kind === 'dir' && n.name === seg);
+      if (!dir) {
+        dir = { kind: 'dir', name: seg, path: acc, children: [] };
+        level.push(dir);
+      }
+      level = dir.children;
+    }
+    const leaf = parts[parts.length - 1] ?? file.name;
+    level.push({ kind: 'file', name: leaf, path: file.name, file, index });
+  });
+  sortTree(root);
+  return root;
+}
+
+function sortTree(nodes: FileTreeNode[]): void {
+  nodes.sort((a, b) => {
+    if (a.kind !== b.kind) return a.kind === 'dir' ? -1 : 1;
+    return a.name.localeCompare(b.name);
+  });
+  for (const n of nodes) if (n.kind === 'dir') sortTree(n.children);
+}
+
+/** Số file nằm trong một thư mục (kể cả thư mục con). */
+export function countTreeFiles(node: FileTreeNode): number {
+  if (node.kind === 'file') return 1;
+  return node.children.reduce((sum, c) => sum + countTreeFiles(c), 0);
+}

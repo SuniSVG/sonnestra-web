@@ -66,7 +66,7 @@ const GROUPS: NavGroup[] = [
       { href: '/character', labelKey: 'nav.character', icon: User, isNew: true },
       { href: '/create/free', labelKey: 'nav.freeTrial', icon: Gift },
       { href: '/progen', labelKey: 'nav.progen', icon: FlaskConical, adminOnly: true },
-      { href: '/artes-chat', labelKey: 'nav.artesChat', icon: MessageSquare },
+      { href: '/chat/app', labelKey: 'nav.artesChat', icon: MessageSquare },
     ],
   },
   {

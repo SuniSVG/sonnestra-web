@@ -3,7 +3,7 @@ import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
 import { env, isAdminEmail } from '../env';
-import { SUPABASE_AUTH_COOKIE } from './config';
+import { AUTH_COOKIE_DOMAIN, SUPABASE_AUTH_COOKIE } from './config';
 import type { UserProfile } from '../types';
 
 /**
@@ -29,7 +29,7 @@ export async function createSupabaseServerClient() {
     env.NEXT_PUBLIC_SUPABASE_URL,
     env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
     {
-      cookieOptions: { name: SUPABASE_AUTH_COOKIE },
+      cookieOptions: { name: SUPABASE_AUTH_COOKIE, domain: AUTH_COOKIE_DOMAIN },
       cookies: {
         getAll() {
           return cookieStore.getAll();
@@ -71,7 +71,7 @@ export async function getServerAuthUser(req: NextRequest): Promise<AuthContext |
   } else {
     // 2. Trình duyệt: session nằm trong cookie do Supabase đặt (đúng định dạng, kể cả cookie chia nhỏ)
     const supabase = createServerClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {
-      cookieOptions: { name: SUPABASE_AUTH_COOKIE },
+      cookieOptions: { name: SUPABASE_AUTH_COOKIE, domain: AUTH_COOKIE_DOMAIN },
       cookies: {
         getAll: () => req.cookies.getAll(),
         // Route API chỉ đọc. Làm mới token do trình duyệt đảm nhiệm.
@@ -156,7 +156,7 @@ export async function requireServerAdmin(
 export async function isPageAdmin(): Promise<boolean> {
   const jar = await cookies();
   const supabase = createServerClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {
-    cookieOptions: { name: SUPABASE_AUTH_COOKIE },
+    cookieOptions: { name: SUPABASE_AUTH_COOKIE, domain: AUTH_COOKIE_DOMAIN },
     cookies: {
       getAll: () => jar.getAll(),
       setAll: () => {},

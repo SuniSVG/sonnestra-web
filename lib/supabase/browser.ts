@@ -1,5 +1,5 @@
 import { createBrowserClient } from '@supabase/ssr';
-import { SUPABASE_AUTH_COOKIE, SUPABASE_PROXY_PATH } from './config';
+import { AUTH_COOKIE_DOMAIN, SUPABASE_AUTH_COOKIE, SUPABASE_PROXY_PATH } from './config';
 
 /**
  * Supabase client chạy trong trình duyệt (dùng publishable key, an toàn để lộ).
@@ -19,7 +19,7 @@ export function createSupabaseBrowserClient() {
   // Tắt tự đổi code trên URL: code PKCE chỉ được đổi một lần, do /auth/confirm xử lý.
   return createBrowserClient(authUrl, key, {
     auth: { detectSessionInUrl: false },
-    cookieOptions: { name: SUPABASE_AUTH_COOKIE },
+    cookieOptions: { name: SUPABASE_AUTH_COOKIE, domain: AUTH_COOKIE_DOMAIN },
   });
 }
 

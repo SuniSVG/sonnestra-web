@@ -6,7 +6,7 @@ const uuid = z.string().uuid();
 const messageText = z.string().trim().min(1).max(ARTES_CHAT.maxMessageChars);
 
 /**
- * POST /api/artes-chat/chat
+ * POST /api/chat/chat
  *  - gửi tin mới:          { conversationId?, message }
  *  - tạo lại câu trả lời:  { conversationId, regenerate: true }
  *  - sửa tin đã gửi:       { conversationId, editMessageId, message }
@@ -46,7 +46,7 @@ export const createConversationSchema = z
   .object({ title: z.string().trim().min(1).max(200).optional() })
   .strict();
 
-/** PUT /api/artes-chat/messages/:id/feedback */
+/** PUT /api/chat/messages/:id/feedback */
 export const feedbackBodySchema = z
   .object({
     rating: z.enum(['like', 'dislike']),

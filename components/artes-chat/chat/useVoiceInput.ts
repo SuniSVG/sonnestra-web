@@ -30,7 +30,7 @@ function pickMime(): string | undefined {
 }
 
 /**
- * Ghi âm từ micro, rồi gửi sang /api/artes-chat/transcribe để đổi thành chữ.
+ * Ghi âm từ micro, rồi gửi sang /api/chat/transcribe để đổi thành chữ.
  * Chữ được đưa qua onText để người dùng kiểm tra trước khi gửi (không tự gửi).
  */
 export function useVoiceInput(onText: (text: string) => void, locale: string) {
