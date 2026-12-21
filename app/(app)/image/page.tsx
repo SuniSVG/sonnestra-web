@@ -139,7 +139,7 @@ function ImageGenerator() {
       }
     };
     void tick();
-    pollRef.current = setInterval(tick, 3000);
+    pollRef.current = setInterval(tick, 6000);
   };
 
   useEffect(() => {

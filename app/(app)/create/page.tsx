@@ -141,7 +141,7 @@ function CreateVideoContent() {
 
   useEffect(() => {
     void fetchJobsAndBalance();
-    pollTimer.current = setInterval(fetchJobsAndBalance, 5000);
+    pollTimer.current = setInterval(fetchJobsAndBalance, 12000);
     return () => { if (pollTimer.current) clearInterval(pollTimer.current); };
   }, []);
 

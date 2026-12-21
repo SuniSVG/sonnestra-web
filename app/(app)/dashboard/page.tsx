@@ -70,7 +70,7 @@ export default function DashboardPage() {
   useEffect(() => {
     fetchDashboardData();
     // Poll updates every 8s
-    const interval = setInterval(fetchDashboardData, 8000);
+    const interval = setInterval(fetchDashboardData, 30000);
     return () => clearInterval(interval);
   }, []);
 
