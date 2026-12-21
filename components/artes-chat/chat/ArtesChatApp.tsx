@@ -9,14 +9,14 @@ import Composer from './Composer';
 import PanelBang from './PanelBang';
 import { useArtesSpeech } from './useArtesSpeech';
 import { useVieneuRuntime } from '@/components/voice/useVoiceRuntime';
-import { api, ArtesClientError } from '@/lib/chat/app/client';
-import { USER_MESSAGES } from '@/lib/chat/app/errors';
+import { api, ArtesClientError } from '@/lib/artes-chat/client';
+import { USER_MESSAGES } from '@/lib/artes-chat/errors';
 import GradioStatus from './GradioStatus';
-import { isInflight, isStoppable } from '@/lib/chat/app/status';
-import { buildTranscript, transcriptFilename } from '@/lib/chat/app/transcript';
+import { isInflight, isStoppable } from '@/lib/artes-chat/status';
+import { buildTranscript, transcriptFilename } from '@/lib/artes-chat/transcript';
 import type { FeedbackDetails } from './FeedbackPanel';
-import type { ArtifactDTO, ConversationDTO, FeedbackDTO, MessageDTO } from '@/lib/chat/app/types';
-import { ARTES_PERSONA } from '@/lib/chat/app/persona';
+import type { ArtifactDTO, ConversationDTO, FeedbackDTO, MessageDTO } from '@/lib/artes-chat/types';
+import { ARTES_PERSONA } from '@/lib/artes-chat/persona';
 
 /**
  * Web chỉ RENDER. Mọi nội dung hiển thị lấy từ Supabase qua API:

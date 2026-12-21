@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { getSessionUser } from '@/lib/auth/session';
-import ArtesChatApp from '@/components/chat/app/chat/ArtesChatApp';
-import '@/components/chat/app/chat/chat/app.css';
+import ArtesChatApp from '@/components/artes-chat/chat/ArtesChatApp';
+import '@/components/artes-chat/chat/artes-chat.css';
 // Cần gói katex (npm i katex) để KaTeX hiển thị công thức.
 import 'katex/dist/katex.min.css';
 
