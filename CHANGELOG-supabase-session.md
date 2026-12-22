@@ -32,3 +32,7 @@
 ## v134 — Bỏ lượt làm mới trùng lúc khởi động
 - Nguyên nhân (từ stack trace trong console): khi tải trang, hook gọi `getSession()` và `onAuthStateChange` cùng làm mới một refresh token trong một tab. Lượt thứ hai luôn lỗi `Already Used`.
 - Sửa: bỏ `getSession()` lúc khởi động, dùng sự kiện `INITIAL_SESSION` làm nguồn duy nhất. Nếu `INITIAL_SESSION` không có session nhưng cookie còn, hook đọc lại cookie một lần.
+
+## v135 — Sửa lỗi build khiến deploy không lên
+- `app/free-ai-video/page.tsx` import `@/components/seo/KeywordLanding` và `@/config/seo-keywords` nhưng hai module này không có trong repo, làm `next build` thất bại, nên bản deploy không được cập nhật.
+- Tạm đổi thư mục thành `app/_free-ai-video` để Next.js bỏ qua khi build. Khi hoàn thiện trang này, đổi lại tên và thêm hai module còn thiếu.
