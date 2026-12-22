@@ -82,8 +82,17 @@ export function useVoiceInput(onText: (text: string) => void, locale: string) {
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    } catch {
-      setError('Chưa cấp quyền micro. Kiểm tra cài đặt trình duyệt.');
+    } catch (err) {
+      const name = err instanceof DOMException ? err.name : '';
+      setError(
+        name === 'NotFoundError' || name === 'OverconstrainedError'
+          ? 'Không tìm thấy micro. Kiểm tra thiết bị ghi âm đã được cắm.'
+          : name === 'NotReadableError' || name === 'AbortError'
+            ? 'Micro đang được ứng dụng khác sử dụng. Đóng ứng dụng đó rồi thử lại.'
+            : name === 'SecurityError'
+              ? 'Trình duyệt chặn micro trên kết nối không an toàn. Hãy dùng HTTPS.'
+              : 'Chưa cấp quyền micro. Bấm biểu tượng ổ khóa trên thanh địa chỉ, cho phép Micro rồi tải lại trang.',
+      );
       return;
     }
 

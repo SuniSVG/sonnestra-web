@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Bot, Mic, SendHorizontal, Paperclip } from 'lucide-react';
+import { Mic, SendHorizontal, Paperclip } from 'lucide-react';
+import ArtesCharacter, { type ArtesPose } from '@/components/artes-chat/chat/ArtesCharacter';
 
 type Turn = { role: 'user' | 'ai'; text: string; code?: string };
 
@@ -120,9 +121,7 @@ export default function ChatSimulator() {
             <span className="h-2.5 w-2.5 rounded-full bg-[#34D399]/80" />
           </div>
           <div className="flex items-center gap-2 text-xs text-[#94A3B8]">
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br from-[#8B5CF6] to-[#22D3EE] text-white">
-              <Bot className="h-3.5 w-3.5" aria-hidden="true" />
-            </span>
+            <ArtesCharacter pose="icon" size={26} />
             <span className="font-semibold text-[#E2E8F0]">Artes 1.0</span>
             <span className="inline-flex items-center gap-1">
               <span className="h-1.5 w-1.5 rounded-full bg-[#34D399]" />
@@ -139,7 +138,7 @@ export default function ChatSimulator() {
           {live && <Bubble role={live.role} text={live.text} caret />}
           {thinking && (
             <div className="flex items-center gap-2 self-start">
-              <Avatar />
+              <Avatar pose="curious" />
               <div className="flex items-center gap-1 rounded-2xl rounded-bl-sm bg-[#1A2540] px-4 py-3">
                 <span className="h-1.5 w-1.5 rounded-full bg-[#94A3B8] animate-bounce [animation-delay:-0.3s]" />
                 <span className="h-1.5 w-1.5 rounded-full bg-[#94A3B8] animate-bounce [animation-delay:-0.15s]" />
@@ -169,10 +168,11 @@ export default function ChatSimulator() {
   );
 }
 
-function Avatar() {
+/** Avatar AI giống ứng dụng thật: ảnh nhân vật Artes 28px, không có nền tròn. */
+function Avatar({ pose = 'happy' }: { pose?: ArtesPose }) {
   return (
-    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#8B5CF6] to-[#22D3EE] text-white">
-      <Bot className="h-3.5 w-3.5" aria-hidden="true" />
+    <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center">
+      <ArtesCharacter pose={pose} size={28} />
     </span>
   );
 }
@@ -198,7 +198,7 @@ function Bubble({
   }
   return (
     <div className="flex items-start gap-2 self-start max-w-[92%]">
-      <Avatar />
+      <Avatar pose={caret ? 'curious' : 'happy'} />
       <div className="min-w-0 rounded-2xl rounded-bl-sm bg-[#1A2540] px-4 py-2.5 text-sm leading-relaxed text-[#E2E8F0]">
         {text}
         {caret && <span className="ml-0.5 inline-block h-3.5 w-[2px] translate-y-0.5 bg-[#22D3EE] animate-pulse" />}
