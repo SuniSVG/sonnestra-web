@@ -29,6 +29,13 @@ function start() {
   try {
     const supabase = createSupabaseBrowserClient();
     // getSession đọc phiên đã lưu sẵn trong trình duyệt, không tốn một lượt mạng như getUser.
+    // Khi tab được mở lại, đọc session mới nhất từ cookie (có thể đã được trang khác làm mới).
+    // getSession chỉ làm mới khi token đã hết hạn nên không tốn thêm lượt mạng.
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') supabase.auth.getSession().catch(() => {});
+      });
+    }
     supabase.auth
       .getSession()
       .then(({ data }) => publish({ user: data.session?.user ?? null, loading: false }))

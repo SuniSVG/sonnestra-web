@@ -16,3 +16,8 @@
 - `hooks/use-session.ts`: khi nhận `SIGNED_OUT` mà cookie vẫn còn, đọc lại session một lần. Nếu vẫn không có thì xóa cookie cục bộ.
 - `app/auth/login/page.tsx`: chặn dấu `\` trong tham số `next` (phòng chuyển hướng lạ).
 - Test: `tests/supabase-session.test.ts`, đã đăng ký trong `scripts/run-tests.ts`.
+
+## v132 — Hiệu chỉnh sau khi triển khai
+- Yêu cầu nền (RSC) không còn trả 401 khi access token hết hạn mà cookie vẫn còn. Chỉ trả 401 khi không có cookie phiên.
+  Lý do: trước đây mỗi lần chuyển trang đều phải tải lại toàn bộ trang.
+- Khi tab được mở lại, hook đồng bộ session từ cookie để tránh dùng refresh token cũ.

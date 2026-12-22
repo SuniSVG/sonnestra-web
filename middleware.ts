@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { publicOrigin } from '@/lib/http/origin';
 import { AUTH_COOKIE_DOMAIN, SUPABASE_AUTH_COOKIE } from '@/lib/supabase/config';
-import { AUTH_COOKIE_FLAGS, getUserWithoutRefresh, isDocumentNavigation } from '@/lib/supabase/session';
+import { AUTH_COOKIE_FLAGS, isDocumentNavigation } from '@/lib/supabase/session';
 import { LOCALE_COOKIE, LOCALE_HEADER, LOCALE_PREFIX, localeFromPathPrefix, type Locale } from '@/lib/i18n/config';
 import { API_V1_CORS_HEADERS, isApiV1Path } from '@/lib/api-v1/cors';
 import { isPlatformHost } from '@/lib/platform/host';
@@ -179,10 +179,14 @@ export async function middleware(request: NextRequest) {
     return supabaseResponse;
   }
 
-  // Yêu cầu nền (RSC, prefetch, fetch của Next.js): chỉ đọc và xác thực, KHÔNG làm mới token.
-  // Không có phiên hợp lệ thì trả 401 để trình duyệt tải lại trang đầy đủ, rồi điều hướng đăng nhập.
-  const backgroundUser = await getUserWithoutRefresh(request.cookies.getAll());
-  if (!backgroundUser) {
+  // Yêu cầu nền (RSC, prefetch, fetch của Next.js): KHÔNG làm mới token ở đây.
+  // Không có cookie phiên thì trả 401 để trình duyệt tải lại trang đầy đủ và chuyển sang đăng nhập.
+  // Có cookie nhưng access token đã hết hạn thì cho qua: trình duyệt tự làm mới, còn dữ liệu nhạy cảm
+  // luôn được API kiểm tra lại bằng requireServerUser.
+  const hasSessionCookie = request.cookies
+    .getAll()
+    .some((c) => c.name === SUPABASE_AUTH_COOKIE || c.name.startsWith(`${SUPABASE_AUTH_COOKIE}.`));
+  if (!hasSessionCookie) {
     return new NextResponse(null, { status: 401, headers: { 'Cache-Control': 'private, no-store' } });
   }
   return privatePassThrough();
