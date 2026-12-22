@@ -62,11 +62,11 @@ export async function middleware(request: NextRequest) {
     return response;
   }
 
-  // Tên miền chat.sonnestra.io.vn: trang gốc mở thẳng ứng dụng chat.
-  // Trang /chat/app tự kiểm tra đăng nhập, chưa đăng nhập sẽ chuyển tới trang đăng nhập.
+  // Tên miền chat.sonnestra.io.vn: trang gốc hiển thị trang giới thiệu (app/chat-landing) có khung chat mô phỏng.
+  // Nút "Mở Artes Chat" dẫn tới /chat/app, trang này tự kiểm tra đăng nhập và chuyển tới trang đăng nhập nếu cần.
   if (rawPath === '/' && isChatHost(request.headers)) {
     const target = request.nextUrl.clone();
-    target.pathname = '/chat/app';
+    target.pathname = '/chat-landing';
     const response = NextResponse.rewrite(target);
     response.headers.append('Vary', 'Host');
     return response;

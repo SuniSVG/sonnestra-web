@@ -2,4 +2,3 @@
 -- Nội dung tệp nằm trên VPS (ARTES_UPLOAD_DIR), không lưu trong Supabase.
 alter table public.artes_messages
   add column if not exists attachments jsonb not null default '[]'::jsonb;
-
