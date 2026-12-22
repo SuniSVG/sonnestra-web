@@ -28,3 +28,7 @@
   Lý do: ba tên miền dùng chung cookie, nên nếu cùng làm mới sẽ đua nhau và gây lỗi refresh_token_already_used.
 - Hệ quả: khi chỉ mở chat/platform mà phiên đã hết hạn, người dùng sẽ được chuyển sang đăng nhập lại.
 - Test: `tests/supabase-session.test.ts` kiểm tra nhận diện tên miền phụ.
+
+## v134 — Bỏ lượt làm mới trùng lúc khởi động
+- Nguyên nhân (từ stack trace trong console): khi tải trang, hook gọi `getSession()` và `onAuthStateChange` cùng làm mới một refresh token trong một tab. Lượt thứ hai luôn lỗi `Already Used`.
+- Sửa: bỏ `getSession()` lúc khởi động, dùng sự kiện `INITIAL_SESSION` làm nguồn duy nhất. Nếu `INITIAL_SESSION` không có session nhưng cookie còn, hook đọc lại cookie một lần.

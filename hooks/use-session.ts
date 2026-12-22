@@ -39,15 +39,14 @@ function start() {
         if (document.visibilityState === 'visible') supabase.auth.getSession().catch(() => {});
       });
     }
-    supabase.auth
-      .getSession()
-      .then(({ data }) => publish({ user: data.session?.user ?? null, loading: false }))
-      .catch(() => publish({ user: null, loading: false }));
+    // Không gọi getSession() riêng lúc khởi động: onAuthStateChange đã phát INITIAL_SESSION (có thể làm mới token).
+    // Gọi thêm một lần nữa trong cùng tab sẽ dùng lại refresh token vừa dùng và gây refresh_token_already_used.
     // Khi làm mới thất bại nhưng cookie vẫn còn (ví dụ tab khác vừa đổi token), đọc lại cookie một lần
     // thay vì coi như đã đăng xuất. Đăng xuất chủ động xóa cookie nên không kích hoạt nhánh này.
     let recovering = false;
     supabase.auth.onAuthStateChange((event, session) => {
-      if (event === 'SIGNED_OUT' && !recovering && hasAuthCookie()) {
+      const lostSession = !session && (event === 'SIGNED_OUT' || event === 'INITIAL_SESSION');
+      if (lostSession && !recovering && hasAuthCookie()) {
         recovering = true;
         setTimeout(async () => {
           try {
