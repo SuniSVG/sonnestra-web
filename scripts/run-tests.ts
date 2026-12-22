@@ -7,6 +7,7 @@ import { runCreditDebitTests } from '../tests/credit-debit.test.ts';
 import { runSepayWebhookTests } from '../tests/sepay-webhook.test.ts';
 import { runPricingTests } from '../tests/pricing.test.ts';
 import { runProfileTests } from '../tests/profile.test.ts';
+import { runSupabaseSessionTests } from '../tests/supabase-session.test.ts';
 import { runFreeVideoTests } from '../tests/free-video.test.ts';
 import { runFreeImageTests } from '../tests/free-image.test.ts';
 import { runLookbookGraphTests } from '../tests/lookbook-graph.test.ts';
@@ -107,6 +108,7 @@ async function main() {
     await runArtesChatV2Tests();
     runArtesChatV3Tests();
     runSubtitleStyleTests();
+    runSupabaseSessionTests();
 
     console.log('========================================');
     console.log('✅ ALL TEST SUITES PASSED SUCCESSFULLY');

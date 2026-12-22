@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import type { User } from '@supabase/supabase-js';
-import { createSupabaseBrowserClient } from '@/lib/supabase/browser';
+import { createSupabaseBrowserClient, hasAuthCookie } from '@/lib/supabase/browser';
 
 export interface SessionState {
   user: User | null;
@@ -33,7 +33,31 @@ function start() {
       .getSession()
       .then(({ data }) => publish({ user: data.session?.user ?? null, loading: false }))
       .catch(() => publish({ user: null, loading: false }));
-    supabase.auth.onAuthStateChange((_event, session) => {
+    // Khi làm mới thất bại nhưng cookie vẫn còn (ví dụ tab khác vừa đổi token), đọc lại cookie một lần
+    // thay vì coi như đã đăng xuất. Đăng xuất chủ động xóa cookie nên không kích hoạt nhánh này.
+    let recovering = false;
+    supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_OUT' && !recovering && hasAuthCookie()) {
+        recovering = true;
+        setTimeout(async () => {
+          try {
+            const { data } = await supabase.auth.getSession();
+            if (data.session) {
+              publish({ user: data.session.user, loading: false });
+            } else {
+              // Cookie không còn dùng được: xóa để lần tải trang sau không lặp lại lỗi
+              await supabase.auth.signOut({ scope: 'local' });
+              publish({ user: null, loading: false });
+            }
+          } catch {
+            publish({ user: null, loading: false });
+          } finally {
+            recovering = false;
+          }
+        }, 300);
+        return;
+      }
+      if (recovering) return;
       publish({ user: session?.user ?? null, loading: false });
     });
   } catch (err) {

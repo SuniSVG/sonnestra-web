@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { publicOrigin } from '@/lib/http/origin';
 import { AUTH_COOKIE_DOMAIN, SUPABASE_AUTH_COOKIE } from '@/lib/supabase/config';
+import { AUTH_COOKIE_FLAGS, getUserWithoutRefresh, isDocumentNavigation } from '@/lib/supabase/session';
 import { LOCALE_COOKIE, LOCALE_HEADER, LOCALE_PREFIX, localeFromPathPrefix, type Locale } from '@/lib/i18n/config';
 import { API_V1_CORS_HEADERS, isApiV1Path } from '@/lib/api-v1/cors';
 import { isPlatformHost } from '@/lib/platform/host';
@@ -141,33 +142,50 @@ export async function middleware(request: NextRequest) {
   // Thiếu cấu hình: không chặn ở đây, AuthGate phía client vẫn hiển thị yêu cầu đăng nhập
   if (!url || !key) return passThrough();
 
-  let supabaseResponse = passThrough();
+  // Trang cần đăng nhập không được CDN hay trình duyệt lưu đệm, tránh lộ dữ liệu cá nhân.
+  const privatePassThrough = () => {
+    const res = passThrough();
+    res.headers.set('Cache-Control', 'private, no-store');
+    return res;
+  };
 
-  const supabase = createServerClient(url, key, {
-    cookieOptions: { name: SUPABASE_AUTH_COOKIE, domain: AUTH_COOKIE_DOMAIN },
-    cookies: {
-      getAll: () => request.cookies.getAll(),
-      setAll: (cookiesToSet: Array<{ name: string; value: string; options?: CookieOptions }>) => {
-        cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
-        supabaseResponse = passThrough();
-        cookiesToSet.forEach(({ name, value, options }) =>
-          supabaseResponse.cookies.set(name, value, options)
-        );
+  // Điều hướng trang thật: đây là nơi DUY NHẤT phía máy chủ được làm mới token,
+  // và phải ghi cookie mới trở lại để refresh token cũ không bị dùng lại.
+  if (isDocumentNavigation(request.headers)) {
+    let supabaseResponse = privatePassThrough();
+    const supabase = createServerClient(url, key, {
+      cookieOptions: { name: SUPABASE_AUTH_COOKIE, domain: AUTH_COOKIE_DOMAIN, ...AUTH_COOKIE_FLAGS },
+      cookies: {
+        getAll: () => request.cookies.getAll(),
+        setAll: (cookiesToSet: Array<{ name: string; value: string; options?: CookieOptions }>) => {
+          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
+          supabaseResponse = privatePassThrough();
+          cookiesToSet.forEach(({ name, value, options }) =>
+            supabaseResponse.cookies.set(name, value, { ...options, ...AUTH_COOKIE_FLAGS })
+          );
+        },
       },
-    },
-  });
+    });
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
 
-  if (!user) {
-    const loginUrl = new URL('/auth/login', origin);
-    loginUrl.searchParams.set('next', `${publicPath}${search}`);
-    return NextResponse.redirect(loginUrl);
+    if (!user) {
+      const loginUrl = new URL('/auth/login', origin);
+      loginUrl.searchParams.set('next', `${publicPath}${search}`);
+      return NextResponse.redirect(loginUrl);
+    }
+    return supabaseResponse;
   }
 
-  return supabaseResponse;
+  // Yêu cầu nền (RSC, prefetch, fetch của Next.js): chỉ đọc và xác thực, KHÔNG làm mới token.
+  // Không có phiên hợp lệ thì trả 401 để trình duyệt tải lại trang đầy đủ, rồi điều hướng đăng nhập.
+  const backgroundUser = await getUserWithoutRefresh(request.cookies.getAll());
+  if (!backgroundUser) {
+    return new NextResponse(null, { status: 401, headers: { 'Cache-Control': 'private, no-store' } });
+  }
+  return privatePassThrough();
 }
 
 export const config = {

@@ -1,0 +1,18 @@
+# v131 — Sửa lỗi refresh_token_already_used và siết bảo mật phiên đăng nhập
+
+## Nguyên nhân
+- Route API và `isPageAdmin` gọi `getUser()` với cookie không ghi lại (`setAll` rỗng). Khi access token hết hạn,
+  Supabase cấp refresh token mới nhưng cookie không được cập nhật, nên token cũ bị dùng lại.
+- Middleware làm mới token trên mọi request, kể cả prefetch và RSC, nên nhiều request đua nhau.
+- Nhiều instance browser client cùng tự làm mới.
+
+## Thay đổi
+- `lib/supabase/session.ts` (mới): đọc access token từ cookie (hỗ trợ chia nhỏ, base64url) và xác thực không làm mới.
+  `isDocumentNavigation` phân loại điều hướng trang thật, prefetch, RSC.
+- `middleware.ts`: chỉ điều hướng trang thật được làm mới và ghi cookie. Yêu cầu nền chỉ kiểm tra, không có phiên hợp lệ thì trả 401.
+  Trang cần đăng nhập có `Cache-Control: private, no-store`. Cookie luôn có `Secure`, `SameSite=Lax`, `Path=/`.
+- `lib/supabase/server.ts`: `getServerAuthUser` và `isPageAdmin` dùng xác thực chỉ đọc.
+- `lib/supabase/browser.ts`: một browser client duy nhất. Thêm `hasAuthCookie()`.
+- `hooks/use-session.ts`: khi nhận `SIGNED_OUT` mà cookie vẫn còn, đọc lại session một lần. Nếu vẫn không có thì xóa cookie cục bộ.
+- `app/auth/login/page.tsx`: chặn dấu `\` trong tham số `next` (phòng chuyển hướng lạ).
+- Test: `tests/supabase-session.test.ts`, đã đăng ký trong `scripts/run-tests.ts`.
