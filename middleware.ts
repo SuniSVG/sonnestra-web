@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { publicOrigin } from '@/lib/http/origin';
 import { AUTH_COOKIE_DOMAIN, SUPABASE_AUTH_COOKIE } from '@/lib/supabase/config';
-import { AUTH_COOKIE_FLAGS, isDocumentNavigation } from '@/lib/supabase/session';
+import { AUTH_COOKIE_FLAGS, getUserWithoutRefresh, isDocumentNavigation } from '@/lib/supabase/session';
 import { LOCALE_COOKIE, LOCALE_HEADER, LOCALE_PREFIX, localeFromPathPrefix, type Locale } from '@/lib/i18n/config';
 import { API_V1_CORS_HEADERS, isApiV1Path } from '@/lib/api-v1/cors';
 import { isPlatformHost } from '@/lib/platform/host';
@@ -151,6 +151,18 @@ export async function middleware(request: NextRequest) {
 
   // Điều hướng trang thật: đây là nơi DUY NHẤT phía máy chủ được làm mới token,
   // và phải ghi cookie mới trở lại để refresh token cũ không bị dùng lại.
+  // Tên miền phụ (chat, platform) chỉ đọc phiên, không làm mới. Tên miền chính làm mới như bình thường.
+  const secondaryHost = isChatHost(request.headers) || isPlatformHost(request.headers);
+  if (isDocumentNavigation(request.headers) && secondaryHost) {
+    const readUser = await getUserWithoutRefresh(request.cookies.getAll());
+    if (!readUser) {
+      const loginUrl = new URL('/auth/login', origin);
+      loginUrl.searchParams.set('next', `${publicPath}${search}`);
+      return NextResponse.redirect(loginUrl);
+    }
+    return privatePassThrough();
+  }
+
   if (isDocumentNavigation(request.headers)) {
     let supabaseResponse = privatePassThrough();
     const supabase = createServerClient(url, key, {

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import type { User } from '@supabase/supabase-js';
 import { createSupabaseBrowserClient, hasAuthCookie } from '@/lib/supabase/browser';
+import { isSecondaryAuthHostname } from '@/lib/supabase/host';
 
 export interface SessionState {
   user: User | null;
@@ -31,7 +32,9 @@ function start() {
     // getSession đọc phiên đã lưu sẵn trong trình duyệt, không tốn một lượt mạng như getUser.
     // Khi tab được mở lại, đọc session mới nhất từ cookie (có thể đã được trang khác làm mới).
     // getSession chỉ làm mới khi token đã hết hạn nên không tốn thêm lượt mạng.
-    if (typeof document !== 'undefined') {
+    // Tên miền phụ không làm mới khi mở lại tab (việc đó thuộc tên miền chính).
+    const secondary = typeof window !== 'undefined' && isSecondaryAuthHostname(window.location.hostname);
+    if (typeof document !== 'undefined' && !secondary) {
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') supabase.auth.getSession().catch(() => {});
       });

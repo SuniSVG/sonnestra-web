@@ -1,5 +1,6 @@
 import { check } from './assert.ts';
 import { readAccessToken, isDocumentNavigation } from '../lib/supabase/session.ts';
+import { isSecondaryAuthHostname } from '../lib/supabase/host.ts';
 
 function encodeSession(obj: unknown): string {
   return 'base64-' + Buffer.from(JSON.stringify(obj), 'utf8').toString('base64url');
@@ -51,4 +52,11 @@ export function runSupabaseSessionTests() {
   const legacyDoc = new Headers({ accept: 'text/html,application/xhtml+xml' });
   check(isDocumentNavigation(legacyDoc) === true, 'fallback to accept header when sec-fetch absent');
   console.log('✅ classifies document navigations vs prefetch/RSC requests');
+
+  // 6. Tên miền phụ chỉ đọc phiên, tên miền chính là nơi duy nhất làm mới
+  check(isSecondaryAuthHostname('chat.sonnestra.io.vn') === true, 'chat host is read-only for auth');
+  check(isSecondaryAuthHostname('platform.sonnestra.io.vn') === true, 'platform host is read-only for auth');
+  check(isSecondaryAuthHostname('sonnestra.io.vn') === false, 'primary host is the sole refresher');
+  check(isSecondaryAuthHostname('CHAT.sonnestra.io.vn') === true, 'hostname comparison is case-insensitive');
+  console.log('✅ only the primary host refreshes; chat and platform are read-only');
 }

@@ -21,3 +21,10 @@
 - Yêu cầu nền (RSC) không còn trả 401 khi access token hết hạn mà cookie vẫn còn. Chỉ trả 401 khi không có cookie phiên.
   Lý do: trước đây mỗi lần chuyển trang đều phải tải lại toàn bộ trang.
 - Khi tab được mở lại, hook đồng bộ session từ cookie để tránh dùng refresh token cũ.
+
+## v133 — Một tên miền làm mới token duy nhất
+- `sonnestra.io.vn` là nơi duy nhất làm mới refresh token và ghi cookie.
+- `chat.sonnestra.io.vn` và `platform.sonnestra.io.vn` chỉ đọc phiên (middleware không làm mới, browser client không tự làm mới, không đồng bộ khi mở lại tab).
+  Lý do: ba tên miền dùng chung cookie, nên nếu cùng làm mới sẽ đua nhau và gây lỗi refresh_token_already_used.
+- Hệ quả: khi chỉ mở chat/platform mà phiên đã hết hạn, người dùng sẽ được chuyển sang đăng nhập lại.
+- Test: `tests/supabase-session.test.ts` kiểm tra nhận diện tên miền phụ.

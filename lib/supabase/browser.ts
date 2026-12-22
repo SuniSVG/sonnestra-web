@@ -2,6 +2,7 @@ import { createBrowserClient } from '@supabase/ssr';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AUTH_COOKIE_DOMAIN, SUPABASE_AUTH_COOKIE, SUPABASE_PROXY_PATH } from './config';
 import { AUTH_COOKIE_FLAGS } from './session';
+import { isSecondaryAuthHostname } from './host';
 
 /**
  * Supabase client chạy trong trình duyệt (dùng publishable key, an toàn để lộ).
@@ -27,7 +28,12 @@ export function createSupabaseBrowserClient() {
   const authUrl = typeof window !== 'undefined' ? `${window.location.origin}${SUPABASE_PROXY_PATH}` : url;
   // Tắt tự đổi code trên URL: code PKCE chỉ được đổi một lần, do /auth/confirm xử lý.
   browserClient = createBrowserClient(authUrl, key, {
-    auth: { detectSessionInUrl: false, autoRefreshToken: true, persistSession: true },
+    // Tên miền phụ không tự làm mới token, chỉ đọc cookie do tên miền chính cập nhật
+    auth: {
+      detectSessionInUrl: false,
+      autoRefreshToken: !isSecondaryAuthHostname(typeof window !== 'undefined' ? window.location.hostname : ''),
+      persistSession: true,
+    },
     cookieOptions: { name: SUPABASE_AUTH_COOKIE, domain: AUTH_COOKIE_DOMAIN, ...AUTH_COOKIE_FLAGS },
   });
   return browserClient;
