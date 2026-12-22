@@ -29,10 +29,9 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: { code: 'unauthorized', message: 'Bạn cần đăng nhập.' } }, { status: 401 });
   }
   if (!isAdminEmail(user.email)) {
-    return NextResponse.json(
-      { error: { code: 'unauthorized', message: 'Chỉ quản trị viên mới xem được trạng thái này.' } },
-      { status: 403 },
-    );
+    // Không phải admin: trả 200 với cờ hidden để trình duyệt không ghi lỗi 403 đỏ trong console.
+    // Không lộ thêm thông tin nào về cấu hình.
+    return NextResponse.json({ hidden: true }, { headers: { 'Cache-Control': 'no-store' } });
   }
 
   const snapshot = {

@@ -43,8 +43,14 @@ export async function POST(req: NextRequest) {
       body: buf,
       signal: AbortSignal.timeout(TRANSCRIBE_TIMEOUT_MS),
     });
-  } catch {
+  } catch (err) {
+    console.error('[transcribe] không kết nối được VPS:', err instanceof Error ? err.message : err);
     return jsonError('upstream_unavailable');
+  }
+
+  if (!upstream.ok) {
+    const snippet = (await upstream.text().catch(() => '')).slice(0, 300);
+    console.error(`[transcribe] VPS trả ${upstream.status} từ ${ARTES_CHAT.transcribeUrl}:`, snippet);
   }
 
   if (upstream.status === 401) return jsonError('not_configured'); // khóa bí mật không khớp

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { getSessionUser } from '@/lib/auth/session';
+import { isAdminEmail } from '@/lib/env';
 import ArtesChatApp from '@/components/artes-chat/chat/ArtesChatApp';
 import '@/components/artes-chat/chat/artes-chat.css';
 // Cần gói katex (npm i katex) để KaTeX hiển thị công thức.
@@ -15,5 +16,6 @@ export const metadata: Metadata = {
 export default async function ArtesChatPage() {
   const user = await getSessionUser();
   if (!user) redirect('/auth/login?next=/chat/app');
-  return <ArtesChatApp />;
+  // Chỉ admin mới thấy chỉ báo Gradio, nên chỉ admin mới gọi /api/chat/health.
+  return <ArtesChatApp showStatus={isAdminEmail(user.email)} />;
 }

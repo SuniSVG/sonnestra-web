@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react';
  */
 
 interface HealthResponse {
+  hidden?: boolean;
   ok: boolean;
   gradio: { ok: boolean; stage: string; message: string; endpoint?: string; latencyMs: number };
   config?: { gradioHost: string; apiName: string; historyFormat: string; worker: string };
@@ -31,6 +32,10 @@ export default function GradioStatus() {
           return;
         }
         const json = (await res.json()) as HealthResponse;
+        if (json.hidden) {
+          if (alive) setHidden(true);
+          return;
+        }
         if (alive) setData(json);
       } catch {
         if (alive) {

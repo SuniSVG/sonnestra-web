@@ -58,7 +58,7 @@ function placeholderUser(content: string): MessageDTO {
   };
 }
 
-export default function ArtesChatApp() {
+export default function ArtesChatApp({ showStatus = false }: { showStatus?: boolean }) {
   const [items, setItems] = useState<ConversationDTO[]>([]);
   const [query, setQuery] = useState('');
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -434,7 +434,7 @@ export default function ArtesChatApp() {
           <div className="ac-topbar-title" title={title}>{title}</div>
 
           <div className="ac-tools">
-            <GradioStatus />
+            {showStatus && <GradioStatus />}
             <select
               className="ac-select"
               aria-label="Giọng đọc"

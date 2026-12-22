@@ -33,7 +33,9 @@ const storageOrNull = (): Storage | null => {
 
 export default function Composer({ busy, stoppable = false, disabled, onSend, onStop, autoFocusKey, conversationId }: Props) {
   const key = draftKey(conversationId);
-  const [value, setValue] = useState(() => loadDraft(storageOrNull(), key));
+  // Không đọc localStorage khi render: server không có nó, sẽ lệch với client (React #418).
+  // Nháp được nạp sau khi mount, trong effect bên dưới.
+  const [value, setValue] = useState('');
   const [sending, setSending] = useState(false);
   const [docs, setDocs] = useState<DocumentAttachment[]>([]);
   const [docBusy, setDocBusy] = useState(false);
@@ -41,7 +43,7 @@ export default function Composer({ busy, stoppable = false, disabled, onSend, on
   const fileRef = useRef<HTMLInputElement>(null);
   const ref = useRef<HTMLTextAreaElement>(null);
   // Khi đổi cuộc trò chuyện: nạp nháp của cuộc đó (không ghi đè nháp cũ, vì ghi chỉ xảy ra khi người dùng gõ).
-  const keyRef = useRef(key);
+  const keyRef = useRef<string | null>(null);
   useEffect(() => {
     if (keyRef.current === key) return;
     keyRef.current = key;
@@ -125,7 +127,11 @@ export default function Composer({ busy, stoppable = false, disabled, onSend, on
       return next;
     });
   };
-  const locale = typeof navigator !== 'undefined' ? navigator.language : 'vi';
+  // navigator chỉ có ở trình duyệt: đọc trong effect để không lệch với server.
+  const [locale, setLocale] = useState('vi');
+  useEffect(() => {
+    setLocale(navigator.language);
+  }, []);
   const voice = useVoiceInput(appendVoiceText, locale);
 
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
