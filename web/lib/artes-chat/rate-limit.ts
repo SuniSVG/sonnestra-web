@@ -26,3 +26,4 @@ function makeLimiter(limit: number) {
 
 export const allowChat = makeLimiter(ARTES_CHAT.rateLimitPerMinute);
 export const allowFeedback = makeLimiter(ARTES_CHAT.feedbackRateLimitPerMinute);
+export const allowVoice = makeLimiter(ARTES_CHAT.voiceRateLimitPerMinute);

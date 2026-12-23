@@ -10,5 +10,7 @@ export interface GradioDiagnosis {
   params?: string[];
   /** 'param': lịch sử gửi qua tham số đặt tên. 'embedded': nhúng vào nội dung câu hỏi. */
   historyMode?: 'param' | 'embedded';
+  /** false: Space không có tham số system, nên persona Artes 1.0 không được áp dụng. */
+  systemParam?: boolean;
   latencyMs: number;
 }

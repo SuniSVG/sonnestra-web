@@ -1,20 +1,30 @@
 import { z } from 'zod';
 import { ARTES_LIMITS as ARTES_CHAT } from './limits';
 import { FEEDBACK_REASONS } from './types';
+import { DOCUMENT_MAX_BYTES, DOCUMENT_MAX_FILES } from './documents';
 
 const uuid = z.string().uuid();
 const messageText = z.string().trim().min(1).max(ARTES_CHAT.maxMessageChars);
 
 /**
- * POST /api/artes-chat/chat
+ * POST /api/chat/chat
  *  - gửi tin mới:          { conversationId?, message }
  *  - tạo lại câu trả lời:  { conversationId, regenerate: true }
  *  - sửa tin đã gửi:       { conversationId, editMessageId, message }
  */
+const attachmentSchema = z.object({
+  id: uuid,
+  name: z.string().trim().min(1).max(200),
+  size: z.number().int().min(0).max(DOCUMENT_MAX_BYTES),
+  mime: z.string().max(120),
+}).strict();
+const attachments = z.array(attachmentSchema).max(DOCUMENT_MAX_FILES).optional();
+
 export const chatBodySchema = z.union([
   z.object({
     conversationId: uuid.optional(),
     message: messageText,
+    attachments,
   }).strict(),
   z.object({
     conversationId: uuid,
@@ -24,6 +34,7 @@ export const chatBodySchema = z.union([
     conversationId: uuid,
     editMessageId: uuid,
     message: messageText,
+    attachments,
   }).strict(),
 ]);
 
@@ -46,7 +57,7 @@ export const createConversationSchema = z
   .object({ title: z.string().trim().min(1).max(200).optional() })
   .strict();
 
-/** PUT /api/artes-chat/messages/:id/feedback */
+/** PUT /api/chat/messages/:id/feedback */
 export const feedbackBodySchema = z
   .object({
     rating: z.enum(['like', 'dislike']),

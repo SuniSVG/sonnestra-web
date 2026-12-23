@@ -50,31 +50,59 @@ export interface FeedbackBody {
 
 export const api = {
   list: (q: string) =>
-    apiJson<{ items: ConversationDTO[] }>(`/api/artes-chat/conversations${q ? `?q=${encodeURIComponent(q)}` : ''}`),
+    apiJson<{ items: ConversationDTO[] }>(`/api/chat/conversations${q ? `?q=${encodeURIComponent(q)}` : ''}`),
   get: (id: string) =>
     apiJson<{
       conversation: ConversationDTO;
       messages: MessageDTO[];
       artifacts: ArtifactDTO[];
       feedback: FeedbackDTO[];
-    }>(`/api/artes-chat/conversations/${id}`),
+    }>(`/api/chat/conversations/${id}`),
   /** Gửi câu hỏi, tạo lại hoặc sửa tin. Server trả 202 ngay; câu trả lời đến sau qua get(). */
-  chat: (body: { conversationId?: string; message?: string; regenerate?: true; editMessageId?: string }) =>
-    apiJson<ChatAccepted>('/api/artes-chat/chat', { method: 'POST', body: JSON.stringify(body) }),
+  chat: (body: { conversationId?: string; message?: string; regenerate?: true; editMessageId?: string; attachments?: Array<{ id: string; name: string; size: number; mime: string }> }) =>
+    apiJson<ChatAccepted>('/api/chat/chat', { method: 'POST', body: JSON.stringify(body) }),
   /** Dừng một tin đang sinh. Câu trả lời dở (nếu có) vẫn được giữ. */
   stop: (messageId: string) =>
-    apiJson<{ stopped: boolean }>(`/api/artes-chat/messages/${messageId}/stop`, { method: 'POST' }),
+    apiJson<{ stopped: boolean }>(`/api/chat/messages/${messageId}/stop`, { method: 'POST' }),
   feedback: (messageId: string, body: FeedbackBody) =>
-    apiJson<{ feedback: FeedbackDTO }>(`/api/artes-chat/messages/${messageId}/feedback`, {
+    apiJson<{ feedback: FeedbackDTO }>(`/api/chat/messages/${messageId}/feedback`, {
       method: 'PUT',
       body: JSON.stringify(body),
     }),
   clearFeedback: (messageId: string) =>
-    apiJson<void>(`/api/artes-chat/messages/${messageId}/feedback`, { method: 'DELETE' }),
+    apiJson<void>(`/api/chat/messages/${messageId}/feedback`, { method: 'DELETE' }),
   patch: (id: string, body: { title?: string; isPinned?: boolean; archived?: boolean }) =>
-    apiJson<{ conversation: ConversationDTO }>(`/api/artes-chat/conversations/${id}`, {
+    apiJson<{ conversation: ConversationDTO }>(`/api/chat/conversations/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(body),
     }),
-  remove: (id: string) => apiJson<void>(`/api/artes-chat/conversations/${id}`, { method: 'DELETE' }),
+  remove: (id: string) => apiJson<void>(`/api/chat/conversations/${id}`, { method: 'DELETE' }),
+  /** Gửi bản ghi âm (raw bytes) để nhận dạng thành chữ. Không lưu âm thanh. */
+  transcribe: async (blob: Blob, locale: string): Promise<{ text: string }> => {
+    const res = await fetch(`/api/chat/transcribe?lang=${locale.toLowerCase().startsWith('en') ? 'en' : 'vi'}`, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': blob.type || 'audio/webm' },
+      body: blob,
+    });
+    if (!res.ok) return readError(res);
+    return (await res.json()) as { text: string };
+  },
 };
+
+/** Tải lên một tài liệu đính kèm. Chỉ nhận thông tin tệp, không nhận nội dung. */
+export async function uploadDocument(file: File): Promise<{ id: string; name: string; size: number; mime: string }> {
+  const res = await fetch('/api/chat/upload', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: {
+      'Content-Type': 'application/octet-stream',
+      'X-File-Name': encodeURIComponent(file.name),
+      'X-File-Mime': file.type || 'application/octet-stream',
+    },
+    body: file,
+  });
+  const data = (await res.json().catch(() => null)) as { attachment?: { id: string; name: string; size: number; mime: string } } | null;
+  if (!res.ok || !data?.attachment) throw new Error('Không tải được tài liệu. Kiểm tra định dạng và dung lượng (tối đa 5 MB).');
+  return data.attachment;
+}

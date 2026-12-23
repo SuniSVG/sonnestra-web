@@ -24,8 +24,12 @@ import { ARTES_PERSONA } from '@/lib/artes-chat/persona';
  * Không giữ hội thoại trong bộ nhớ trang: tải lại vẫn thấy đủ.
  */
 
-const BASE_PATH = '/artes-chat';
-const POLL_MS = 1200;
+const BASE_PATH = '/chat/app';
+const POLL_MS = 1500;
+/** Khoảng cách tối đa giữa hai lần hỏi khi đang chờ trả lời lâu. */
+const POLL_MAX_MS = 8000;
+/** Khi tab bị ẩn thì hỏi thưa hơn nhiều (chỉ để không bỏ lỡ khi quay lại). */
+const POLL_HIDDEN_MS = 30000;
 const SUGGESTIONS = [
   'Giải thích cho tôi một khái niệm khó hiểu',
   'Soạn một email xin nghỉ phép',
@@ -54,7 +58,7 @@ function placeholderUser(content: string): MessageDTO {
   };
 }
 
-export default function ArtesChatApp() {
+export default function ArtesChatApp({ showStatus = false }: { showStatus?: boolean }) {
   const [items, setItems] = useState<ConversationDTO[]>([]);
   const [query, setQuery] = useState('');
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -166,13 +170,35 @@ export default function ArtesChatApp() {
   // Đang có tin chờ: hỏi lại Supabase cho đến khi xong.
   useEffect(() => {
     if (!activeId || !inflight) return;
-    const t = setInterval(() => {
+    let cancelled = false;
+    let delay = POLL_MS;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const schedule = (ms: number) => {
+      if (!cancelled) timer = setTimeout(tick, ms);
+    };
+    const tick = () => {
+      if (cancelled) return;
+      if (document.visibilityState === 'hidden') return schedule(POLL_HIDDEN_MS);
       sync(activeId, true)
-        .then(() => refreshList())
-        .catch((err) => setError(errMessage(err)));
-    }, POLL_MS);
-    return () => clearInterval(t);
-  }, [activeId, inflight, sync, refreshList]);
+        .catch((err) => setError(errMessage(err)))
+        .finally(() => {
+          delay = Math.min(Math.round(delay * 1.5), POLL_MAX_MS);
+          schedule(delay);
+        });
+    };
+    schedule(delay);
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [activeId, inflight, sync]);
+
+  // Tải lại danh sách hội thoại một lần khi lượt trả lời vừa xong (thay vì mỗi lần hỏi).
+  const wasInflight = useRef(false);
+  useEffect(() => {
+    if (wasInflight.current && !inflight) void refreshList();
+    wasInflight.current = inflight;
+  }, [inflight, refreshList]);
 
   // Chế độ tự đọc: khi lượt trả lời vừa xong, đọc tin trợ lý cuối cùng.
   const { autoRead, speak } = speech;
@@ -199,13 +225,17 @@ export default function ArtesChatApp() {
   };
 
   /** Gửi tin mới. Trả true khi server đã nhận; false thì giữ lại nội dung trong ô nhập. */
-  const send = async (text: string): Promise<boolean> => {
+  const send = async (text: string, attachments: Array<{ id: string; name: string; size: number; mime: string }> = []): Promise<boolean> => {
     setError(null);
     setSending(true);
     const tmp = placeholderUser(text);
     setMessages((prev) => [...prev, tmp]);
     try {
-      const r = await api.chat({ conversationId: activeId ?? undefined, message: text });
+      const r = await api.chat({
+        conversationId: activeId ?? undefined,
+        message: text,
+        ...(attachments.length ? { attachments } : {}),
+      });
       selectConversation(r.conversationId);
       setUrl(r.conversationId);
       refreshList();
@@ -404,7 +434,7 @@ export default function ArtesChatApp() {
           <div className="ac-topbar-title" title={title}>{title}</div>
 
           <div className="ac-tools">
-            <GradioStatus />
+            {showStatus && <GradioStatus />}
             <select
               className="ac-select"
               aria-label="Giọng đọc"
@@ -487,6 +517,7 @@ export default function ArtesChatApp() {
                   setActiveArtifact(id);
                   setPanelOpen(true);
                 }}
+                onSendText={send}
               />
             </div>
           )}
@@ -499,6 +530,7 @@ export default function ArtesChatApp() {
             onSend={send}
             onStop={() => stoppableId && stopMessage(stoppableId)}
             autoFocusKey={activeId ?? 'new'}
+            conversationId={activeId}
           />
         </div>
       </main>

@@ -6,6 +6,8 @@ import {
 } from 'lucide-react';
 import ArtesMarkdown from './ArtesMarkdown';
 import ArtesCharacter from './ArtesCharacter';
+import MessageFiles from './MessageFiles';
+import { extractFiles } from '@/lib/artes-chat/files';
 import FeedbackPanel, { type FeedbackDetails } from './FeedbackPanel';
 import type { SpeechState } from './useArtesSpeech';
 import { ARTES_PERSONA } from '@/lib/artes-chat/persona';
@@ -33,6 +35,8 @@ export interface MessageListProps {
   onSpeak: (id: string, text: string) => void;
   onStopSpeech: () => void;
   onOpenArtifact: (id: string) => void;
+  /** Gửi tin vào chat (dùng cho nút "Sửa bằng AI" của file). */
+  onSendText: (text: string) => Promise<boolean>;
 }
 
 export default function MessageList(p: MessageListProps) {
@@ -130,6 +134,10 @@ export default function MessageList(p: MessageListProps) {
               ) : m.content ? (
                 <ArtesMarkdown text={m.content} />
               ) : null}
+
+              {!failed && !isStreaming && m.content && (
+                <MessageFiles files={extractFiles(m.content)} busy={streaming} onSend={p.onSendText} />
+              )}
 
               {stopped && <span className="ac-muted ac-stopped">Đã dừng trước khi trả lời xong.</span>}
               {isStreaming && !m.content && !failed && <ThinkingLine since={new Date(m.createdAt).getTime()} />}

@@ -3,8 +3,9 @@ import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
 import { env, isAdminEmail } from '../env';
-import { SUPABASE_AUTH_COOKIE } from './config';
+import { AUTH_COOKIE_DOMAIN, SUPABASE_AUTH_COOKIE } from './config';
 import type { UserProfile } from '../types';
+import { getUserWithoutRefresh } from '@/lib/supabase/session';
 
 /**
  * Server-only Supabase client using Service Role key
@@ -29,7 +30,7 @@ export async function createSupabaseServerClient() {
     env.NEXT_PUBLIC_SUPABASE_URL,
     env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
     {
-      cookieOptions: { name: SUPABASE_AUTH_COOKIE },
+      cookieOptions: { name: SUPABASE_AUTH_COOKIE, domain: AUTH_COOKIE_DOMAIN },
       cookies: {
         getAll() {
           return cookieStore.getAll();
@@ -69,17 +70,9 @@ export async function getServerAuthUser(req: NextRequest): Promise<AuthContext |
     const { data, error } = await getSupabaseAdmin().auth.getUser(token);
     if (!error && data.user) user = data.user;
   } else {
-    // 2. Trình duyệt: session nằm trong cookie do Supabase đặt (đúng định dạng, kể cả cookie chia nhỏ)
-    const supabase = createServerClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {
-      cookieOptions: { name: SUPABASE_AUTH_COOKIE },
-      cookies: {
-        getAll: () => req.cookies.getAll(),
-        // Route API chỉ đọc. Làm mới token do trình duyệt đảm nhiệm.
-        setAll: () => {},
-      },
-    });
-    const { data, error } = await supabase.auth.getUser();
-    if (!error && data.user) user = data.user;
+    // 2. Trình duyệt: đọc access token từ cookie và xác thực, KHÔNG làm mới.
+    // Làm mới ở đây sẽ đốt refresh token mà không ghi cookie lại, khiến trình duyệt bị lỗi refresh_token_already_used.
+    user = await getUserWithoutRefresh(req.cookies.getAll());
   }
 
   if (!user) return null;
@@ -155,20 +148,13 @@ export async function requireServerAdmin(
  */
 export async function isPageAdmin(): Promise<boolean> {
   const jar = await cookies();
-  const supabase = createServerClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {
-    cookieOptions: { name: SUPABASE_AUTH_COOKIE },
-    cookies: {
-      getAll: () => jar.getAll(),
-      setAll: () => {},
-    },
-  });
-  const { data, error } = await supabase.auth.getUser();
-  if (error || !data.user) return false;
+  const user = await getUserWithoutRefresh(jar.getAll());
+  if (!user) return false;
 
   const { data: profile } = await getSupabaseAdmin()
     .from('profiles')
     .select('role')
-    .eq('id', data.user.id)
+    .eq('id', user.id)
     .single();
-  return profile?.role === 'admin' || isAdminEmail(data.user.email);
+  return profile?.role === 'admin' || isAdminEmail(user.email);
 }

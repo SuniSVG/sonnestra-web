@@ -1,10 +1,12 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { publicOrigin } from '@/lib/http/origin';
-import { SUPABASE_AUTH_COOKIE } from '@/lib/supabase/config';
+import { AUTH_COOKIE_DOMAIN, SUPABASE_AUTH_COOKIE } from '@/lib/supabase/config';
+import { AUTH_COOKIE_FLAGS, getUserWithoutRefresh, isDocumentNavigation } from '@/lib/supabase/session';
 import { LOCALE_COOKIE, LOCALE_HEADER, LOCALE_PREFIX, localeFromPathPrefix, type Locale } from '@/lib/i18n/config';
 import { API_V1_CORS_HEADERS, isApiV1Path } from '@/lib/api-v1/cors';
 import { isPlatformHost } from '@/lib/platform/host';
+import { isChatHost } from '@/lib/chat/host';
 
 /**
  * Chặn các trang cần đăng nhập ngay ở tầng máy chủ.
@@ -22,7 +24,7 @@ const PROTECTED_PREFIXES = [
   '/dashboard',
   '/jobs',
   '/image',
-  '/artes-chat',
+  '/chat/app',
 ];
 
 /** Trang miễn phí mở cho khách. Nằm trong nhóm /create nên phải được loại trừ rõ ràng. */
@@ -55,6 +57,16 @@ export async function middleware(request: NextRequest) {
   if (rawPath === '/' && isPlatformHost(request.headers)) {
     const target = request.nextUrl.clone();
     target.pathname = '/platform';
+    const response = NextResponse.rewrite(target);
+    response.headers.append('Vary', 'Host');
+    return response;
+  }
+
+  // Tên miền chat.sonnestra.io.vn: trang gốc hiển thị trang giới thiệu (app/chat-landing) có khung chat mô phỏng.
+  // Nút "Mở Artes Chat" dẫn tới /chat/app, trang này tự kiểm tra đăng nhập và chuyển tới trang đăng nhập nếu cần.
+  if (rawPath === '/' && isChatHost(request.headers)) {
+    const target = request.nextUrl.clone();
+    target.pathname = '/chat-landing';
     const response = NextResponse.rewrite(target);
     response.headers.append('Vary', 'Host');
     return response;
@@ -130,33 +142,66 @@ export async function middleware(request: NextRequest) {
   // Thiếu cấu hình: không chặn ở đây, AuthGate phía client vẫn hiển thị yêu cầu đăng nhập
   if (!url || !key) return passThrough();
 
-  let supabaseResponse = passThrough();
+  // Trang cần đăng nhập không được CDN hay trình duyệt lưu đệm, tránh lộ dữ liệu cá nhân.
+  const privatePassThrough = () => {
+    const res = passThrough();
+    res.headers.set('Cache-Control', 'private, no-store');
+    return res;
+  };
 
-  const supabase = createServerClient(url, key, {
-    cookieOptions: { name: SUPABASE_AUTH_COOKIE },
-    cookies: {
-      getAll: () => request.cookies.getAll(),
-      setAll: (cookiesToSet: Array<{ name: string; value: string; options?: CookieOptions }>) => {
-        cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
-        supabaseResponse = passThrough();
-        cookiesToSet.forEach(({ name, value, options }) =>
-          supabaseResponse.cookies.set(name, value, options)
-        );
-      },
-    },
-  });
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    const loginUrl = new URL('/auth/login', origin);
-    loginUrl.searchParams.set('next', `${publicPath}${search}`);
-    return NextResponse.redirect(loginUrl);
+  // Điều hướng trang thật: đây là nơi DUY NHẤT phía máy chủ được làm mới token,
+  // và phải ghi cookie mới trở lại để refresh token cũ không bị dùng lại.
+  // Tên miền phụ (chat, platform) chỉ đọc phiên, không làm mới. Tên miền chính làm mới như bình thường.
+  const secondaryHost = isChatHost(request.headers) || isPlatformHost(request.headers);
+  if (isDocumentNavigation(request.headers) && secondaryHost) {
+    const readUser = await getUserWithoutRefresh(request.cookies.getAll());
+    if (!readUser) {
+      const loginUrl = new URL('/auth/login', origin);
+      loginUrl.searchParams.set('next', `${publicPath}${search}`);
+      return NextResponse.redirect(loginUrl);
+    }
+    return privatePassThrough();
   }
 
-  return supabaseResponse;
+  if (isDocumentNavigation(request.headers)) {
+    let supabaseResponse = privatePassThrough();
+    const supabase = createServerClient(url, key, {
+      cookieOptions: { name: SUPABASE_AUTH_COOKIE, domain: AUTH_COOKIE_DOMAIN, ...AUTH_COOKIE_FLAGS },
+      cookies: {
+        getAll: () => request.cookies.getAll(),
+        setAll: (cookiesToSet: Array<{ name: string; value: string; options?: CookieOptions }>) => {
+          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
+          supabaseResponse = privatePassThrough();
+          cookiesToSet.forEach(({ name, value, options }) =>
+            supabaseResponse.cookies.set(name, value, { ...options, ...AUTH_COOKIE_FLAGS })
+          );
+        },
+      },
+    });
+
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) {
+      const loginUrl = new URL('/auth/login', origin);
+      loginUrl.searchParams.set('next', `${publicPath}${search}`);
+      return NextResponse.redirect(loginUrl);
+    }
+    return supabaseResponse;
+  }
+
+  // Yêu cầu nền (RSC, prefetch, fetch của Next.js): KHÔNG làm mới token ở đây.
+  // Không có cookie phiên thì trả 401 để trình duyệt tải lại trang đầy đủ và chuyển sang đăng nhập.
+  // Có cookie nhưng access token đã hết hạn thì cho qua: trình duyệt tự làm mới, còn dữ liệu nhạy cảm
+  // luôn được API kiểm tra lại bằng requireServerUser.
+  const hasSessionCookie = request.cookies
+    .getAll()
+    .some((c) => c.name === SUPABASE_AUTH_COOKIE || c.name.startsWith(`${SUPABASE_AUTH_COOKIE}.`));
+  if (!hasSessionCookie) {
+    return new NextResponse(null, { status: 401, headers: { 'Cache-Control': 'private, no-store' } });
+  }
+  return privatePassThrough();
 }
 
 export const config = {
@@ -171,6 +216,6 @@ export const config = {
     '/settings/:path*',
     '/dashboard/:path*',
     '/jobs/:path*',
-    '/artes-chat/:path*',
+    '/chat/app/:path*',
   ],
 };

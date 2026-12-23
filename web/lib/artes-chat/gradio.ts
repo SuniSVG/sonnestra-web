@@ -2,7 +2,7 @@ import { Client } from '@gradio/client';
 import { ARTES_CHAT } from '@/config/artes-chat';
 import { ArtesError } from './errors';
 import { ARTES_PERSONA } from './persona';
-import { otherHistoryFormat, shouldRetryOtherFormat } from './diagnose';
+import { connectErrorCode, otherHistoryFormat, shouldRetryOtherFormat } from './diagnose';
 import type { GradioDiagnosis, GradioStage } from './types-stage';
 
 export type { GradioDiagnosis, GradioStage } from './types-stage';
@@ -26,6 +26,15 @@ interface GradioParam {
   label?: string;
   parameter_has_default?: boolean;
   parameter_default?: unknown;
+  /** Kiểu Python, ví dụ "dict(text: str, files: list[filepath])" cho ô nhập đa phương tiện. */
+  python_type?: { type?: string };
+  component?: string;
+}
+
+/** Ô nhập đa phương tiện (Multimodal Textbox) nhận dict {text, files}, không nhận chuỗi thô. */
+export function isMultimodalParam(p: GradioParam): boolean {
+  const t = `${p.python_type?.type ?? ''} ${p.component ?? ''}`;
+  return /^dict|multimodal/i.test(t.trim());
 }
 
 interface GradioApiInfo {
@@ -91,7 +100,7 @@ export function buildPayload(
     }
     if (!HISTORY_KEY.test(key) && MESSAGE_KEY.test(key) && !messageUsed) {
       messageUsed = true;
-      return input.message;
+      return isMultimodalParam(p) ? { text: input.message, files: [] } : input.message;
     }
     if (HISTORY_KEY.test(key)) {
       return historyFormat === 'messages'
@@ -134,6 +143,12 @@ export function extractReply(data: unknown[] | undefined): string {
   if (typeof first === 'object' && 'content' in (first as object)) {
     return asText((first as { content: unknown }).content);
   }
+  // Space trả Json component (ví dụ {text: ...} hoặc {response: ...})
+  if (typeof first === 'object' && !Array.isArray(first)) {
+    const o = first as Record<string, unknown>;
+    if ('text' in o) return asText(o.text);
+    if ('response' in o) return asText(o.response);
+  }
   throw new ArtesError('upstream_schema', 'Không đọc được câu trả lời từ Gradio.', 502);
 }
 
@@ -152,14 +167,25 @@ function parseAuth(raw: string): [string, string] | undefined {
 }
 
 /** Mở session mới (mỗi lượt một session, không dùng chung). */
-async function openSession(): Promise<GradioClientLike> {
+async function openSession(token?: string): Promise<GradioClientLike> {
   if (!ARTES_CHAT.gradioUrl) throw new ArtesError('not_configured', 'Thiếu ARTES_GRADIO_URL', 500);
   const auth = parseAuth(ARTES_CHAT.auth);
+  // Token lấy từ kho HF chung (worker/hf-pool). @gradio/client >= 2 gọi là `token`.
+  const opts: Record<string, unknown> = {};
+  if (auth) opts.auth = auth;
+  if (token) opts.token = token;
   try {
-    const connecting = Client.connect(ARTES_CHAT.gradioUrl, (auth ? { auth } : {}) as never);
+    const connecting = Client.connect(ARTES_CHAT.gradioUrl, opts as never);
     return (await withTimeout(connecting, CONNECT_TIMEOUT_MS, 'kết nối')) as unknown as GradioClientLike;
   } catch (err) {
-    throw new ArtesError('upstream_unavailable', `Không kết nối được Gradio: ${(err as Error).message}`, 503);
+    // Ghi rõ URL đang dùng để admin đối chiếu với ARTES_GRADIO_URL trên VPS. Không ghi token.
+    const msg = (err as Error).message || '';
+    const code = connectErrorCode(msg);
+    throw new ArtesError(
+      code,
+      `Không kết nối được Gradio (${ARTES_CHAT.gradioUrl}): ${msg}`,
+      code === 'not_configured' ? 500 : 503,
+    );
   }
 }
 
@@ -217,8 +243,9 @@ function withTimeout<T>(p: Promise<T>, ms: number, label: string): Promise<T> {
 async function askOnce(
   input: { message: string; history: HistoryPair[]; system?: string },
   format: 'pairs' | 'messages',
+  token?: string,
 ): Promise<string> {
-  const client = await openSession();
+  const client = await openSession(token);
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const schema = await getSchema(client);
@@ -247,13 +274,14 @@ async function askOnce(
 async function askWithRetry(
   input: { message: string; history: HistoryPair[]; system?: string },
   format: 'pairs' | 'messages',
+  token?: string,
 ): Promise<string> {
   try {
-    return await askOnce(input, format);
+    return await askOnce(input, format, token);
   } catch (err) {
     if (err instanceof ArtesError && err.code === 'upstream_unavailable') {
       await sleep(CONNECT_RETRY_DELAY_MS);
-      return askOnce(input, format);
+      return askOnce(input, format, token);
     }
     throw err;
   }
@@ -266,13 +294,16 @@ async function askWithRetry(
  *
  * Nếu Gradio từ chối định dạng lịch sử, thử định dạng còn lại một lần.
  */
-export async function askArtes(input: { message: string; history: HistoryPair[]; system?: string }): Promise<string> {
+export async function askArtes(
+  input: { message: string; history: HistoryPair[]; system?: string },
+  token?: string,
+): Promise<string> {
   const primary = ARTES_CHAT.historyFormat;
   try {
-    return await askWithRetry(input, primary);
+    return await askWithRetry(input, primary, token);
   } catch (err) {
     if (err instanceof ArtesError && shouldRetryOtherFormat(err.code, err.message, input.history.length)) {
-      return askWithRetry(input, otherHistoryFormat(primary));
+      return askWithRetry(input, otherHistoryFormat(primary), token);
     }
     throw err;
   }
@@ -317,11 +348,17 @@ export async function diagnoseGradio(): Promise<GradioDiagnosis> {
 
     stage = 'done';
     const hasHistory = params.some((p) => /history|conversation|context/i.test(`${p.parameter_name ?? ''} ${p.label ?? ''}`));
+    const hasSystem = params.some(
+      (p) => SYSTEM_KEY.test(`${p.parameter_name ?? ''} ${p.label ?? ''}`) && !HISTORY_KEY.test(`${p.parameter_name ?? ''} ${p.label ?? ''}`),
+    );
     return {
       ok: true,
       historyMode: hasHistory ? 'param' : 'embedded',
+      systemParam: hasSystem,
       stage,
-      message: 'Sẵn sàng nhận câu hỏi',
+      message: hasSystem
+        ? 'Sẵn sàng nhận câu hỏi'
+        : 'Sẵn sàng, nhưng Space không có tham số system nên persona Artes 1.0 không được áp dụng',
       endpoint,
       endpoints: names,
       params: paramNames,

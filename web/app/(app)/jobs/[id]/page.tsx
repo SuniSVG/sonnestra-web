@@ -74,7 +74,7 @@ export default function JobDetailPage({
     }
 
     fetchJob();
-    const interval = setInterval(fetchJob, 6000);
+    const interval = setInterval(fetchJob, 15000);
     return () => clearInterval(interval);
   }, [id]);
 

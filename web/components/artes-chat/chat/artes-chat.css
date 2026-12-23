@@ -449,3 +449,53 @@
 /* Dòng đang suy nghĩ: số giây chờ và gợi ý khi chờ lâu */
 .ac-thinking { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
 .ac-slow-hint { font-size: 13px; color: #B7791F; }
+
+/* ---------- Giọng nói: nút ghi âm trong ô nhập ---------- */
+.ac-mic {
+  width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; margin-right: 6px;
+  background: transparent; color: var(--ac-muted, #94A3B8); border: 1px solid rgba(148, 163, 184, .3);
+  transition: background .15s ease, color .15s ease, transform .1s ease;
+}
+.ac-mic:not(:disabled):hover { color: var(--ac-primary, #34D399); border-color: currentColor; }
+.ac-mic:not(:disabled):active { transform: scale(.94); }
+.ac-mic:disabled { opacity: .35; cursor: not-allowed; }
+.ac-mic-on { background: #EF4444; color: #fff; border-color: transparent; animation: ac-mic-pulse 1.2s ease-in-out infinite; }
+.ac-mic-on:hover { color: #fff; }
+.ac-voice-error { color: #F87171; cursor: pointer; }
+@keyframes ac-mic-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, .5); }
+  50% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ac-mic-on { animation: none; }
+}
+
+/* Danh sách file dưới câu trả lời (MessageFiles) */
+.ac-files { margin-top: 10px; border: 1px solid var(--ac-border); border-radius: var(--ac-radius); padding: 8px 10px; }
+.ac-files-title { font-size: 12px; color: var(--ac-muted); margin-bottom: 6px; }
+.ac-files-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ac-file { display: grid; gap: 6px; }
+.ac-file-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; }
+.ac-file-name { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60%; }
+.ac-file-meta { font-size: 12px; }
+.ac-file-edit { display: grid; gap: 6px; }
+.ac-file-edit textarea { width: 100%; resize: vertical; border: 1px solid var(--ac-border); border-radius: var(--ac-radius); padding: 6px 8px; background: var(--ac-bg); color: var(--ac-text); font: inherit; }
+.ac-file-edit textarea:focus { outline: 2px solid var(--ac-focus); outline-offset: 0; }
+
+/* Cây thư mục trong danh sách file + khung xem nội dung */
+.ac-tree { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.ac-tree-row { display: block; padding-right: 4px; }
+.ac-tree-toggle { display: flex; align-items: center; gap: 6px; width: 100%; padding: 4px 6px; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.ac-tree-toggle:hover { background: var(--ac-hover); }
+.ac-tree-file > .ac-file { padding: 3px 0; }
+.ac-code { margin-top: 6px; border: 1px solid var(--ac-border); border-radius: var(--ac-radius); overflow: hidden; background: var(--ac-bg); }
+.ac-code-bar { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-bottom: 1px solid var(--ac-border); font-size: 12px; }
+.ac-code-scroll { display: flex; overflow: auto; max-height: 420px; }
+.ac-code-gutter { position: sticky; left: 0; margin: 0; padding: 8px 10px 8px 8px; text-align: right; color: var(--ac-muted); background: var(--ac-bg); border-right: 1px solid var(--ac-border); user-select: none; font: 12px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; flex: none; }
+.ac-code-body { margin: 0; padding: 8px 12px; font: 12px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre; color: var(--ac-text); flex: none; }
+
+/* Tài liệu đính kèm trong ô nhập */
+.ac-docs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 6px; font-size: 12px; }
+.ac-doc-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 8px; border: 1px solid var(--ac-border); border-radius: 999px; background: var(--ac-bg); max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ac-doc-chip button { display: inline-flex; border: 0; background: transparent; color: inherit; cursor: pointer; padding: 2px; border-radius: 50%; }
+.ac-doc-chip button:hover { background: var(--ac-hover); }

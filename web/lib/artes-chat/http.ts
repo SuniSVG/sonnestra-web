@@ -12,6 +12,7 @@ const STATUS: Record<ArtesErrorCode, number> = {
   upstream_timeout: 504,
   upstream_schema: 502,
   upstream_error: 502,
+  voice_too_large: 413,
   internal: 500,
 };
 

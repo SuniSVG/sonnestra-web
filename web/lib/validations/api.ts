@@ -204,7 +204,7 @@ export const createJobSchema = z.object({
   // Độ dài tối thiểu được kiểm tra trong createJobForUser, vì job dịch video không cần mô tả.
   prompt: z
     .string()
-    .max(2000, 'Ý tưởng mô tả không được vượt quá 2000 ký tự')
+    .max(3000, 'Ý tưởng mô tả không được vượt quá 3000 ký tự')
     .default(''),
   duration: z.enum(VIDEO_DURATIONS).default('5s'),
   aspectRatio: z.enum(['16:9', '9:16', '1:1']).default('9:16'),

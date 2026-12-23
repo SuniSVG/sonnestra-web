@@ -5,6 +5,7 @@ import { ARTES_PERSONA } from './persona';
 import { extractArtifacts } from './artifacts';
 import { claimJob, finishMessage, getJob, loadHistoryPairs, markFailedIfInflight, saveArtifacts } from './repo';
 import { pushTrainEvents } from './train-log';
+import { askGeminiChain, geminiKeysFromEnv, type GeminiKeyPool } from './gemini-chat';
 
 /**
  * Xử lý MỘT tin trợ lý đang chờ: gọi Gradio và ghi kết quả vào Supabase.
@@ -13,9 +14,16 @@ import { pushTrainEvents } from './train-log';
  *
  * Nếu người dùng đã dừng hoặc sửa tin trong lúc chờ, kết quả bị bỏ (không ghi đè).
  */
-export async function runJob(assistantId: string): Promise<void> {
+/**
+ * Bọc một lượt gọi Gradio để lấy token. VPS truyền runner dùng kho HF chung (withHfKey);
+ * web không truyền, nên gọi ẩn danh như trước.
+ */
+export type TokenRunner = <T>(stage: string, fn: (token: string | undefined) => Promise<T>) => Promise<T>;
+const anonymousRunner: TokenRunner = (_stage, fn) => fn(undefined);
+
+export async function runJob(assistantId: string, runWithToken: TokenRunner = anonymousRunner): Promise<void> {
   try {
-    await runJobInner(assistantId);
+    await runJobInner(assistantId, runWithToken);
   } catch (err) {
     // Lỗi bất ngờ ngoài các bước đã bọc (đọc job, nhận việc, ghi lại). Không để tin kẹt ở pending.
     const detail = err instanceof Error ? `${err.name}: ${err.message}`.slice(0, 300) : String(err).slice(0, 300);
@@ -25,7 +33,38 @@ export async function runJob(assistantId: string): Promise<void> {
   }
 }
 
-async function runJobInner(assistantId: string): Promise<void> {
+/** Web không có kho provider_keys: khóa đọc từ GEMINI_API_KEY, không ghi nhận gì. */
+const webGeminiPool: GeminiKeyPool = {
+  keys: async () => geminiKeysFromEnv(process.env.GEMINI_API_KEY),
+};
+
+/**
+ * Chọn nhà cung cấp theo ARTES_CHAT_PROVIDER. Gemini: chuỗi model bằng GEMINI_API_KEY.
+ * Gradio: giữ luồng cũ. Lỗi không phải ArtesError được gói thành upstream_error.
+ */
+async function askReply(
+  userText: string,
+  history: Awaited<ReturnType<typeof loadHistoryPairs>>,
+  runWithToken: TokenRunner,
+): Promise<string> {
+  if (ARTES_CHAT.provider === 'gemini') {
+    try {
+      const out = await askGeminiChain(
+        { message: userText, history, system: ARTES_PERSONA.systemPrompt },
+        { chain: ARTES_CHAT.geminiChain, pool: webGeminiPool, timeoutMs: ARTES_CHAT.timeoutMs, log: (m) => console.log(m) },
+      );
+      return out.text;
+    } catch (err) {
+      if (err instanceof ArtesError) throw err;
+      throw new ArtesError('upstream_error', err instanceof Error ? err.message.slice(0, 200) : 'gemini', 502);
+    }
+  }
+  return runWithToken('Artes Gemma', (token) =>
+    askArtes({ message: userText, history, system: ARTES_PERSONA.systemPrompt }, token),
+  );
+}
+
+async function runJobInner(assistantId: string, runWithToken: TokenRunner): Promise<void> {
   const job = await getJob(assistantId);
   if (!job) return; // đã xử lý, đã hủy, hoặc id không hợp lệ
   if (!(await claimJob(assistantId))) return; // worker khác đã nhận
@@ -44,14 +83,20 @@ async function runJobInner(assistantId: string): Promise<void> {
       ARTES_CHAT.maxHistoryChars,
       job.userSeq,
     );
-    const reply = (await askArtes({ message: job.userText, history, system: ARTES_PERSONA.systemPrompt })).trim();
+    const reply = (await askReply(job.userText, history, runWithToken)).trim();
     if (!reply) throw new ArtesError('upstream_error', 'empty_reply', 502);
 
     latencyMs = Date.now() - t0;
     const saved = await finishMessage(job.userId, assistantId, { content: reply, status: 'complete', latencyMs });
     if (!saved) return; // đã dừng hoặc đã sửa tin: bỏ kết quả, không làm gì thêm
     content = reply;
-    await saveArtifacts(job.userId, job.conversationId, assistantId, extractArtifacts(reply));
+    // Artifact là việc phụ: lỗi ở đây không được đánh dấu tin là lỗi (tin đã complete).
+    try {
+      await saveArtifacts(job.userId, job.conversationId, assistantId, extractArtifacts(reply));
+    } catch (artErr) {
+      const d = artErr instanceof Error ? `${artErr.name}: ${artErr.message}` : String(artErr);
+      console.warn('[artes/job] artifacts', d.slice(0, 300));
+    }
   } catch (err) {
     status = 'error';
     errorCode = err instanceof ArtesError ? err.code : 'internal';

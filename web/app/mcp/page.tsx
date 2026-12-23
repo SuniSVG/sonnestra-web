@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { pageSeo } from '@/lib/seo/pages';
 import { getLocale } from '@/lib/i18n/server';
-import { Download, Plug, KeyRound, Film, Mic, Music, Shield } from 'lucide-react';
+import { Download, Plug, KeyRound, Film, Image as ImageIcon, Mic, Music, Shield } from 'lucide-react';
 import { BRAND } from '@/config/brand';
 import { siteOrigin } from '@/lib/seo/site';
 
@@ -11,6 +11,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const TOOLS = [
   { icon: Film, server: 'sonnestra', items: 'sonnestra_create_and_download (tạo video, chờ, tải MP4)' },
+  { icon: ImageIcon, server: 'sonnestra_image', items: 'sonnestra_create_and_download_image (FLUX 3 Klein, MiniMax H3 Image, Qwen-Image 2.1; mô tả tối đa 3000 ký tự)' },
   { icon: Plug, server: 'sonnestra_pika_audio', items: 'sonnestra_create_video_with_audio (Pika H3 Flex, có ảnh tham chiếu)' },
   { icon: Mic, server: 'sonnestra_voice', items: 'sonnestra_create_and_download_voice (giọng VieNeu, tải WAV)' },
   { icon: Music, server: 'sonnestra_music', items: 'sonnestra_create_and_download_music (nhạc Artes 1.0 Music, tải mp3/wav)' },

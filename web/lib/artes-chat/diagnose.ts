@@ -7,7 +7,7 @@ import type { ArtesErrorCode } from './types';
 
 export interface ConfigSnapshot {
   gradioUrl: string;
-  /** true khi ARTES_GRADIO_URL không được đặt và đang dùng link mặc định trong code. */
+  /** true khi ARTES_GRADIO_URL không được đặt và đang dùng Space mặc định trong code (chỉ để tham khảo). */
   usingDefaultGradioUrl: boolean;
   workerUrlSet: boolean;
   workerSecretLength: number;
@@ -17,11 +17,6 @@ export interface ConfigSnapshot {
 /** Cảnh báo cấu hình dễ gặp, viết để admin đọc và tự sửa. */
 export function configWarnings(c: ConfigSnapshot): string[] {
   const out: string[] = [];
-  if (c.usingDefaultGradioUrl) {
-    out.push(
-      'Đang dùng link Gradio mặc định trong code. Link *.gradio.live là link tạm, thường đã hết hạn. Hãy đặt ARTES_GRADIO_URL trên Netlify.',
-    );
-  }
   if (/\.gradio\.live/i.test(c.gradioUrl)) {
     out.push('Link *.gradio.live đổi mỗi lần Gradio khởi động lại. Nếu Space đã dừng, chat sẽ không trả lời.');
   }
@@ -66,4 +61,12 @@ export function shouldRetryOtherFormat(code: string, message: string, historyLen
 
 export function otherHistoryFormat(current: 'pairs' | 'messages'): 'pairs' | 'messages' {
   return current === 'pairs' ? 'messages' : 'pairs';
+}
+
+/**
+ * Phân loại lỗi kết nối Gradio. 404 hoặc "không truy cập được Space" là lỗi cấu hình
+ * (sai ARTES_GRADIO_URL, Space không tồn tại hoặc không công khai), không phải máy bận.
+ */
+export function connectErrorCode(message: string): 'not_configured' | 'upstream_unavailable' {
+  return /\b404\b|could not be accessed|Space .* could not/i.test(message) ? 'not_configured' : 'upstream_unavailable';
 }

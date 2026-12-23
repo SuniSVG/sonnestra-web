@@ -6,3 +6,8 @@
  */
 export const SUPABASE_AUTH_COOKIE = 'sn-auth';
 export const SUPABASE_PROXY_PATH = '/_sb';
+/**
+ * Domain của cookie đăng nhập, ví dụ .sonnestra.io.vn để phiên đăng nhập dùng chung
+ * giữa sonnestra.io.vn và chat.sonnestra.io.vn. Không đặt thì cookie chỉ dùng cho host hiện tại.
+ */
+export const AUTH_COOKIE_DOMAIN = process.env.NEXT_PUBLIC_AUTH_COOKIE_DOMAIN || undefined;

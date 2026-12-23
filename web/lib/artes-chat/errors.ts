@@ -22,5 +22,6 @@ export const USER_MESSAGES: Record<ArtesErrorCode, string> = {
   upstream_timeout: 'Artes trả lời quá lâu. Thử lại hoặc rút ngắn câu hỏi.',
   upstream_schema: 'Máy chủ Artes đã thay đổi giao diện API. Cần cập nhật cấu hình.',
   upstream_error: 'Artes gặp lỗi khi xử lý. Vui lòng thử lại.',
+  voice_too_large: 'Đoạn ghi âm quá dài hoặc quá lớn (tối đa 60 giây).',
   internal: 'Có lỗi không mong muốn. Vui lòng thử lại.',
 };

@@ -47,6 +47,13 @@ const nextConfig: NextConfig = {
     if (!upstream) return [];
     return [{ source: '/_sb/:path*', destination: `${upstream.replace(/\/$/, '')}/:path*` }];
   },
+  // Đường dẫn cũ của chat Artes chuyển sang địa chỉ mới.
+  async redirects() {
+    return [
+      { source: '/artes-chat', destination: '/chat/app', permanent: true },
+      { source: '/artes-chat/:path*', destination: '/chat/app/:path*', permanent: true },
+    ];
+  },
   async headers() {
     return [
       {
@@ -106,8 +113,9 @@ const nextConfig: NextConfig = {
             value: 'strict-origin-when-cross-origin',
           },
           {
+            // Cho phép micro trên chính site (ghi âm giọng nói trong Artes chat); vẫn chặn camera và vị trí
             key: 'Permissions-Policy',
-            value: 'camera=(), microphone=(), geolocation=()',
+            value: 'camera=(), microphone=(self), geolocation=()',
           },
           {
             key: 'Strict-Transport-Security',

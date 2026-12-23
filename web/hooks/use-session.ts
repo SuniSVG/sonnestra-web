@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import type { User } from '@supabase/supabase-js';
-import { createSupabaseBrowserClient } from '@/lib/supabase/browser';
+import { createSupabaseBrowserClient, hasAuthCookie } from '@/lib/supabase/browser';
+import { isSecondaryAuthHostname } from '@/lib/supabase/host';
 
 export interface SessionState {
   user: User | null;
@@ -29,11 +30,43 @@ function start() {
   try {
     const supabase = createSupabaseBrowserClient();
     // getSession đọc phiên đã lưu sẵn trong trình duyệt, không tốn một lượt mạng như getUser.
-    supabase.auth
-      .getSession()
-      .then(({ data }) => publish({ user: data.session?.user ?? null, loading: false }))
-      .catch(() => publish({ user: null, loading: false }));
-    supabase.auth.onAuthStateChange((_event, session) => {
+    // Khi tab được mở lại, đọc session mới nhất từ cookie (có thể đã được trang khác làm mới).
+    // getSession chỉ làm mới khi token đã hết hạn nên không tốn thêm lượt mạng.
+    // Tên miền phụ không làm mới khi mở lại tab (việc đó thuộc tên miền chính).
+    const secondary = typeof window !== 'undefined' && isSecondaryAuthHostname(window.location.hostname);
+    if (typeof document !== 'undefined' && !secondary) {
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') supabase.auth.getSession().catch(() => {});
+      });
+    }
+    // Không gọi getSession() riêng lúc khởi động: onAuthStateChange đã phát INITIAL_SESSION (có thể làm mới token).
+    // Gọi thêm một lần nữa trong cùng tab sẽ dùng lại refresh token vừa dùng và gây refresh_token_already_used.
+    // Khi làm mới thất bại nhưng cookie vẫn còn (ví dụ tab khác vừa đổi token), đọc lại cookie một lần
+    // thay vì coi như đã đăng xuất. Đăng xuất chủ động xóa cookie nên không kích hoạt nhánh này.
+    let recovering = false;
+    supabase.auth.onAuthStateChange((event, session) => {
+      const lostSession = !session && (event === 'SIGNED_OUT' || event === 'INITIAL_SESSION');
+      if (lostSession && !recovering && hasAuthCookie()) {
+        recovering = true;
+        setTimeout(async () => {
+          try {
+            const { data } = await supabase.auth.getSession();
+            if (data.session) {
+              publish({ user: data.session.user, loading: false });
+            } else {
+              // Cookie không còn dùng được: xóa để lần tải trang sau không lặp lại lỗi
+              await supabase.auth.signOut({ scope: 'local' });
+              publish({ user: null, loading: false });
+            }
+          } catch {
+            publish({ user: null, loading: false });
+          } finally {
+            recovering = false;
+          }
+        }, 300);
+        return;
+      }
+      if (recovering) return;
       publish({ user: session?.user ?? null, loading: false });
     });
   } catch (err) {

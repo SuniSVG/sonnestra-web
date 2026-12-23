@@ -49,7 +49,7 @@ export default function LoginPage() {
       setErrorMessage(detail ? `${base} (${pick(locale, { en: 'Error code', vi: 'Mã lỗi' })}: ${detail})` : base);
     }
     const next = params.get('next');
-    if (next && next.startsWith('/') && !next.startsWith('//')) setNextPath(next);
+    if (next && next.startsWith('/') && !next.startsWith('//') && !next.includes('\\')) setNextPath(next);
     if (params.get('mode') === 'register') setMode('register');
   }, [en]);
 

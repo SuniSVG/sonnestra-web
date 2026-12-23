@@ -3,7 +3,7 @@ import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import type { EmailOtpType } from '@supabase/supabase-js';
 import { env } from '@/lib/env';
 import { publicOrigin } from '@/lib/http/origin';
-import { SUPABASE_AUTH_COOKIE } from '@/lib/supabase/config';
+import { AUTH_COOKIE_DOMAIN, SUPABASE_AUTH_COOKIE } from '@/lib/supabase/config';
 
 /**
  * Nhận link đăng nhập từ email. Hỗ trợ hai dạng:
@@ -79,7 +79,7 @@ export async function GET(req: NextRequest) {
   const response = NextResponse.redirect(new URL(next, origin));
 
   const supabase = createServerClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {
-    cookieOptions: { name: SUPABASE_AUTH_COOKIE },
+    cookieOptions: { name: SUPABASE_AUTH_COOKIE, domain: AUTH_COOKIE_DOMAIN },
     cookies: {
       getAll: () => req.cookies.getAll(),
       setAll: (cookiesToSet: Array<{ name: string; value: string; options?: CookieOptions }>) => {

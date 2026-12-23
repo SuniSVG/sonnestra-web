@@ -7,6 +7,7 @@ import { runCreditDebitTests } from '../tests/credit-debit.test.ts';
 import { runSepayWebhookTests } from '../tests/sepay-webhook.test.ts';
 import { runPricingTests } from '../tests/pricing.test.ts';
 import { runProfileTests } from '../tests/profile.test.ts';
+import { runSupabaseSessionTests } from '../tests/supabase-session.test.ts';
 import { runFreeVideoTests } from '../tests/free-video.test.ts';
 import { runFreeImageTests } from '../tests/free-image.test.ts';
 import { runLookbookGraphTests } from '../tests/lookbook-graph.test.ts';
@@ -45,6 +46,8 @@ import { runSubtitleStyleTests } from '../tests/subtitle-style.test.ts';
 import { runPixelGifTests } from '../tests/pixel-gif.test.ts';
 import { runCharacterFourViewsTests } from '../tests/character-four-views.test.ts';
 import { runHongguoSearchTests } from '../tests/hongguo-search.test.ts';
+import { runArtesGeminiChainTests } from '../tests/artes-gemini-chain.test.ts';
+import { runArtesFilesTests } from '../tests/artes-files.test.ts';
 
 async function main() {
   console.log('========================================');
@@ -74,6 +77,8 @@ async function main() {
     runFreeVideoTests();
     runFreeImageTests();
     runHongguoSearchTests();
+    await runArtesGeminiChainTests();
+    await runArtesFilesTests();
     runLookbookGraphTests();
     runLookbookProgressTests();
     runN8nSignatureTests();
@@ -103,6 +108,7 @@ async function main() {
     await runArtesChatV2Tests();
     runArtesChatV3Tests();
     runSubtitleStyleTests();
+    runSupabaseSessionTests();
 
     console.log('========================================');
     console.log('✅ ALL TEST SUITES PASSED SUCCESSFULLY');

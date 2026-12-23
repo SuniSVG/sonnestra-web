@@ -216,6 +216,7 @@ export async function insertMessage(row: {
   parentId?: string | null;
   replacesId?: string | null;
   tokensInEst?: number;
+  attachments?: Array<{ id: string; name: string; size: number; mime: string }>;
 }): Promise<string> {
   const { data, error } = await db()
     .from('artes_messages')
@@ -229,6 +230,7 @@ export async function insertMessage(row: {
       parent_id: row.parentId ?? null,
       replaces_id: row.replacesId ?? null,
       tokens_in_est: row.tokensInEst ?? 0,
+      attachments: row.attachments ?? [],
     })
     .select('id')
     .single();

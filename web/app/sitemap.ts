@@ -22,6 +22,7 @@ const SITEMAP_META: Partial<Record<PageKey, SitemapMeta>> = {
   updates: { lastModified: LAST_CONTENT_UPDATE, changeFrequency: 'weekly', priority: 0.6 },
   mcp: { lastModified: LAST_CONTENT_UPDATE, changeFrequency: 'monthly', priority: 0.5 },
   platform: { lastModified: LAST_CONTENT_UPDATE, changeFrequency: 'monthly', priority: 0.5 },
+  chat: { lastModified: LAST_CONTENT_UPDATE, changeFrequency: 'weekly', priority: 0.8 },
   pixelTool: { lastModified: LAST_CONTENT_UPDATE, changeFrequency: 'monthly', priority: 0.4 },
   services: { lastModified: LAST_CONTENT_UPDATE, changeFrequency: 'weekly', priority: 0.9 },
   imageCompressor: { lastModified: LAST_CONTENT_UPDATE, changeFrequency: 'monthly', priority: 0.6 },
