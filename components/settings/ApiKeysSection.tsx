@@ -28,6 +28,10 @@ const ENDPOINTS: Array<{ method: string; path: string; noteKey: MessageKey }> = 
   { method: 'GET', path: '/api/v1/jobs/{id}/download', noteKey: 'apikeys.ep.jobDownload' },
   { method: 'GET', path: '/api/v1/jobs/{id}/download?variant=fast', noteKey: 'apikeys.ep.jobDownloadFast' },
   { method: 'POST', path: '/api/v1/jobs/{id}/cancel', noteKey: 'apikeys.ep.jobCancel' },
+  { method: 'POST', path: '/api/v1/uploads/reference', noteKey: 'apikeys.ep.uploadReference' },
+  { method: 'GET', path: '/api/v1/prompts', noteKey: 'apikeys.ep.prompts' },
+  { method: 'GET', path: '/api/v1/script-prompts', noteKey: 'apikeys.ep.scriptPrompts' },
+  { method: 'GET', path: '/api/v1/voices', noteKey: 'apikeys.ep.voices' },
 ];
 
 export default function ApiKeysSection() {

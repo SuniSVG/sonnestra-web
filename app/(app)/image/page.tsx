@@ -6,7 +6,7 @@ import { Sparkles, Download, Loader2, AlertTriangle, ImageIcon, RotateCcw, Uploa
 import Navbar from '@/components/Navbar';
 import AuthGate from '@/components/AuthGate';
 import { useLocale } from '@/components/i18n/LocaleProvider';
-import { imageCreditCost } from '@/config/pricing';
+import { imageCreditCostFor } from '@/config/pricing';
 import type { VideoJob } from '@/lib/types';
 import { createSupabaseStorageClient } from '@/lib/supabase/browser';
 import {
@@ -19,7 +19,20 @@ import {
 } from '@/lib/character/neutral-prompt';
 import { pick } from '@/lib/i18n/pick';
 
-const MAX_REFERENCES = 3;
+type ImageService = 'flux' | 'minimax' | 'qwen';
+
+// Số ảnh tham chiếu theo mô hình: FLUX 3, MiniMax H3 8, Qwen-Image 2.1 không nhận ảnh (khớp lib/reference-limits.ts)
+const MAX_REFERENCES_BY_SERVICE: Record<ImageService, number> = { flux: 3, minimax: 8, qwen: 0 };
+const IMAGE_SERVICE_LABEL: Record<ImageService, string> = {
+  flux: 'FLUX 3 Klein',
+  minimax: 'MiniMax H3 Image',
+  qwen: 'Qwen-Image 2.1',
+};
+const IMAGE_SERVICE_HINT: Record<ImageService, { vi: string; en: string }> = {
+  flux: { vi: 'Mặc định · tối đa 3 ảnh tham chiếu', en: 'Default · up to 3 references' },
+  minimax: { vi: '4 MP · tối đa 8 ảnh tham chiếu', en: '4 MP · up to 8 references' },
+  qwen: { vi: 'Chỉ tạo từ chữ', en: 'Text only' },
+};
 const MAX_REFERENCE_BYTES = 10 * 1024 * 1024;
 
 type Ratio = '9:16' | '16:9' | '1:1';
@@ -59,7 +72,7 @@ export default function ImagePage() {
       <AuthGate
         next="/image"
         title={v('Tạo ảnh', 'Create image')}
-        description={v('Đăng nhập để tạo ảnh bằng FLUX 3 Klein.', 'Sign in to create images with FLUX 3 Klein.')}
+        description={v('Đăng nhập để tạo ảnh.', 'Sign in to create images.')}
       >
         <ImageGenerator />
       </AuthGate>
@@ -78,6 +91,9 @@ function ImageGenerator() {
     if (p) setPrompt(p.slice(0, MAX_PROMPT));
   }, []);
   const [aspect, setAspect] = useState<Ratio>('1:1');
+  // Mô hình tạo ảnh: FLUX 3 Klein (mặc định), MiniMax H3 Image hoặc Qwen-Image 2.1
+  const [imageService, setImageService] = useState<ImageService>('flux');
+  const maxReferences = MAX_REFERENCES_BY_SERVICE[imageService];
   // Chế độ tạo ảnh: tự do (mặc định) hoặc nhân vật nền trung tính (prompt được tối ưu ở client)
   const [mode, setMode] = useState<'free' | 'character'>('free');
   const [framing, setFraming] = useState<CharacterFraming>('portrait');
@@ -92,7 +108,7 @@ function ImageGenerator() {
   const [referenceFiles, setReferenceFiles] = useState<File[]>([]);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  const cost = imageCreditCost();
+  const cost = imageCreditCostFor(imageService);
   const trimmed = prompt.trim();
   const isCharacter = mode === 'character';
   const charBuild = isCharacter ? buildCharacterPrompt({ description: trimmed, framing }) : null;
@@ -153,11 +169,11 @@ function ImageGenerator() {
     const files = Array.from(e.target.files ?? []);
     e.target.value = '';
     if (files.length === 0) return;
-    if (referenceFiles.length + files.length > MAX_REFERENCES) {
+    if (referenceFiles.length + files.length > maxReferences) {
       setErrorMsg(
         v(
-          `Bạn chỉ có thể tải lên tối đa ${MAX_REFERENCES} ảnh tham chiếu.`,
-          `You can upload up to ${MAX_REFERENCES} reference images.`
+          `Bạn chỉ có thể tải lên tối đa ${maxReferences} ảnh tham chiếu.`,
+          `You can upload up to ${maxReferences} reference images.`
         )
       );
       return;
@@ -181,6 +197,20 @@ function ImageGenerator() {
     setErrorMsg(null);
     setReferencePreviews((prev) => [...prev, ...newPreviews]);
     setReferenceFiles((prev) => [...prev, ...newFiles]);
+  };
+
+  /** Đổi mô hình. Qwen không nhận ảnh tham chiếu nên bỏ hết; mô hình khác thì cắt bớt ảnh vượt giới hạn mới. */
+  const handleImageServiceChange = (next: ImageService) => {
+    if (busy || next === imageService) return;
+    setImageService(next);
+    setEnhanced(null);
+    setErrorMsg(null);
+    const limit = MAX_REFERENCES_BY_SERVICE[next];
+    if (referenceFiles.length > limit) {
+      referencePreviews.slice(limit).forEach((url) => URL.revokeObjectURL(url));
+      setReferencePreviews((prev) => prev.slice(0, limit));
+      setReferenceFiles((prev) => prev.slice(0, limit));
+    }
   };
 
   const removeReference = (index: number) => {
@@ -293,7 +323,7 @@ function ImageGenerator() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           kind: 'image',
-          imageService: 'flux',
+          imageService,
           prompt: finalPrompt,
           aspectRatio: finalAspect,
           referenceImages: referencePaths,
@@ -328,7 +358,7 @@ function ImageGenerator() {
         <section className="space-y-6">
           <div>
             <div className="inline-flex items-center gap-2 rounded-full border border-[#26324D] bg-[#111A2D] px-3 py-1 text-xs text-[#94A3B8]">
-              <Sparkles className="w-3.5 h-3.5 text-[#34D399]" /> FLUX 3 Klein
+              <Sparkles className="w-3.5 h-3.5 text-[#34D399]" /> {IMAGE_SERVICE_LABEL[imageService]}
             </div>
             <h1 className="mt-3 text-3xl font-bold tracking-tight">{v('Tạo ảnh từ mô tả', 'Create an image from a description')}</h1>
             <p className="mt-2 text-sm text-[#94A3B8]">
@@ -356,6 +386,30 @@ function ImageGenerator() {
           </Link>
 
           <div className="rounded-2xl border border-[#26324D] bg-[#111A2D] p-5 space-y-4">
+            <div>
+              <span className="text-xs font-medium text-[#94A3B8]">{v('Mô hình', 'Model')}</span>
+              <div className="mt-1.5 grid grid-cols-3 gap-2">
+                {(['flux', 'minimax', 'qwen'] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    disabled={busy}
+                    onClick={() => handleImageServiceChange(m)}
+                    className={`rounded-xl border py-2.5 px-2 text-center transition disabled:opacity-50 ${
+                      imageService === m
+                        ? 'border-[#FF9F1C] bg-[#FF9F1C]/10 text-[#F8FAFC]'
+                        : 'border-[#26324D] text-[#94A3B8] hover:text-[#F8FAFC]'
+                    }`}
+                  >
+                    <span className="block text-sm font-semibold">{IMAGE_SERVICE_LABEL[m]}</span>
+                    <span className="block text-[10px] opacity-70 leading-tight">
+                      {v(IMAGE_SERVICE_HINT[m].vi, IMAGE_SERVICE_HINT[m].en)}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <div>
               <span className="text-xs font-medium text-[#94A3B8]">{v('Chế độ', 'Mode')}</span>
               <div className="mt-1.5 grid grid-cols-2 gap-2">
@@ -461,19 +515,20 @@ function ImageGenerator() {
                 </p>
               ))}
 
+            {maxReferences > 0 && (
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-medium text-[#94A3B8] flex items-center gap-1.5">
                   <Upload className="w-3.5 h-3.5 text-[#34D399]" /> {v('Ảnh tham chiếu (tùy chọn)', 'Reference images (optional)')}
                 </span>
                 <span className="text-[11px] text-[#64748B]">
-                  {referenceFiles.length} / {MAX_REFERENCES} {v('ảnh', 'images')}
+                  {referenceFiles.length} / {maxReferences} {v('ảnh', 'images')}
                 </span>
               </div>
               <p className="text-[11px] text-[#64748B] leading-relaxed">
                 {v(
-                  'FLUX sẽ bám theo ảnh này để giữ nhân vật, trang phục hoặc phong cách. JPG, PNG hoặc WebP, tối đa 10MB mỗi ảnh.',
-                  'FLUX will follow these images to keep the character, outfit or style. JPG, PNG or WebP, up to 10MB each.'
+                  `${IMAGE_SERVICE_LABEL[imageService]} sẽ bám theo ảnh này để giữ nhân vật, trang phục hoặc phong cách. JPG, PNG hoặc WebP, tối đa 10MB mỗi ảnh.`,
+                  `${IMAGE_SERVICE_LABEL[imageService]} will follow these images to keep the character, outfit or style. JPG, PNG or WebP, up to 10MB each.`
                 )}
               </p>
               <div className="grid grid-cols-3 gap-3">
@@ -496,7 +551,7 @@ function ImageGenerator() {
                     </button>
                   </div>
                 ))}
-                {referenceFiles.length < MAX_REFERENCES && (
+                {referenceFiles.length < maxReferences && (
                   <label className="flex aspect-square cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#26324D] bg-[#0A1020]/50 p-3 text-center hover:border-[#34D399] hover:bg-[#162238] transition-colors">
                     <Upload className="mb-1 h-5 w-5 text-[#94A3B8]" />
                     <span className="text-[11px] text-[#94A3B8]">{v('Thêm ảnh', 'Add image')}</span>
@@ -512,6 +567,7 @@ function ImageGenerator() {
                 )}
               </div>
             </div>
+            )}
 
             <div>
               <span className="text-xs font-medium text-[#94A3B8]">{v('Gợi ý nhanh', 'Quick ideas')}</span>
@@ -641,7 +697,7 @@ function ImageGenerator() {
                   <Loader2 className="w-8 h-8 mx-auto animate-spin text-[#34D399]" />
                   <p className="text-sm text-[#CBD5E1]">
                     {job.status === 'running'
-                      ? v('FLUX đang vẽ ảnh…', 'FLUX is drawing the image…')
+                      ? v(`${IMAGE_SERVICE_LABEL[imageService]} đang vẽ ảnh…`, `${IMAGE_SERVICE_LABEL[imageService]} is drawing the image…`)
                       : v('Đang chờ trong hàng đợi…', 'Waiting in the queue…')}
                   </p>
                   <p className="text-[11px] text-[#475569]">
@@ -655,7 +711,7 @@ function ImageGenerator() {
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={imageUrl}
-                    alt={job?.prompt ?? 'FLUX image'}
+                    alt={job?.prompt ?? 'AI image'}
                     className="w-full max-h-[70vh] object-contain rounded-xl bg-[#0A1020]"
                   />
                   <div className="flex items-center justify-between gap-3">
