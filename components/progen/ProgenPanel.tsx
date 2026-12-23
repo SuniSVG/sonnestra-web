@@ -56,6 +56,7 @@ export default function ProgenPanel({ isAdmin = false }: { isAdmin?: boolean }) 
   const [duration, setDuration] = useState<4 | 6 | 8 | 10>(8);
   const [count, setCount] = useState(1);
   const [files, setFiles] = useState<File[]>([]);
+  const [previews, setPreviews] = useState<{ key: string; url: string; isVideo: boolean }[]>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
   const [jobs, setJobs] = useState<Job[]>([]);
@@ -65,6 +66,19 @@ export default function ProgenPanel({ isAdmin = false }: { isAdmin?: boolean }) 
   const models = effectiveKind === 'video' ? VIDEO_MODELS : IMAGE_MODELS;
   // Chi phí chỉ hiển thị để tham khảo. Máy chủ mới là nơi quyết định trừ credit.
   const creditCost = effectiveKind === 'video' ? estimateCredit(model, duration) : null;
+
+  // Ảnh/video xem trước cho các file đã chọn. Giải phóng object URL khi đổi file hoặc rời trang.
+  useEffect(() => {
+    const next = files.map((f) => ({
+      key: f.name + f.size,
+      url: URL.createObjectURL(f),
+      isVideo: f.type.startsWith('video/'),
+    }));
+    setPreviews(next);
+    return () => {
+      next.forEach((p) => URL.revokeObjectURL(p.url));
+    };
+  }, [files]);
 
   useEffect(() => {
     setModel(effectiveKind === 'video' ? 'omni-flash' : 'nano-banana-pro');
@@ -280,6 +294,20 @@ export default function ProgenPanel({ isAdmin = false }: { isAdmin?: boolean }) 
                 setFiles(picked);
               }}
             />
+            {previews.length > 0 && (
+              <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {previews.map((p) => (
+                  <div key={p.key} className="overflow-hidden rounded-lg border border-[#26324D] bg-[#0A0F1A]">
+                    {p.isVideo ? (
+                      <video src={p.url} muted playsInline controls preload="metadata" className="h-32 w-full object-cover" />
+                    ) : (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={p.url} alt="" className="h-32 w-full object-cover" />
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
             {files.length > 0 && (
               <ul className="mt-2 space-y-1 text-xs text-[#94A3B8]">
                 {files.map((f) => (
