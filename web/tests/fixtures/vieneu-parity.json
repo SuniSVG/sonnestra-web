@@ -1,0 +1,225 @@
+{
+ "maxFrames": [
+  {
+   "phonemes": "",
+   "frames": 13
+  },
+  {
+   "phonemes": "a",
+   "frames": 13
+  },
+  {
+   "phonemes": "ˈa",
+   "frames": 13
+  },
+  {
+   "phonemes": "ɓˈaːɜw",
+   "frames": 13
+  },
+  {
+   "phonemes": "kwˈaːɜ",
+   "frames": 13
+  },
+  {
+   "phonemes": "ɓˈaːɜw ˈaːɜ kˈiːɜ",
+   "frames": 23
+  },
+  {
+   "phonemes": "<|emotion_1|>",
+   "frames": 13
+  },
+  {
+   "phonemes": "<|emotion_2|>.",
+   "frames": 13
+  },
+  {
+   "phonemes": "ɓˈaːɜw <|emotion_2|>. ˈaːɜ",
+   "frames": 50
+  },
+  {
+   "phonemes": "kɹiːˈeɪt ɹˈeɪdɪˌoʊ",
+   "frames": 60
+  },
+  {
+   "phonemes": "kɹiːˈeɪt",
+   "frames": 18
+  },
+  {
+   "phonemes": "kəmpjˈuːɾɚ",
+   "frames": 23
+  },
+  {
+   "phonemes": "ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw",
+   "frames": 582
+  },
+  {
+   "phonemes": "ˈaːɜ ˈaːɜ ˈaːɜ <en>sˈækaɪ</en>",
+   "frames": 66
+  },
+  {
+   "phonemes": "kˈiːɜ ˈaːɜ ɓˈaːɜw.",
+   "frames": 23
+  },
+  {
+   "phonemes": "bˈaːɜ ˈaːɜ ˈiːɜ kwˈaːɜ ɓˈaːɜw ˈaːɜ kˈiːɜ ɓˈaːɜw ˈaːɜ",
+   "frames": 128
+  }
+ ],
+ "syllables": [
+  {
+   "phonemes": "",
+   "count": 0
+  },
+  {
+   "phonemes": "a",
+   "count": 1
+  },
+  {
+   "phonemes": "ˈa",
+   "count": 1
+  },
+  {
+   "phonemes": "ɓˈaːɜw",
+   "count": 1
+  },
+  {
+   "phonemes": "kwˈaːɜ",
+   "count": 1
+  },
+  {
+   "phonemes": "ɓˈaːɜw ˈaːɜ kˈiːɜ",
+   "count": 3
+  },
+  {
+   "phonemes": "<|emotion_1|>",
+   "count": 0
+  },
+  {
+   "phonemes": "<|emotion_2|>.",
+   "count": 0
+  },
+  {
+   "phonemes": "ɓˈaːɜw <|emotion_2|>. ˈaːɜ",
+   "count": 2
+  },
+  {
+   "phonemes": "kɹiːˈeɪt ɹˈeɪdɪˌoʊ",
+   "count": 5
+  },
+  {
+   "phonemes": "kɹiːˈeɪt",
+   "count": 2
+  },
+  {
+   "phonemes": "kəmpjˈuːɾɚ",
+   "count": 3
+  },
+  {
+   "phonemes": "ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw ɓˈaːɜw",
+   "count": 40
+  },
+  {
+   "phonemes": "ˈaːɜ ˈaːɜ ˈaːɜ <en>sˈækaɪ</en>",
+   "count": 5
+  },
+  {
+   "phonemes": "kˈiːɜ ˈaːɜ ɓˈaːɜw.",
+   "count": 3
+  },
+  {
+   "phonemes": "bˈaːɜ ˈaːɜ ˈiːɜ kwˈaːɜ ɓˈaːɜw ˈaːɜ kˈiːɜ ɓˈaːɜw ˈaːɜ",
+   "count": 9
+  }
+ ],
+ "tags": [
+  {
+   "input": "Xin chào [cười] bạn",
+   "segments": [
+    {
+     "text": "Xin chào "
+    },
+    {
+     "token": "<|emotion_1|>",
+     "raw": "[cười]"
+    },
+    {
+     "text": " bạn"
+    }
+   ]
+  },
+  {
+   "input": "hôm nay [thở dài]. Buồn quá",
+   "segments": [
+    {
+     "text": "hôm nay "
+    },
+    {
+     "token": "<|emotion_2|>",
+     "raw": "[thở dài]"
+    },
+    {
+     "text": ". Buồn quá"
+    }
+   ]
+  },
+  {
+   "input": "[chuckle] hello [clear throat] there",
+   "segments": [
+    {
+     "text": ""
+    },
+    {
+     "token": "<|emotion_1|>",
+     "raw": "[chuckle]"
+    },
+    {
+     "text": " hello "
+    },
+    {
+     "token": "<|emotion_3|>",
+     "raw": "[clear throat]"
+    },
+    {
+     "text": " there"
+    }
+   ]
+  },
+  {
+   "input": "không có tag",
+   "segments": [
+    {
+     "text": "không có tag"
+    }
+   ]
+  },
+  {
+   "input": "<|emotion_2|> mở đầu",
+   "segments": [
+    {
+     "text": ""
+    },
+    {
+     "token": "<|emotion_2|>",
+     "raw": "<|emotion_2|>"
+    },
+    {
+     "text": " mở đầu"
+    }
+   ]
+  },
+  {
+   "input": "[lạ] vẫn giữ",
+   "segments": [
+    {
+     "text": ""
+    },
+    {
+     "text": "[lạ]"
+    },
+    {
+     "text": " vẫn giữ"
+    }
+   ]
+  }
+ ]
+}
