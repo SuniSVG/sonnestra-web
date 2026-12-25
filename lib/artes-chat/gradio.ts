@@ -1,7 +1,7 @@
 import { Client } from '@gradio/client';
 import { ARTES_CHAT } from '@/config/artes-chat';
 import { ArtesError } from './errors';
-import { ARTES_PERSONA } from './persona';
+import { ARTES_SYSTEM_PROMPT } from './persona-server';
 import { connectErrorCode, otherHistoryFormat, shouldRetryOtherFormat } from './diagnose';
 import type { GradioDiagnosis, GradioStage } from './types-stage';
 
@@ -341,7 +341,7 @@ export async function diagnoseGradio(): Promise<GradioDiagnosis> {
     const params = info.named_endpoints?.[endpoint]?.parameters ?? [];
     const paramNames = params.map((p) => p.parameter_name ?? p.label ?? '?');
     try {
-      buildPayload(params, { message: 'ping', history: [], system: ARTES_PERSONA.systemPrompt });
+      buildPayload(params, { message: 'ping', history: [], system: ARTES_SYSTEM_PROMPT });
     } catch (err) {
       return fail((err as Error).message, { endpoint, endpoints: names, params: paramNames });
     }

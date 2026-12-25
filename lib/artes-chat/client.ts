@@ -58,6 +58,8 @@ export const api = {
       artifacts: ArtifactDTO[];
       feedback: FeedbackDTO[];
     }>(`/api/chat/conversations/${id}`),
+  quota: () =>
+    apiJson<{ unlimited: boolean; freeLeft: number; freePerDay: number; tokensPerChat: number }>('/api/chat/quota'),
   /** Gửi câu hỏi, tạo lại hoặc sửa tin. Server trả 202 ngay; câu trả lời đến sau qua get(). */
   chat: (body: { conversationId?: string; message?: string; regenerate?: true; editMessageId?: string; attachments?: Array<{ id: string; name: string; size: number; mime: string }> }) =>
     apiJson<ChatAccepted>('/api/chat/chat', { method: 'POST', body: JSON.stringify(body) }),

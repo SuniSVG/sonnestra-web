@@ -1,7 +1,7 @@
 import { ARTES_CHAT } from '@/config/artes-chat';
 import { askArtes } from './gradio';
 import { ArtesError } from './errors';
-import { ARTES_PERSONA } from './persona';
+import { ARTES_SYSTEM_PROMPT } from './persona-server';
 import { extractArtifacts } from './artifacts';
 import { claimJob, finishMessage, getJob, loadHistoryPairs, markFailedIfInflight, saveArtifacts } from './repo';
 import { pushTrainEvents } from './train-log';
@@ -50,7 +50,7 @@ async function askReply(
   if (ARTES_CHAT.provider === 'gemini') {
     try {
       const out = await askGeminiChain(
-        { message: userText, history, system: ARTES_PERSONA.systemPrompt },
+        { message: userText, history, system: ARTES_SYSTEM_PROMPT },
         { chain: ARTES_CHAT.geminiChain, pool: webGeminiPool, timeoutMs: ARTES_CHAT.timeoutMs, log: (m) => console.log(m) },
       );
       return out.text;
@@ -60,7 +60,7 @@ async function askReply(
     }
   }
   return runWithToken('Artes Gemma', (token) =>
-    askArtes({ message: userText, history, system: ARTES_PERSONA.systemPrompt }, token),
+    askArtes({ message: userText, history, system: ARTES_SYSTEM_PROMPT }, token),
   );
 }
 

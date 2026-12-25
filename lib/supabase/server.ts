@@ -85,7 +85,7 @@ export async function getServerAuthUser(req: NextRequest): Promise<AuthContext |
     .single();
 
   const role: 'customer' | 'admin' =
-    profile?.role === 'admin' || isAdminEmail(user.email) ? 'admin' : 'customer';
+    profile?.role === 'admin' || (!!user.email_confirmed_at && isAdminEmail(user.email)) ? 'admin' : 'customer';
 
   return { id: user.id, email: user.email || '', role, emailConfirmed: !!user.email_confirmed_at };
 }
@@ -156,5 +156,5 @@ export async function isPageAdmin(): Promise<boolean> {
     .select('role')
     .eq('id', user.id)
     .single();
-  return profile?.role === 'admin' || isAdminEmail(user.email);
+  return profile?.role === 'admin' || (!!user.email_confirmed_at && isAdminEmail(user.email));
 }

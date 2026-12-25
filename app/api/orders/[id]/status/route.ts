@@ -1,15 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getOrderById } from '@/lib/db';
+import { requireServerUser } from '@/lib/supabase/server';
 
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const auth = await requireServerUser(req);
+    if ('response' in auth) return auth.response;
+
     const { id } = await params;
     const order = await getOrderById(id);
 
-    if (!order) {
+    // Chỉ chủ đơn (hoặc admin) được xem. Trả 404 để không lộ việc đơn có tồn tại.
+    if (!order || (order.user_id !== auth.user.id && auth.user.role !== 'admin')) {
       return NextResponse.json(
         { error: { code: 'ORDER_NOT_FOUND', message: 'Không tìm thấy đơn hàng' } },
         { status: 404 }
@@ -33,9 +38,9 @@ export async function GET(
       },
     });
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : 'Lỗi kiểm tra trạng thái';
+    console.error('[orders/status]', error);
     return NextResponse.json(
-      { error: { code: 'STATUS_CHECK_FAILED', message } },
+      { error: { code: 'STATUS_CHECK_FAILED', message: 'Lỗi kiểm tra trạng thái' } },
       { status: 500 }
     );
   }

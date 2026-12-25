@@ -86,6 +86,12 @@ export default function ArtesChatApp({ showStatus = false }: { showStatus?: bool
   const stoppableId = messages.find((m) => isStoppable(m.status))?.id ?? null;
   const busy = sending || inflight;
 
+  const [quota, setQuota] = useState<{ unlimited: boolean; freeLeft: number; freePerDay: number; tokensPerChat: number } | null>(null);
+  useEffect(() => {
+    if (busy) return;
+    api.quota().then(setQuota).catch(() => setQuota(null));
+  }, [busy]);
+
   const queryRef = useRef(query);
   useEffect(() => {
     queryRef.current = query;
@@ -524,6 +530,13 @@ export default function ArtesChatApp({ showStatus = false }: { showStatus?: bool
         </div>
 
         <div className="ac-dock">
+          {quota && !quota.unlimited && (
+            <p style={{ margin: '0 0 6px', textAlign: 'center', fontSize: 12, opacity: 0.7 }}>
+              {quota.freeLeft > 0
+                ? `Còn ${quota.freeLeft}/${quota.freePerDay} tin miễn phí hôm nay, sau đó ${quota.tokensPerChat} token/tin`
+                : `Đã hết tin miễn phí hôm nay. Mỗi tin tốn ${quota.tokensPerChat} token`}
+            </p>
+          )}
           <Composer
             busy={busy}
             stoppable={!!stoppableId}

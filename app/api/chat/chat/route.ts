@@ -7,6 +7,7 @@ import { allowChat } from '@/lib/artes-chat/rate-limit';
 import { deriveTitle } from '@/lib/artes-chat/title';
 import { enqueueJob } from '@/lib/artes-chat/enqueue';
 import { errorCodeForEnqueue } from '@/lib/artes-chat/diagnose';
+import { bindUsage, claimUsage, releaseUsage } from '@/lib/artes-chat/billing';
 import { pushTrainEvents, type TrainEvent } from '@/lib/artes-chat/train-log';
 import {
   allocateSeq, createConversation, estimateTokens, finishMessage, getConversation,
@@ -38,7 +39,10 @@ export async function POST(req: NextRequest) {
 
   const attachments = 'attachments' in body ? (body.attachments ?? []) : [];
 
+  // Giữ lượt TRƯỚC mọi thay đổi, để hết token thì câu trả lời cũ không bị thay thế.
+  let claimId: string | null = null;
   try {
+    claimId = await claimUsage(user, 'chat');
     const train: TrainEvent[] = [];
     const now = () => new Date().toISOString();
     let conversationId: string;
@@ -133,6 +137,8 @@ export async function POST(req: NextRequest) {
       parentId: userMessageId,
     });
 
+    await bindUsage(claimId, assistantMessageId);
+
     const queued = await enqueueJob(assistantMessageId);
     if (queued !== 'queued') {
       await finishMessage(user.id, assistantMessageId, {
@@ -150,6 +156,7 @@ export async function POST(req: NextRequest) {
       { status: 202, headers: { 'Cache-Control': 'no-store' } },
     );
   } catch (err) {
+    await releaseUsage(claimId);
     return jsonError(err instanceof ArtesError ? err.code : 'internal');
   }
 }

@@ -27,7 +27,7 @@ export async function getSessionUser(req?: NextRequest): Promise<SessionUser | n
         .single();
 
       const role: 'customer' | 'admin' =
-        profile?.role === 'admin' || isAdminEmail(user.email) ? 'admin' : 'customer';
+        profile?.role === 'admin' || (!!user.email_confirmed_at && isAdminEmail(user.email)) ? 'admin' : 'customer';
 
       return {
         id: user.id,
@@ -52,7 +52,7 @@ export async function getSessionUser(req?: NextRequest): Promise<SessionUser | n
             .single();
 
           const role: 'customer' | 'admin' =
-            profile?.role === 'admin' || isAdminEmail(tokenUser.email) ? 'admin' : 'customer';
+            profile?.role === 'admin' || (!!tokenUser.email_confirmed_at && isAdminEmail(tokenUser.email)) ? 'admin' : 'customer';
 
           return {
             id: tokenUser.id,

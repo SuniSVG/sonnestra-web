@@ -11,6 +11,12 @@ const INGEST_CONNECT = (() => {
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // Không phát hành source map, để trình duyệt không dựng lại được mã TypeScript gốc.
+  productionBrowserSourceMaps: false,
+  // Bản production bỏ console.log/debug/info (giữ error, warn để còn dò lỗi).
+  compiler: {
+    removeConsole: process.env.NODE_ENV === 'production' ? { exclude: ['error', 'warn'] } : false,
+  },
   eslint: {
     ignoreDuringBuilds: true,
   },
@@ -100,8 +106,13 @@ const nextConfig: NextConfig = {
             value: 'DENY',
           },
           {
-            key: 'Strict-Transport-Security',
-            value: 'max-age=31536000; includeSubDomains',
+            // Phần an toàn của CSP được áp dụng thật; chính sách đầy đủ bên dưới vẫn ở chế độ báo cáo
+            key: 'Content-Security-Policy',
+            value: "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests",
+          },
+          {
+            key: 'Cross-Origin-Opener-Policy',
+            value: 'same-origin-allow-popups',
           },
           {
             // Chạy ở chế độ báo cáo trước. Khi không còn cảnh báo trong console, đổi key thành Content-Security-Policy

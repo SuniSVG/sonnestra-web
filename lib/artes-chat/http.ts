@@ -13,6 +13,8 @@ const STATUS: Record<ArtesErrorCode, number> = {
   upstream_schema: 502,
   upstream_error: 502,
   voice_too_large: 413,
+  insufficient_credits: 402,
+  daily_limit: 429,
   internal: 500,
 };
 

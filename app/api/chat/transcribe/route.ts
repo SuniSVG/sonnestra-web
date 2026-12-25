@@ -3,6 +3,8 @@ import { getSessionUser } from '@/lib/auth/session';
 import { ARTES_LIMITS } from '@/lib/artes-chat/limits';
 import { jsonError } from '@/lib/artes-chat/http';
 import { allowVoice } from '@/lib/artes-chat/rate-limit';
+import { claimUsage, releaseUsage } from '@/lib/artes-chat/billing';
+import { ArtesError } from '@/lib/artes-chat/errors';
 import { parseAudioType, voiceLang } from '@/lib/artes-chat/voice';
 import { ARTES_CHAT } from '@/config/artes-chat';
 
@@ -20,7 +22,19 @@ const TRANSCRIBE_TIMEOUT_MS = 60_000;
 export async function POST(req: NextRequest) {
   const user = await getSessionUser(req);
   if (!user) return jsonError('unauthorized');
-  if (!allowVoice(user.id)) return jsonError('rate_limited');
+  let claimId: string | null;
+  try {
+    claimId = await claimUsage(user, 'voice');
+  } catch (err) {
+    return jsonError(err instanceof ArtesError ? err.code : 'internal');
+  }
+  const res = await transcribe(req, user.id);
+  if (!res.ok) await releaseUsage(claimId);
+  return res;
+}
+
+async function transcribe(req: NextRequest, userId: string) {
+  if (!allowVoice(userId)) return jsonError('rate_limited');
 
   const type = parseAudioType(req.headers.get('content-type'));
   if (!type) return jsonError('bad_request');
